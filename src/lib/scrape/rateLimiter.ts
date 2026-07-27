@@ -195,6 +195,14 @@ export async function schedule<T>(
   storeId: StoreId,
   task: () => Promise<T>,
   extraDelayMs = 0,
+  /**
+   * `takesHostSlot: false` runs outside the global semaphore — used only by the
+   * AliExpress lane, whose whole premise is that it cannot delay anyone. Its own
+   * concurrency is 1 by construction (one self-rescheduling timer), so skipping
+   * the semaphore adds no parallelism, it only stops the lane from occupying a
+   * slot a shopper's request is waiting for.
+   */
+  { takesHostSlot = true }: { takesHostSlot?: boolean } = {},
 ): Promise<T> {
   const state = stateFor(storeId);
   const interval = Math.max(minIntervalMs(storeId), extraDelayMs);
@@ -215,12 +223,12 @@ export async function schedule<T>(
     const waitFor = state.lastRequestAt + interval - Date.now();
     if (waitFor > 0) await sleep(waitFor);
 
-    await acquireHostSlot();
+    if (takesHostSlot) await acquireHostSlot();
     try {
       state.lastRequestAt = Date.now();
       return await task();
     } finally {
-      releaseHostSlot();
+      if (takesHostSlot) releaseHostSlot();
     }
   } finally {
     release();

@@ -80,6 +80,18 @@ function toOffer(product: Product, storeId: (typeof STORE_IDS)[number], hit: Cac
     // whereas a scraped one was parsed off whatever the search matched.
     externalId: skuFor(product.id, storeId) ?? offer.externalId,
     exactVariant: offer.exactVariant,
+    // What differs, not merely that something does.
+    variantCapacity: offer.variantCapacity,
+    condition: offer.condition,
+    /**
+     * The age, carried from the entry this function already read.
+     *
+     * `hit.entry.fetchedAt` was sitting right here and being discarded, so the
+     * server grid could not render an age and the shopper had to click to get
+     * one. No second cache read — this is the same lookup.
+     */
+    fetchedAt: hit.entry.fetchedAt,
+    stale: hit.stale,
   };
 }
 

@@ -12,8 +12,8 @@ npm run dev        # http://localhost:3000
 npm run build      # production build (also type-checks)
 npm run typecheck  # tsc --noEmit — the real gate
 
-npm run test:scrape    # 118 assertions, pure parsers, no network
-npm run test:pipeline  # 59 assertions, real fetcher against a local HTTP server
+npm run test:scrape    # 264 assertions, pure parsers, no network
+npm run test:pipeline  # 77 assertions, real fetcher against a local HTTP server
 npm run test:cache     # 46 assertions, cache TTL/SWR/single-flight/circuit breaker
 npm run test:redis     # 26 assertions, real Upstash; skips when creds are unset
 ```
@@ -189,7 +189,7 @@ are kept out of `blob`.
 
 ### Catalogue layout
 
-631 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
+663 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
 `device()` / `accessory()` and aggregated by `products.ts` (the only file the rest of the app
 imports). Each product has a broad `category` **and** a fine-grained Arabic `type` ("لابتوب
 ألعاب" vs "لابتوب خفيف") — the type is what the badge shows.
@@ -288,7 +288,49 @@ search-path failure mode becomes structurally impossible. See `src/lib/data/stor
 | **amazon** | HTML search via the `/-/en/` prefix for English titles. Throttles after ~10 quick requests. |
 | **jarir** | **JSON API** (`ac.cnstrc.com`), not the storefront — its HTML is a 5 MB Vue shell with an empty `<div id="listingContent">`. 14 KB in ~340ms, clean English names, real SKUs. |
 | **noon** | HTML: names/SKUs from `ld+json`, prices from the DOM, joined on the SKU in the href. |
-| **aliexpress** | HTML, but every class name is build-hashed, so the price comes from `findPriceByShape()`. |
+| **aliexpress** | HTML, but every class name is build-hashed, so the price comes from `findPriceByShape()`. **Reached only through the background lane** — see below. |
+
+### AliExpress runs in a background lane (`aliexpressLane.ts`)
+
+AliExpress answers a normal cadence with Alibaba's `_____tmd_____/punish`
+interstitial: 200 OK, 2.4 KB, a redirect script to a captcha. Two probes 106s
+apart settled which kind of block that is — the first was punished, the second,
+**same user-agent, same IP, same code path**, returned a 574 KB page with 12
+parsed rows. It is rate-based, so the answer is to ask far less often. It is not
+to look like someone else; varying the UA or the source IP is evasion.
+
+The consequence is that an AliExpress price cannot be fetched while a shopper
+waits, so `routeStorePrice` hands the store to the lane **before any gate runs**:
+the render path registers demand and returns the cache, and the lane fetches on
+its own clock, writing through so the value lands on the shopper's next view.
+
+**The lane is the only path to AliExpress.** With `ALIEXPRESS_LANE_ENABLED`
+unset the store is never contacted at all and its card reads «غير متوفر حالياً» —
+`SCRAPE_ALIEXPRESS=1` alone no longer fetches anything, which is the first thing
+to check if you expected a request and saw none. Enabled, a product with no
+cached price shows «جاري التحقق من علي إكسبريس».
+
+| knob | default | |
+| --- | --- | --- |
+| `ALIEXPRESS_LANE_ENABLED` | off | ships dormant |
+| `ALIEXPRESS_LANE_INTERVAL_MS` | 120000 | ±40% jitter, so the pattern is not periodic |
+| `ALIEXPRESS_LANE_MAX_QUEUE` | 50 | least-wanted evicted; unrequested >24h dropped |
+| `ALIEXPRESS_CACHE_TTL_SECONDS` | 86400 | 24h, not 12h — each fetch is expensive in risk |
+| `ALIEXPRESS_BLOCK_COOLDOWN_MS` | 3600000 | doubles to a 24h ceiling; 3 blocks latch the lane off |
+
+Isolation from the other three is structural, not a promise: no global host slot
+(`schedule(..., { takesHostSlot: false })`), excluded from the load-shed count
+(`inFlightCount("aliexpress")`), and no share of the 20s lookup budget because a
+lane fetch passes no deadline. `npm run test:lane` asserts all of it against a
+local server, and prints the timing tables that show Amazon unaffected at
+`FETCH_MAX_HOSTS=1` — the setting where a stolen slot would be visible.
+
+**The lane bypasses the generic circuit breaker on purpose.** They are two
+stand-down mechanisms for the same store and the breaker is the shorter one, so
+in series it intercepted the *third* punish page: the ladder could never reach
+its 24h ceiling or latch off, and worse, a breaker-suppressed attempt looked like
+a clean round trip and **reset the block count**. Only `source === "live"` resets
+the ladder now. A `backoff` result moves it in neither direction.
 
 **Prefer a JSON API wherever one exists** — stable field names, a few KB instead of
 megabytes, and far gentler on the store.
@@ -423,6 +465,152 @@ accessories from devices, and a title that repeats the device name verbatim defe
 gaps: with one candidate row and no reference price, neither fires. The UI always sends
 `?p=`, so that gap is API-only.
 
+### One agreeing number is not agreement
+
+`model-number` asks whether **any** query number appears in the listing's
+identity, and a product name almost always states more than one. That is the
+whole defect: `Apple Watch Series 11 46mm` against `Apple Watch Series 10 46mm
+GPS` agrees on the **case size** — identical across every generation Apple has
+shipped — so the 11-vs-10 contradiction never got a vote and the older, cheaper
+watch answered a query for the newer one.
+
+The iPhone pair was caught all along only by luck. There the generation is the
+query's *only* number (`256GB` is a capacity, stripped before the rule runs), so
+"any number agrees" and "the right number agrees" were the same test. Nothing
+about the rule was ever strict; the iPhone name just never gave it a second
+number to be lenient with.
+
+`numberSlots()` in `tokenVariants.ts` keys each number by **the word it
+qualifies** — `Series 11` → `series:11`, `Watch8` → `watch:8`, `WH-1000XM5` →
+`wh:1000` + `xm:5` — and the `generation` rule compares slots, so an agreement
+in one cannot excuse a conflict in another. Across the catalogue it caught 20
+pairs nobody had reported: `WH-1000XM5` ← `XM4`, `XPS 14` ← `XPS 13`, `Reno13
+Pro` ← `Reno12 Pro`, `LG C4 65"` ← `55"`, `EOS R50` ← `R100`, `RM850x` ←
+`RM1000e`.
+
+Three kinds of number stay out of the slots, each because it is not a
+generation: capacities (a different configuration is the relaxed pass's
+business), components (`RTX 4060` and `M4` have their own rule), and model
+years. So does a number whose predecessor is itself a number — the `46` in
+`Series 10 46mm` qualifies nothing, and it is left to the coverage score, where
+a missing case size costs points instead of rejecting outright.
+
+A chip-shaped number gets a **slot** (`a:16`), not an exemption — see below.
+
+**Absence is still silence.** A slot the listing does not state never rejects —
+the same calibration `model-number` learned the hard way, when requiring numbers
+*inside* the identity emptied all 12 iPad mini rows.
+
+**A slot key is only bilingual if the word it keys is.** Keys canonicalise
+through `tokenVariants`, so `ايفون 16` and `iPhone 16` share a slot — but only
+because `iphone → ايفون` is in the table. `سيريز` was **not**, and the first cut
+of this rule passed every English test while «ابل واتش سيريز 10» went on
+answering a Series 11 query, in the one language amazon.sa actually serves.
+`series` is in `TRANSLITERATIONS` now; Huawei's `GT` still is not, because
+`جي تي` is two tokens and the key is one. A missing pair costs a rejection that
+should have fired, never a wrong one — but the English tests will not tell you,
+so add the Arabic case alongside.
+
+### A model name that looks like Apple silicon
+
+`Samsung Galaxy A16 128GB` could not match **itself**, and nor could `Galaxy
+A06`, `OPPO A60`, `TUF Gaming A15` or the three `Tab A9`s — seven products with
+no price at all, which is the visible half of the defect list.
+
+The cause is not the `a` in `CHIP_PREFIXES` and not the brand. It is that
+`model-number` **read its two sides through different filters**: the query side
+dropped capacities and kept chip-shaped numbers, the listing side dropped
+chip-shaped numbers and kept capacities. Hand the same string to both and they
+disagree by construction — `Samsung Galaxy A16 128GB` yields `[16]` as a query
+and `[128]` as a listing, so agreement was arithmetically impossible.
+
+Brand is available at that point (`BRAND_TOKENS`, a few lines below) and
+gating on it would have been the wrong fix twice over: the bug is not
+brand-specific — `A16` is read as silicon whoever made it — and the guard would
+have depended on a token real listings routinely drop, which is exactly why
+brand matching is soft here. The asymmetry only *cancels out* where the
+generation is not chip-shaped (`iPhone 16` keeps its 16 on both sides because
+`iphone` precedes it), which is why it stayed invisible on every product the
+rule was written for.
+
+So the listing side excludes capacities too, and the two sides are now filtered
+identically. That alone would trade an empty cell for a wrong price — with
+`model-number` silent on both, `Galaxy A16` accepted `Galaxy A06` at equal
+capacity — so `numberSlots` stopped exempting chip-shaped numbers and started
+**slotting** them: `a:16` against `a:06` is an ordinary conflict.
+
+That is what makes it safe for Apple. The catalogue keeps silicon in
+`specs.cpu`, never in `name`, so an Apple *query* carries no `a` slot and a
+listing's `(A17 Pro)` finds nothing to contradict. `M3`/`M4` never reach the
+slots at all — `COMPONENT_MARKERS` claims them first. **Do not put a chip into a
+product's `name`**; that is the one edit that would turn this back into a
+rejection.
+
+Free with the symmetry: seven sibling conflations the corpus had been reporting
+all along — `Galaxy A56` ← `A55`, `A36`/`A35` ← `A26`, `Sony a6700` ← `a7 IV`,
+`HP Victus 16` ← `Pavilion Aero 13`.
+
+**`isChipSuffix` had the same English-only hole `numberSlots` did.**
+`CHIP_SUFFIXES` was a literal `{pro, max}`, so amazon.sa's `A17 برو` had its
+`برو` read as an unrequested Pro qualifier and rejected all 12 iPad mini rows
+again — in Arabic only, while every English test passed. It is built through
+`tokenVariants` now, like `MODEL_QUALIFIERS` and `BRAND_TOKENS`. Second time in
+two fixes that an English-only vocabulary shipped green: **write the Arabic
+assertion first.**
+
+### `S25+` and `S25` normalise to the same string
+
+`normalize()` maps every non-alphanumeric run to a space. That is right for the
+punctuation stores scatter through titles and catastrophic for the one mark that
+names a model: `Samsung Galaxy S25+ 256GB` and `Samsung Galaxy S25 256GB` reduce
+to identical text, both rows score **1.00**, and cheapest-within-tier hands the
+S25+ query a phone ~800 SAR cheaper that the shopper did not ask for.
+`MODEL_QUALIFIERS` has known `plus` since it was written — it simply never saw a
+token. Five catalogue products shipped this way (`S25+`, `S24+`, `Tab S10+`,
+`Tab A9+`, `Tab S9 FE+`).
+
+Fixing `normalize()` is not an option: it is the site search's tokeniser too, and
+a bare `+` there changes what every query matches. `spellOutPlus()` runs on the
+matcher's path only, and is narrow in two directions on purpose:
+
+- the run before `+` must **start with a letter** — `S25+`, `A9+`, `FE+`, `Pro+`
+  qualify; `Dimensity 9400+` and `PCIe 4.0+` do not, and those appear in real
+  titles for products with no Plus variant at all;
+- nothing alphanumeric may follow, so `48MP + 48MP` and `Laptop + Mouse` keep the
+  `+` as the separator it is.
+
+Both traps are pinned in `test-scrape.ts` — widening either regex is how a Tab
+S11 listing starts carrying a Plus qualifier nobody asked for.
+
+### The corpus is the proof, not the anecdote
+
+`npm run corpus:matcher` snapshots the matcher's verdict on **every** catalogue
+product, two cases each: its own name as a store would print it (must accept),
+and its most confusable same-brand, same-category peer (must reject). 1,261 cases
+today, and it grows with `src/lib/data/`.
+
+```bash
+npm run --silent corpus:matcher > before.tsv    # then change the matcher
+npm run --silent corpus:matcher > after.tsv
+npm run corpus:matcher -- --diff before.tsv after.tsv
+```
+
+The diff is classified, because a raw one is unreadable: **HARMFUL** (a case
+moved away from its expected verdict), **HELPFUL** (moved onto it), **CHURN**
+(same verdict, different rule). It exits non-zero on any HARMFUL.
+
+**HARMFUL must be 0.** Every guard in this file was added after a wrong price
+shipped, and every one produces an empty cell when it over-fires — the corpus is
+what tells those two apart before a shopper does. CHURN is noise unless it is
+large, in which case a rule is firing for a reason nobody intended.
+
+63 cases are wrong in the current snapshot and that is the honest baseline, not
+a target. **All 63 are sibling pairs the matcher still conflates; no product
+fails to match itself.** That asymmetry is deliberate — a self-reject is an
+empty cell on a product four stores sell, and those are worth fixing on sight;
+a sibling conflation is a wrong price and worth fixing too, but the remaining
+ones need catalogue-specific signal the title does not carry.
+
 ### Coverage is a score; conflicts are still hard rejects
 
 `scoreMatch()` splits the old all-or-nothing rule in two, and the split is the
@@ -472,6 +660,106 @@ usable. It exists because the 8.58 SAR badge and "only Amazon shows discounts" e
 full investigation to attribute, purely because a number arrived with no record of how it
 had been chosen. An empty `strikethroughRejected` on a row that visibly has a discount is
 the tell that the price selectors have gone stale.
+
+### The cheapest badge compares only like with like
+
+`isComparableOffer()` in `pricing.ts` is the one rule, shared by the server grid
+(`withOffers`) and the live grid (`PriceSection`) — two copies is how the two
+grids end up disagreeing about which card is green.
+
+An offer competes for «السعر الأرخص» only if it is in stock, **exact-spec**, and
+**new**. Amazon answered a 256GB query with `iPhone 16 (128 GB)` at 3,020,
+correctly labelled as a variant, and then took the badge from Jarir's genuine
+256GB at 3,599: the headline number on the page was for a product the shopper
+had not asked for. Such rows are still *displayed* — a cheaper capacity is a
+real option — they are only barred from the comparison **and from the saving
+delta**, which must cover the same set or it quotes a difference between
+incomparable rows.
+
+With no exact-spec offer anywhere, `bestOffer` is null and no badge renders.
+Withholding is correct when there is nothing valid to compare.
+
+Comparability is decided **before** any ranking, so a variant row is never the
+min, the max, or a member of a set a plausibility check runs on. Note the
+outlier guard in `selectBest` is a different set entirely — it ranks candidate
+rows *within one store's page*, before any of this — so the two never interact.
+
+**The variant label names the attribute**: «سعة مختلفة: 128GB», from
+`variantCapacity`. «نسخة مختلفة عن المطلوبة» said something differed without
+saying what, so a 128GB unit read like a colour choice. Capacity is the only
+axis `exactVariant` relaxes, so one field is the whole story.
+
+### Condition: a graded unit is not a new one
+
+Two detectors, because they fail on different shapes. `CONDITION_TERMS` catches
+tokens — "(Renewed)", «مجدد». `conditionMarker()` catches the phrases the
+tokeniser destroys, which is how AliExpress's
+`هاتف iPhone 16 الأصلي الجديد بنسبة 97%` reached the UI at 3,467: it contains no
+condition *token*, calls itself الجديد, and its entire signal is «بنسبة 97%» —
+a number-plus-percent pattern that splits into `بنسبه` + `97` and vanishes. A
+listing that has to state a percentage of newness is not new.
+
+A query naming a condition wants it, and suppresses the rule.
+`CONDITION_ALLOW_REFURBISHED` (default **false**) is the operator override; with
+it set the row survives, is tagged `condition: "refurbished"`, carries a visible
+«مجدد» badge, and is excluded from the cheapest set exactly like a variant.
+
+### Cache age is part of the price
+
+`toOffer` read `hit.entry.fetchedAt` and threw it away, so the server grid could
+not render an age and «تحديث الأسعار» had to be clicked *twice* — once to fetch
+(returning the same cached price, now via `/api/prices`, which does carry
+`ageMs`) and once to actually refresh. The age looked like a reward for
+interacting. It is now on the `StoreOffer`, from the same lookup — no second
+read — and the button always forces.
+
+Relative times render only after mount. `mounted` is threaded
+`PriceSection → PriceComparison → StoreCard` rather than re-derived, because the
+server and the browser compute «منذ 21 ساعة» against different clocks.
+
+`OfferNotes` in `StoreCard.tsx` is shared with `LiveStoreCard`, and the discount
+pair (struck price + «خصم N%») is now identical markup in both. The live grid
+used to render neither: `LiveResult.offer` declared only
+`{name, price, inStock, exactVariant}`, so `wasPrice` survived the scraper and
+the API and died at the client type boundary. One offer rendering two shapes
+reads as unreliable even when the number is right.
+
+### The savings badge is not the price
+
+AliExpress answered `Anker PowerCore 10000` with a leaf node reading
+**`وفّر 123.77ر.س.`** — "save 123.77" — and `findPriceByShape()` quoted it. The
+listing's own href said `pdp_npi=…!SAR!281.29!157.52!…`, and 281.29 − 157.52 =
+123.77 exactly: the number shown was the discount on a 157.52 item. It is the
+cheapest number on the row, so it always wins «السعر الأرخص».
+
+`PRICE_ONLY` did not stop it — the regex allows six leading non-digit characters
+for a currency mark, and `وفّر ` is five. Three guards now, in order:
+
+1. **`pdp_npi` beats text parsing.** `structuredPriceFromHref()` reads
+   `<n>@dis!<currency>!<original>!<discounted>` off the product link. Structured
+   data cannot be confused with the badge beside it, and it carries the currency
+   and the real `wasPrice` too. Keyed on the parameter name, so it simply does
+   not fire for stores that do not emit it. Note the marker field is `6@dis`, not
+   a bare `dis` — matching the whole field finds nothing.
+2. **`SAVINGS_TEXT` / `SAVINGS_SELECTOR` disqualify the element**, exactly as
+   `STRUCK_PRICE_SELECTOR` does — not a score penalty. Applied in **both**
+   `pickPrice` and `findPriceByShape`: the hole was found on the shape path but
+   a configured selector can land on a savings badge just as easily. The parent
+   is consulted only when its text is ≤60 chars, so a card that advertises a
+   sale somewhere does not lose its real price.
+3. **An arithmetic warning.** If the chosen price is the *smaller addend* of a
+   triple on the row (`123.77 + 157.52 = 281.29`), it is logged with every
+   candidate. Direction is what makes it usable — the correct price is an addend
+   too, just never the smaller one. A warning, not a rejection: three unrelated
+   numbers can add up by coincidence.
+
+**The price-sanity floor would not have caught this, and must not be lowered to
+try.** 123.77 / 281.29 = **0.44**, well above the 0.25 floor — the savings on a
+44%-off item is not an implausible price for that item. Any floor low enough to
+reject 0.44 sits above a genuine 60%-off sale (0.40) and would start rejecting
+real bargains. The floor is for a *different* class of error (the 8.58 SAR parts
+listing at 0.002) and it still catches that. Pinned in `test-scrape.ts` with the
+exact probe text.
 
 ### Discounts are the store's figure or nothing
 

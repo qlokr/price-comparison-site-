@@ -13,10 +13,13 @@
  */
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
-import { explainMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFromCandidates } from "../src/lib/scrape/priceFetcher.ts";
+import { explainMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
+import { conditionMarker } from "../src/lib/scrape/tokenVariants.ts";
+import { isComparableOffer, withOffers } from "../src/lib/pricing.ts";
+import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
 
 let pass = 0;
 let fail = 0;
@@ -716,6 +719,247 @@ check(
   );
 }
 
+// --- the trailing-digit generation gap -------------------------------------
+/**
+ * Two adjacent generations that differ by one trailing digit and agree on
+ * everything else.
+ *
+ * The model-number rule passes on *any* number both sides state, and a product
+ * name almost always states more than one. `Apple Watch Series 11 46mm` and
+ * `Apple Watch Series 10 46mm` agree on the case size — identical across every
+ * generation ever made — so the 11-vs-10 contradiction never got a vote and the
+ * older, cheaper watch answered a query for the newer one. The iPhone pair was
+ * caught only by luck: there the generation was the query's *only* number,
+ * which made a loose test look like a strict one.
+ *
+ * `numberSlots` keys each number by the word it qualifies, so `series` and `mm`
+ * are separate slots and agreement in one cannot excuse a conflict in the
+ * other. The pairs below all shipped in the catalogue accepting each other.
+ */
+{
+  const collides = (query: string, listing: string) => explainMatch(query, listing) === null;
+
+  for (const [query, listing] of [
+    ["Apple Watch Series 11 46mm GPS", "Apple Watch Series 10 46mm GPS"],
+    ["Apple Watch Ultra 3 49mm Titanium", "Apple Watch Ultra 2 49mm Titanium"],
+    ["Samsung Galaxy Watch8 44mm", "Samsung Galaxy Watch7 44mm"],
+    ["Google Pixel Watch 4 45mm", "Google Pixel Watch 3 45mm"],
+    ["HUAWEI Watch GT 6 Pro 46mm", "HUAWEI Watch GT 5 Pro 46mm"],
+    // Not a watch, same shape: the 1000 agrees and the generation is the XM.
+    ["Sony WH-1000XM5 Wireless", "Sony WH-1000XM4 Wireless"],
+  ] as const) {
+    check(`"${listing}" does not answer "${query}"`, collides(query, listing), false);
+    // Both directions: the newer row must not answer an older query either.
+    check(`...and not the reverse`, collides(listing, query), false);
+  }
+
+  check(
+    "the same generation still matches, case size and all",
+    explainMatch("Apple Watch Series 10 46mm GPS", "Apple Watch Series 10 46mm GPS Jet Black Aluminium"),
+    null,
+  );
+  /**
+   * The rule must not fire on a slot the listing leaves out. Jarir's iPad mini
+   * title states only the chip and the year, and requiring the generation there
+   * rejected all 12 real rows.
+   */
+  check(
+    "a listing that states no generation is still silence",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "Apple iPad mini (A17 Pro) Tablet - Wi-Fi 2024, 256 GB"),
+    null,
+  );
+
+  /**
+   * ...and in Arabic, which is the case that actually reaches a store.
+   *
+   * A slot is keyed by the word the number qualifies, so the two languages only
+   * meet if that word is in the transliteration table. `سيريز` was not, and the
+   * first cut of this rule passed every English test while «واتش سيريز 10» went
+   * on answering a Series 11 query — the exact defect, in the one language
+   * amazon.sa serves.
+   */
+  check(
+    "an Arabic Series 10 does not answer a Series 11 query",
+    explainMatch("Apple Watch Series 11 46mm GPS", "ساعة ابل واتش سيريز 10 مقاس 46 ملم") !== null,
+    true,
+  );
+  check(
+    "...and an Arabic Series 10 still answers its own",
+    explainMatch("Apple Watch Series 10 46mm GPS", "ساعة ابل واتش سيريز 10 مقاس 46 ملم"),
+    null,
+  );
+  check(
+    "an Arabic Watch7 does not answer a Watch8 query",
+    explainMatch("Samsung Galaxy Watch8 44mm", "ساعة سامسونج جالكسي واتش 7 مقاس 44") !== null,
+    true,
+  );
+}
+
+// --- a model name that looks like Apple silicon ----------------------------
+/**
+ * `Samsung Galaxy A16 128GB` could not match **itself**.
+ *
+ * `model-number` compared two differently-filtered sets. The query side dropped
+ * capacities and kept chip-shaped numbers; the listing side dropped chip-shaped
+ * numbers and kept capacities. Feed one string to both and they disagree by
+ * construction — `[16]` against `[128]` — so seven catalogue entries returned no
+ * price at all: `Galaxy A16`, `Galaxy A06`, `OPPO A60`, `TUF Gaming A15` and the
+ * three `Tab A9`s. Nothing brand-specific about it; the asymmetry only cancels
+ * out where the generation is not chip-shaped, which is every product the rule
+ * was written for.
+ *
+ * The listing side now excludes capacities too, and `numberSlots` gives a
+ * chip-shaped number a **slot** (`a:16`) rather than an exemption — which is
+ * what keeps `A16` distinguishable from `A06` now that `model-number` is silent
+ * on both.
+ */
+{
+  const suffix = (name: string) => `${name} Midnight Black`;
+
+  for (const name of [
+    "Samsung Galaxy A16 128GB",
+    "Samsung Galaxy A06 64GB",
+    "OPPO A60 128GB",
+    "Samsung Galaxy Tab A9 64GB",
+    "Samsung Galaxy Tab A9+ 128GB",
+    "ASUS TUF Gaming A15 Ryzen 7 RTX 4060 16GB",
+  ] as const) {
+    check(`"${name}" matches itself`, explainMatch(name, suffix(name)), null);
+  }
+
+  // ...and the neighbouring model still rejects, at identical capacity, so the
+  // fix above did not buy the price back by giving up the distinction.
+  for (const [query, listing] of [
+    ["Samsung Galaxy A16 128GB", "Samsung Galaxy A06 128GB"],
+    ["Samsung Galaxy A06 64GB", "Samsung Galaxy A16 64GB"],
+    ["Samsung Galaxy A16 128GB", "Samsung Galaxy A26 128GB"],
+    ["Samsung Galaxy Tab A9 64GB", "Samsung Galaxy Tab A8 64GB"],
+    ["OPPO A60 128GB", "OPPO A80 128GB"],
+    ["ASUS TUF Gaming A15 Ryzen 7 RTX 4060 16GB", "ASUS TUF Gaming A16 Ryzen 7 RTX 4060 16GB"],
+  ] as const) {
+    check(`"${listing}" does not answer "${query}"`, explainMatch(query, listing) !== null, true);
+  }
+
+  // Genuine Apple silicon is untouched: an Apple query carries no `a` slot,
+  // because the catalogue keeps the chip in `specs.cpu` and never in `name`.
+  check(
+    "the iPad mini's A17 Pro still finds nothing to contradict",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "Apple iPad mini (A17 Pro) Tablet - Wi-Fi 2024, 256 GB"),
+    null,
+  );
+  check(
+    "an A18 listing still answers the iPhone 16",
+    explainMatch("Apple iPhone 16 128GB", "Apple iPhone 16, 128 GB, Black, 5G, Apple A18"),
+    null,
+  );
+  check(
+    "...and the A16 chip still cannot make an iPhone 15 into a 16",
+    explainMatch("Apple iPhone 16 128GB", "Apple iPhone 15, 128 GB, Black, 5G, Apple A16") !== null,
+    true,
+  );
+  check(
+    "M4 still answers M4",
+    explainMatch('Apple MacBook Air 13" M4 16GB 512GB', 'Apple MacBook Air Laptop, Apple Intelligence, 13.6", M4, 16GB, 512GB SSD'),
+    null,
+  );
+  check(
+    "...and M3 still does not",
+    explainMatch('Apple MacBook Air 13" M4 16GB 256GB', 'Apple MacBook Air Laptop, 13.6", M3, 16 GB RAM, 256 GB SSD') !== null,
+    true,
+  );
+
+  /**
+   * Arabic, because the English tests passed the whole time this was broken.
+   *
+   * Two separate holes lived here. The model number itself stays Latin in an
+   * Arabic title (`جالكسي A16`), so the slot keys line up without a
+   * transliteration — but the **chip suffix** does not: amazon.sa writes the
+   * chip as `A17 برو`, and `isChipSuffix` only knew the English `pro`, so `برو`
+   * was read as an unrequested Pro qualifier and rejected all 12 iPad mini rows
+   * again, in Arabic only.
+   */
+  check(
+    "an Arabic A16 listing answers an A16 query",
+    explainMatch("Samsung Galaxy A16 128GB", "جوال سامسونج جالكسي A16 سعة 128 جيجابايت"),
+    null,
+  );
+  check(
+    "...and an Arabic A06 listing does not",
+    explainMatch("Samsung Galaxy A16 128GB", "جوال سامسونج جالكسي A06 سعة 128 جيجابايت") !== null,
+    true,
+  );
+  check(
+    "an Arabic Tab A9 answers its own query",
+    explainMatch("Samsung Galaxy Tab A9 64GB", "تابلت سامسونج جالكسي تاب A9 سعة 64 جيجابايت"),
+    null,
+  );
+  check(
+    "the chip suffix is recognised in Arabic too",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "تابلت ابل ايباد ميني 7 شريحة A17 برو سعة 256 جيجابايت"),
+    null,
+  );
+  check(
+    "...without letting an Arabic Pro model through",
+    explainMatch("Apple iPhone 16 256GB", "جوال ابل ايفون 16 برو سعة 256 جيجابايت") !== null,
+    true,
+  );
+  check(
+    "...and an Arabic Pro query still gets its Pro",
+    explainMatch("Apple iPhone 16 Pro 256GB", "جوال ابل ايفون 16 برو سعة 256 جيجابايت"),
+    null,
+  );
+}
+
+/**
+ * `S25+` and `S25` normalise to the same string.
+ *
+ * `normalize()` maps every non-alphanumeric run to a space, so the `+` — the
+ * only thing naming the model — was gone before a rule could read it. Both rows
+ * then scored 1.00, and cheapest-within-tier handed a `Galaxy S25+` query the
+ * plain S25, a different phone ~800 SAR cheaper. `MODEL_QUALIFIERS` has known
+ * `plus` all along; it simply never saw a token.
+ *
+ * The conversion is deliberately narrow — see `spellOutPlus`. A `+` that means
+ * "and" (`48MP + 48MP`) or "or better" (`Dimensity 9400+`) must survive
+ * untouched, or every Tab S11 listing starts carrying a Plus qualifier nobody
+ * asked for.
+ */
+{
+  check(
+    "the plain S25 does not answer an S25+ query",
+    explainMatch("Samsung Galaxy S25+ 256GB", "Samsung Galaxy S25 256GB Navy") !== null,
+    true,
+  );
+  check(
+    "...and the S25+ does not answer a plain S25 query",
+    explainMatch("Samsung Galaxy S25 256GB", "Samsung Galaxy S25+ 256GB Navy") !== null,
+    true,
+  );
+  check(
+    "a store spelling it out still matches",
+    explainMatch("Samsung Galaxy S25+ 256GB", "Samsung Galaxy S25 Plus 5G, 256 GB, Navy"),
+    null,
+  );
+  check(
+    "...as does the store writing the + itself",
+    explainMatch("Samsung Galaxy S25+ 256GB", "Samsung Galaxy S25+ 5G, 256 GB, Navy"),
+    null,
+  );
+  check(
+    "a spec + is not a Plus variant",
+    explainMatch(
+      "Samsung Galaxy Tab S11 256GB",
+      "Samsung Galaxy Tab S11 Tablet, MediaTek Dimensity 9400+, 256 GB, Grey",
+    ),
+    null,
+  );
+  check(
+    "a + joining two things is not a Plus variant either",
+    explainMatch("Apple iPhone 16 128GB", "Apple iPhone 16 128GB, 48MP + 12MP camera, Black"),
+    null,
+  );
+}
+
 // --- regression fixtures ---------------------------------------------------
 /**
  * The five cases that have now regressed twice, pinned so they cannot go a
@@ -902,6 +1146,338 @@ check(
     parseSearchHtml(delSale, STORE_SCRAPE_CONFIG.amazon, "Apple iPhone 16 128GB")?.price,
     3299,
   );
+}
+
+// --- the savings badge is not the price ------------------------------------
+/**
+ * Pinned from a live AliExpress probe on 2026-07-27, `Anker PowerCore 10000`.
+ *
+ * The shape scanner quoted **123.77** — the text is `وفّر 123.77ر.س.`, "save
+ * 123.77". The listing's own href said `pdp_npi=…!SAR!281.29!157.52!…`, and
+ * 281.29 − 157.52 = 123.77 exactly, so the number shown was the discount and
+ * the shopper would have paid 157.52.
+ *
+ * Two independent guards have to hold this: the savings-marker disqualifier for
+ * rows with no structured field, and the `pdp_npi` preference where there is
+ * one. Both are asserted, separately, because either alone leaves a gap.
+ */
+const AE_SAVINGS_RAW_TEXT = "وفّر 123.77ر.س.";
+const AE_HREF =
+  "https://ar.aliexpress.com/item/1005012600712355.html?algo_pvid=14e79b07&pdp_ext_f=%7B%22order%22%3A%222%22%7D" +
+  "&pdp_npi=6%40dis%21SAR%21281.29%21157.52%21%21%21493.83%21276.54%21%402141396c%2112000058780703748%21sea%21SA%210%21ABX%211%210";
+
+check(
+  "pdp_npi yields the price paid, not the original",
+  structuredPriceFromHref(AE_HREF)?.price,
+  157.52,
+);
+check("pdp_npi yields the struck original", structuredPriceFromHref(AE_HREF)?.wasPrice, 281.29);
+check("pdp_npi carries its currency", structuredPriceFromHref(AE_HREF)?.currency, "SAR");
+check("a href without pdp_npi yields nothing", structuredPriceFromHref(AE_HREF.split("&pdp_npi")[0]), undefined);
+check("a malformed pdp_npi yields nothing", structuredPriceFromHref("x?pdp_npi=6%40dis%21SAR%21abc"), undefined);
+
+// The real row, structured field included: the price must be 157.52.
+const aeRow = `<html><body><div class="list--gallery--C2f2tvm">
+  <div class="search-item-card-wrapper-gallery">
+    <a href="${AE_HREF.replace(/&/g, "&amp;")}" title="Anker PowerCore 10000 Power Bank"></a>
+    <div class="multi--price-sale--U-S0jtj"><span>157.52ر.س.</span></div>
+    <div class="_saving_x1"><span>${AE_SAVINGS_RAW_TEXT}</span></div>
+  </div></div>${"<p>page padding</p>".repeat(2000)}</body></html>`;
+
+check(
+  "aliexpress row prices from pdp_npi",
+  parseSearchHtml(aeRow, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000")?.price,
+  157.52,
+);
+check(
+  "and reports the store's own original",
+  parseSearchHtml(aeRow, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000")?.wasPrice,
+  281.29,
+);
+
+// The same row with no structured field — the disqualifier has to carry it
+// alone. The savings node is the *first* price-shaped leaf, which is exactly
+// how it won before.
+const aeNoStructured = `<html><body><div class="list--gallery--C2f2tvm">
+  <div class="search-item-card-wrapper-gallery">
+    <a href="/item/1005012600712355.html" title="Anker PowerCore 10000 Power Bank"></a>
+    <div><span>${AE_SAVINGS_RAW_TEXT}</span></div>
+    <div><span>157.52ر.س.</span></div>
+  </div></div>${"<p>page padding</p>".repeat(2000)}</body></html>`;
+
+check(
+  "savings marker rejected, real price found",
+  parseSearchHtml(aeNoStructured, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000")?.price,
+  157.52,
+);
+
+// English wording, and a savings badge identified only by its class.
+const aeEnglish = aeNoStructured.replace(AE_SAVINGS_RAW_TEXT, "Save SAR 123.77");
+check(
+  "english savings wording rejected too",
+  parseSearchHtml(aeEnglish, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000")?.price,
+  157.52,
+);
+
+// The guard must not eat a plain price. Over-firing here is an empty cell.
+const aePlain = `<html><body><div class="list--gallery--C2f2tvm">
+  <div class="search-item-card-wrapper-gallery">
+    <a href="/item/1005012600712355.html" title="Anker PowerCore 10000 Power Bank"></a>
+    <div><span>157.52ر.س.</span></div>
+  </div></div>${"<p>page padding</p>".repeat(2000)}</body></html>`;
+check(
+  "a plain price is untouched by the savings guard",
+  parseSearchHtml(aePlain, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000")?.price,
+  157.52,
+);
+
+/**
+ * The arithmetic cross-check, and why it is a third guard rather than the first.
+ *
+ * Here the savings node carries **no marker** — a bare `123.77ر.س.` ahead of the
+ * real price — so the disqualifier cannot see it and there is no `pdp_npi` to
+ * prefer. The chosen price is then the smaller addend of a triple that is all on
+ * the row (123.77 + 157.52 = 281.29), which is what the warning names.
+ */
+const warnings: string[] = [];
+const realWarn = console.warn;
+console.warn = (...args: unknown[]) => {
+  warnings.push(args.map(String).join(" "));
+};
+
+const aeUnmarked = `<html><body><div class="list--gallery--C2f2tvm">
+  <div class="search-item-card-wrapper-gallery">
+    <a href="/item/1005012600712355.html" title="Anker PowerCore 10000 Power Bank"></a>
+    <div><span>123.77ر.س.</span></div>
+    <div><span>157.52ر.س.</span></div>
+    <div><span>281.29ر.س.</span></div>
+  </div></div>${"<p>page padding</p>".repeat(2000)}</body></html>`;
+
+parseSearchHtml(aeUnmarked, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000");
+const savingsWarning = warnings.find((line) => line.includes("price may be a savings amount"));
+check("unmarked savings raises a warning", savingsWarning !== undefined, true);
+check("warning names the arithmetic", savingsWarning?.includes("123.77 + 157.52 = 281.29"), true);
+check("warning names the likely price", savingsWarning?.includes('"likelyPrice":157.52'), true);
+check(
+  "warning lists every candidate",
+  savingsWarning?.includes("[123.77,157.52,281.29]"),
+  true,
+);
+
+// ...and must stay quiet when the *correct* price is chosen from the same three
+// numbers. The right price is an addend too — just never the smaller one.
+warnings.length = 0;
+parseSearchHtml(aeRow, STORE_SCRAPE_CONFIG.aliexpress, "Anker PowerCore 10000");
+check(
+  "no warning when the correct price is chosen",
+  warnings.some((line) => line.includes("price may be a savings amount")),
+  false,
+);
+
+console.warn = realWarn;
+
+/**
+ * Requirement 5, verified rather than assumed: the price-sanity floor would
+ * **not** have caught this. 123.77 / 281.29 = 0.44, comfortably above the 0.25
+ * floor — the savings on a 44%-off item is simply not an implausible price for
+ * the item. Lowering the floor to reach it would sit above a genuine 60%-off
+ * sale (0.40) and start rejecting real bargains, so the floor is left alone and
+ * the savings-marker rejection is the correct fix.
+ */
+check("the sanity floor passes 123.77 against 281.29", explainPriceSanity(123.77, 281.29), null);
+check("the sanity floor passes it against a 250 catalogue reference", explainPriceSanity(123.77, 250), null);
+check(
+  "the floor still catches what it was built for",
+  explainPriceSanity(8.58, 3999) !== null,
+  true,
+);
+check(
+  "a genuine 60%-off sale would survive any floor low enough to catch 0.44",
+  explainPriceSanity(1599.6, 3999),
+  null,
+);
+
+// --- condition: a graded unit is not a new one -----------------------------
+/**
+ * Pinned from the "Apple iPhone 16 256GB" render. AliExpress returned
+ * `هاتف iPhone 16 الأصلي الجديد بنسبة 97%` at 3,467 with no distinction from
+ * new stock. Not one token in it is in `CONDITION_TERMS` — it literally says
+ * الجديد, "the new" — and the whole signal is «بنسبة 97%», which the tokeniser
+ * splits into `بنسبه` + `97` and loses.
+ */
+const GRADED_TITLE = "هاتف iPhone 16 الأصلي الجديد بنسبة 97% 256GB";
+const gradedRow = `<div class="search-item-card-wrapper-gallery">
+  <a href="/item/1005099887766.html" title="${GRADED_TITLE}"></a>
+  <div class="multi--price-sale--U-S0jtj">3,467.00 ر.س</div>
+</div>`;
+
+check("graded 97% unit is detected", conditionMarker(GRADED_TITLE) !== null, true);
+check(
+  "graded 97% unit is rejected by default",
+  parseSearchHtml(gradedRow, STORE_SCRAPE_CONFIG.aliexpress, "Apple iPhone 16 256GB"),
+  null,
+);
+check(
+  "explainMatch names the condition rule",
+  explainMatch("Apple iPhone 16 256GB", GRADED_TITLE)?.startsWith("condition:"),
+  true,
+);
+
+// The other markers named in the brief, each in the script it appears in.
+for (const title of [
+  "iPhone 16 256GB (Renewed)",
+  "iPhone 16 256GB - Open Box",
+  "iPhone 16 256GB Grade A",
+  "Pre-Owned iPhone 16 256GB",
+  "ايفون 16 256GB مجدد",
+  "ايفون 16 256GB مستعمل بحالة ممتازة",
+  "iPhone 16 256GB 95% new",
+  "ايفون 16 256GB بنسبة 99%",
+]) {
+  check(`condition rejected: ${title}`, isPlausibleMatch("Apple iPhone 16 256GB", title), false);
+}
+
+// A query that asks for used gets used — the rule is about mismatch, not about
+// refusing a category the shopper named.
+check(
+  "a used query still reaches used stock",
+  isPlausibleMatch("Apple iPhone 16 256GB مجدد", "ايفون 16 256GB مجدد"),
+  true,
+);
+
+// New listings must survive. Over-firing here is an empty cell on every row.
+for (const title of [
+  "Apple iPhone 16 256GB Black",
+  "Apple iPhone 16 256GB - Ultramarine, 100% Original",
+  "ايفون 16 الجديد 256GB",
+]) {
+  check(`new listing survives: ${title}`, isPlausibleMatch("Apple iPhone 16 256GB", title), true);
+}
+
+// The operator override: on, the row survives and is tagged rather than dropped.
+process.env.CONDITION_ALLOW_REFURBISHED = "1";
+const allowed = parseSearchHtml(gradedRow, STORE_SCRAPE_CONFIG.aliexpress, "Apple iPhone 16 256GB");
+check("CONDITION_ALLOW_REFURBISHED admits the row", allowed?.price, 3467);
+check("...and tags it refurbished", allowed?.condition, "refurbished");
+check("...so the UI can badge it and the badge logic can drop it", isComparableOffer(allowed!), false);
+delete process.env.CONDITION_ALLOW_REFURBISHED;
+
+// --- the variant label names the attribute ---------------------------------
+const amazon128 = `<div data-component-type="s-search-result">
+  <h2><a class="a-link-normal" href="/dp/B0D128AAAA"><span>Apple iPhone 16 (128 GB) - Ultramarine</span></a></h2>
+  <div class="a-price"><span class="a-price-whole">3,020</span><span class="a-price-fraction">00</span></div>
+</div>`;
+const variantRow = parseSearchHtml(amazon128, STORE_SCRAPE_CONFIG.amazon, "Apple iPhone 16 256GB");
+check("128GB row is accepted as a variant", variantRow?.price, 3020);
+check("...flagged as not exact", variantRow?.exactVariant, false);
+check("...and names the capacity it actually is", variantRow?.variantCapacity, "128GB");
+check("an exact-capacity row carries no variant note",
+  parseSearchHtml(
+    `<div data-component-type="s-search-result">
+      <h2><a class="a-link-normal" href="/dp/B0D256BBBB"><span>Apple iPhone 16 256GB Black</span></a></h2>
+      <div class="a-price"><span class="a-price-whole">3,599</span></div>
+    </div>`,
+    STORE_SCRAPE_CONFIG.amazon,
+    "Apple iPhone 16 256GB",
+  )?.variantCapacity,
+  undefined,
+);
+
+// --- the cheapest badge compares only like with like -----------------------
+const offer = (storeId: StoreOffer["storeId"], price: number, extra: Partial<AvailableOffer> = {}): StoreOffer => ({
+  storeId,
+  available: true,
+  price,
+  shipping: 0,
+  total: price,
+  inStock: true,
+  deliveryDays: 0,
+  rating: 0,
+  reviewCount: 0,
+  ...extra,
+});
+
+const product = { id: "iphone-16-256", name: "Apple iPhone 16 256GB" } as Product;
+
+// The reported page: a 128GB at 3,020 must not out-rank a real 256GB at 3,599.
+const mixed = withOffers(product, [
+  offer("amazon", 3020, { exactVariant: false, variantCapacity: "128GB" }),
+  offer("jarir", 3599, { exactVariant: true }),
+]);
+check("variant row never takes the cheapest badge", mixed.bestOffer?.storeId, "jarir");
+check("...at its own price", mixed.bestOffer?.total, 3599);
+check("saving delta covers only the comparable set", mixed.maxSaving, 0);
+
+// Nothing exact anywhere: withhold rather than pick among variants.
+check(
+  "no exact-spec offer means no badge at all",
+  withOffers(product, [offer("amazon", 3020, { exactVariant: false })]).bestOffer,
+  null,
+);
+
+// A refurbished row is excluded on exactly the same terms.
+check(
+  "refurbished row never takes the badge",
+  withOffers(product, [
+    offer("aliexpress", 3467, { condition: "refurbished" }),
+    offer("jarir", 3599),
+  ]).bestOffer?.storeId,
+  "jarir",
+);
+
+// Two genuine offers still produce a real delta — the guard must not flatten
+// every comparison to zero.
+const twoReal = withOffers(product, [offer("amazon", 3499), offer("jarir", 3599)]);
+check("two exact offers still rank", twoReal.bestOffer?.storeId, "amazon");
+check("two exact offers still show a delta", twoReal.maxSaving, 100);
+
+// Out of stock stays excluded, as before.
+check(
+  "out-of-stock row never takes the badge",
+  withOffers(product, [offer("amazon", 3000, { inStock: false }), offer("jarir", 3599)]).bestOffer
+    ?.storeId,
+  "jarir",
+);
+
+// --- catalogue expansion: new generations must not answer old queries -------
+/**
+ * Added with the iPhone 17 / Galaxy S25 FE / Switch 2 / Watch 11 rows.
+ *
+ * The catalogue gained a generation, which means the model-number and qualifier
+ * rules are now load-bearing in a place they were not before: every one of these
+ * pairs shares a brand, a product line and most of its tokens, and differs only
+ * in the digit or the suffix. Checked in both directions — the failure that
+ * matters is a 17 answering a 16 *or* a 16 answering a 17, and only one of those
+ * shows up if you test one way round.
+ */
+for (const [query, listing] of [
+  ["Apple iPhone 16 128GB", "Apple iPhone 17 128GB"],
+  ["Apple iPhone 17 256GB", "Apple iPhone 16 256GB"],
+  ["Apple iPhone 17 Pro 256GB", "Apple iPhone 17 Pro Max 256GB"],
+  ["Apple iPhone 17 Pro Max 256GB", "Apple iPhone 17 Pro 256GB"],
+  ["Apple iPhone Air 256GB", "Apple iPhone 17 256GB"],
+  ["Samsung Galaxy S25 128GB", "Samsung Galaxy S25 FE 128GB"],
+  ["Samsung Galaxy S25 FE 128GB", "Samsung Galaxy S25 128GB"],
+  ["Samsung Galaxy Z Fold7 256GB", "Samsung Galaxy Z Fold6 256GB"],
+  ["Samsung Galaxy Z Flip7 256GB", "Samsung Galaxy Z Flip6 256GB"],
+  ["Samsung Galaxy Tab S11 Ultra 256GB", "Samsung Galaxy Tab S10 Ultra 256GB"],
+  ["Google Pixel 10 Pro 128GB", "Google Pixel 9 Pro 128GB"],
+] as const) {
+  check(`generation guard: "${listing}" must not answer "${query}"`, isPlausibleMatch(query, listing), false);
+}
+
+// ...and each new name still matches itself, so the guards above are rejecting
+// the neighbour rather than everything.
+for (const name of [
+  "Apple iPhone 17 Pro Max 256GB",
+  "Apple iPhone Air 256GB",
+  "Samsung Galaxy S25 FE 256GB",
+  "Samsung Galaxy Z Fold7 512GB",
+  "Samsung Galaxy Tab S11 256GB",
+  "Seagate FireCuda 530 NVMe SSD 2TB",
+  "WD Blue SN580 NVMe SSD 1TB",
+] as const) {
+  check(`self-match: ${name}`, isPlausibleMatch(name, name), true);
 }
 
 console.log(`

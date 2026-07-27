@@ -7,7 +7,14 @@ import type { ProductWithOffers } from "@/lib/types";
  * The four-store comparison strip. Always four cards, in a fixed order, so the
  * same store sits in the same place on every product.
  */
-export function PriceComparison({ item }: { item: ProductWithOffers }) {
+export function PriceComparison({
+  item,
+  mounted,
+}: {
+  item: ProductWithOffers;
+  /** Gates relative times until after hydration — see `StoreCard`. */
+  mounted?: boolean;
+}) {
   const { product, offers, bestOffer, maxSaving, availableCount } = item;
 
   return (
@@ -39,6 +46,7 @@ export function PriceComparison({ item }: { item: ProductWithOffers }) {
             query={product.name}
             productId={product.id}
             isCheapest={bestOffer?.storeId === offer.storeId}
+            mounted={mounted}
           />
         ))}
       </div>

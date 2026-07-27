@@ -31,6 +31,23 @@ import {
   resetRateLimiter,
 } from "../src/lib/scrape/rateLimiter.ts";
 
+// A virgin keyspace per run, so a redis-backed run is not reading the previous
+// run's prices. `clearPriceCache()` cannot do this: it empties only the
+// in-process tier, by design. Must be set before any key is built.
+process.env.PRICE_CACHE_KEY_PREFIX = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/**
+ * Wall-clock budgets below are calibrated for an in-process cache.
+ *
+ * The configured Upstash instance is not co-located — ~290ms per round trip,
+ * see CLAUDE.md — so a 300ms TTL with a 600ms stale-while-revalidate window is
+ * already spent by the time the write and the read have both crossed the wire.
+ * The behaviour under test is identical on both backends; only the clock it is
+ * measured against differs, so the clock is what scales.
+ */
+const REMOTE_CACHE = (process.env.CACHE_BACKEND ?? "memory") === "redis";
+const T = (ms: number) => (REMOTE_CACHE ? ms * 8 : ms);
+
 let pass = 0;
 let fail = 0;
 
@@ -391,7 +408,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   check("50 concurrent searches make 1 upstream request", requestCount, before + 1);
   check("every caller got the price", swarm.every((r) => r.offer?.price === 4699), true);
-  check("the swarm did not serialise", Date.now() - startedAt < 1000, true);
+  check("the swarm did not serialise", Date.now() - startedAt < T(1000), true);
 
   // Differently-formatted queries for the same product share the key, so they
   // share the flight too.
@@ -407,20 +424,20 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // --- stale-while-revalidate: serve now, refresh behind the user ------------
 {
-  process.env.PRICE_CACHE_TTL_SECONDS = "0.3";
+  process.env.PRICE_CACHE_TTL_SECONDS = String(T(300) / 1000);
   clearPriceCache();
   resetRateLimiter();
 
   await fetchStorePrice("amazon", "iPhone 16 Pro");
   const before = requestCount;
 
-  await sleep(400); // past the 300ms TTL, inside the 600ms SWR window
+  await sleep(T(400)); // past the TTL, inside the 2x SWR window
   const served = await fetchStorePrice("amazon", "iPhone 16 Pro");
   check("stale entry is served immediately", served.source, "stale-cache");
   check("stale entry carries the real price", served.offer?.price, 4699);
   check("the user did not wait on a refetch", requestCount, before);
 
-  await sleep(200); // let the background refresh land
+  await sleep(T(200)); // let the background refresh land
   check("refresh happened behind the user", requestCount, before + 1);
   check("cache is fresh again", (await fetchStorePrice("amazon", "iPhone 16 Pro")).source, "cache");
 

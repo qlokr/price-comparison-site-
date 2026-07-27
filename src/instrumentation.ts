@@ -19,6 +19,11 @@ export async function register() {
   const { startRefreshJob } = await import("./lib/scrape/refreshJob");
   startRefreshJob();
 
+  // The AliExpress lane. A no-op unless ALIEXPRESS_LANE_ENABLED=1, and it never
+  // touches the request path — see `aliexpressLane.ts`.
+  const { startAliexpressLane } = await import("./lib/scrape/aliexpressLane");
+  startAliexpressLane();
+
   // Pays the DNS/TCP/TLS handshake here rather than inside the first render,
   // where it blew the page's cache-read budget. Not awaited: the first request
   // should not queue behind it either.

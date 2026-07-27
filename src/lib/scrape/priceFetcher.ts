@@ -8,10 +8,13 @@ import { ACCESSORY_TERMS, normalize } from "../search";
 import {
   BRAND_TOKENS,
   capacityTokenIndexes,
+  CHIP_PREFIXES,
   componentTokenIndexes,
   cpuFamily,
   extractCapacities,
   extractComponents,
+  allowRefurbished,
+  conditionMarker,
   CONDITION_TERMS,
   MODEL_QUALIFIERS,
   identityPrefix,
@@ -19,11 +22,13 @@ import {
   matchesToken,
   modelSuffixes,
   NOISE_TOKENS,
+  numberSlots,
   productLine,
   tokenVariants,
   tokenizeForMatch,
 } from "./tokenVariants";
 import { cacheKey, inFlightCount, readPrice, singleFlight, writePrice } from "./priceCache";
+import { enqueue, laneOwnsStore, laneStatusReason } from "./aliexpressLane";
 import { globalSingleton } from "./globalStore";
 import { byLatency, recordLatency } from "./metrics";
 import {
@@ -199,6 +204,157 @@ const STRUCK_PRICE_SELECTOR = [
 ].join(",");
 
 /**
+ * Markup and wording that mean "this number is what you *save*, not what you pay".
+ *
+ * The same class of disqualifier as `STRUCK_PRICE_SELECTOR`, and it exists for
+ * the same reason: AliExpress answered `Anker PowerCore 10000` with a leaf node
+ * reading `وفّر 123.77ر.س.` — "save 123.77" — and the shape scanner quoted the
+ * savings as the price. The listing's own `pdp_npi` said `SAR!281.29!157.52`,
+ * and 281.29 − 157.52 = 123.77 exactly. A 44%-of-reference number sails past the
+ * price-sanity floor, wins the «السعر الأرخص» badge, and is wrong.
+ *
+ * `PRICE_ONLY` did not stop it: the regex allows six leading non-digit
+ * characters for a currency mark, and `وفّر ` is five.
+ *
+ * Both scripts, because AliExpress serves Arabic to Saudi visitors and English
+ * elsewhere, and the same page can carry both.
+ */
+const SAVINGS_TEXT = /وفّر|وفر|توفير|خصم|save\b|savings|discount|\d\s*%\s*off|\boff\b/i;
+
+const SAVINGS_SELECTOR = [
+  "[class*='savings']",
+  "[class*='saving']",
+  "[class*='discount']",
+  "[class*='youSave']",
+  "[class*='you-save']",
+  "[data-qa*='savings']",
+].join(",");
+
+/**
+ * True when this node, or the small badge wrapping it, is labelled as a saving.
+ *
+ * The parent is consulted only when its text is short. A savings badge is a few
+ * words; a product card is hundreds, and testing a whole card for the word
+ * "discount" would reject every real price on a page that advertises a sale
+ * anywhere. Over-firing here produces an empty cell, which is the failure mode
+ * this file already has nine ways to reach.
+ */
+function looksLikeSavings<T extends AnyNode>($el: cheerio.Cheerio<T>): boolean {
+  if (SAVINGS_TEXT.test($el.text())) return true;
+  if ($el.closest(SAVINGS_SELECTOR).length > 0) return true;
+
+  const parentText = $el.parent().text().trim();
+  return parentText.length <= 60 && SAVINGS_TEXT.test(parentText);
+}
+
+/**
+ * Every price-shaped number in the row, for the savings cross-check.
+ *
+ * Deliberately unfiltered — savings badges and struck originals included. The
+ * point is to see the whole triple a discount is made of.
+ */
+function collectPriceNumbers($: cheerio.CheerioAPI, $item: cheerio.Cheerio<never>): number[] {
+  const values: number[] = [];
+  $item.find("*").each((_, element) => {
+    const $el = $(element);
+    if ($el.children().length > 0) return;
+    const text = $el.text().trim();
+    if (!text || text.length > 40) return;
+    const value = parsePrice(text);
+    if (value !== null && value > 0) values.push(value);
+  });
+  return [...new Set(values)];
+}
+
+/**
+ * Warns when the chosen price looks arithmetically like a savings amount.
+ *
+ * A discount is three numbers where `saving + paid = original`, so if the price
+ * we picked is the **smaller addend** of such a triple on this row, it is very
+ * likely the saving. Direction is what makes this usable: the correct price is
+ * also an addend (`157.52 + 123.77 = 281.29`), just never the smaller one.
+ *
+ * A warning, not a rejection. Three unrelated numbers on a busy card can add up
+ * by coincidence, and this file's rule is that only a *stated* conflict rejects.
+ */
+function warnIfSavingsShaped(
+  storeId: StoreId,
+  chosen: number,
+  candidates: number[],
+  rawText: string,
+): void {
+  for (const other of candidates) {
+    if (other <= chosen) continue;
+    const total = chosen + other;
+    if (!candidates.some((value) => Math.abs(value - total) < 0.01)) continue;
+
+    console.warn(
+      "[scrape] price may be a savings amount",
+      JSON.stringify({
+        store: storeId,
+        chose: chosen,
+        rawText,
+        arithmetic: `${chosen} + ${other} = ${Math.round(total * 100) / 100}`,
+        likelyPrice: other,
+        candidates,
+      }),
+    );
+    return;
+  }
+}
+
+/**
+ * Structured price off the listing's own link, preferred over any text parsing.
+ *
+ * AliExpress puts the real pair in the product href:
+ *
+ *   pdp_npi=6%40dis%21SAR%21281.29%21157.52%21…   →   6@dis!SAR!281.29!157.52!…
+ *
+ * which is `<n>@dis!<currency>!<original>!<discounted>`. Structured beats
+ * heuristics whenever it exists: it is the store's own figure, it carries the
+ * currency, and it cannot be confused with the savings badge sitting next to it.
+ * Keyed on the parameter name rather than on a store id, so it simply does not
+ * fire for stores that do not emit it.
+ */
+export function structuredPriceFromHref(
+  href: string | undefined,
+): { price: number; wasPrice?: number; currency: "SAR" | "USD"; rawText: string } | undefined {
+  if (!href || !href.includes("pdp_npi")) return undefined;
+
+  const raw = /pdp_npi=([^&]+)/.exec(href)?.[1];
+  if (!raw) return undefined;
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
+
+  // The marker field is `6@dis`, not a bare `dis` — the leading number is a
+  // format version. Matching the whole field found nothing at all.
+  const parts = decoded.split("!");
+  const marker = parts.findIndex((part) => /(^|@)dis$/.test(part));
+  if (marker === -1) return undefined;
+
+  const currency = parts[marker + 1];
+  if (currency !== "SAR" && currency !== "USD") return undefined;
+
+  const original = Number(parts[marker + 2]);
+  const discounted = Number(parts[marker + 3]);
+  if (!Number.isFinite(original) || !Number.isFinite(discounted)) return undefined;
+  if (discounted <= 0 || original <= 0 || discounted > original) return undefined;
+
+  return {
+    price: discounted,
+    // Only when the store really is showing a reduction — never a derived figure.
+    wasPrice: original > discounted ? original : undefined,
+    currency,
+    rawText: `pdp_npi:${currency}!${original}!${discounted}`,
+  };
+}
+
+/**
  * The price a shopper would actually pay, ignoring struck-through originals.
  *
  * Only Amazon got discounts right, and only because its *current* price sits
@@ -245,6 +401,11 @@ function pickPrice(
   for (const selector of selectors) {
     for (const element of $item.find(selector).toArray()) {
       if (struck.has(element)) continue;
+      // A savings figure disqualifies the element outright, exactly as a struck
+      // original does. Applied here as well as in `findPriceByShape` because a
+      // configured selector can land on a savings badge just as easily — the
+      // hole was found on the shape path, but it was never only there.
+      if (looksLikeSavings($(element))) continue;
       const text = $(element).text().trim();
       if (!text || INSTALMENT_TEXT.test(text)) continue;
       const value = parsePrice(text);
@@ -554,9 +715,23 @@ export function explainMatch(
    * *after* the delimiter: invisible to an identity-only check, and it won the
    * cheapest-price slot at SAR 2,399 against a real 3,799.
    */
-  const wantsUsed = tokens.some((token) => CONDITION_TERMS.has(token));
-  const conditionWord = candidateTokens.find((token) => CONDITION_TERMS.has(token));
-  if (!wantsUsed && conditionWord) {
+  /**
+   * Two detectors, because they fail on different shapes. The token set catches
+   * "(Renewed)" and «مجدد»; `conditionMarker` catches phrases the tokeniser
+   * destroys — «بنسبة 97%», "open box", "grade A" — which is how AliExpress's
+   * graded iPhone got in while literally calling itself الجديد.
+   *
+   * A query naming a condition wants that condition, so it suppresses the rule
+   * in both detectors. `CONDITION_ALLOW_REFURBISHED` is the operator override;
+   * with it set the row survives and is tagged instead — see `offerCondition`.
+   */
+  const wantsUsed =
+    tokens.some((token) => CONDITION_TERMS.has(token)) || conditionMarker(queryText) !== null;
+  const conditionWord =
+    // The **raw** title, not `candidate`: normalisation can drop the `%` that is
+    // the entire signal in «بنسبة 97%». `conditionMarker` folds it internally.
+    candidateTokens.find((token) => CONDITION_TERMS.has(token)) ?? conditionMarker(candidateName);
+  if (!wantsUsed && conditionWord && !allowRefurbished()) {
     return `condition: listing says "${conditionWord}" (used/refurbished)`;
   }
 
@@ -585,8 +760,24 @@ export function explainMatch(
    * offers only `17` (the chip) and `2024` (the year), neither of which is the
    * generation, so a query for the iPad mini 7 found nothing to agree with and
    * all 12 real rows were rejected.
+   *
+   * **The two sides must be filtered identically**, and for a long time they
+   * were not. The query side dropped capacities and kept chip-shaped numbers;
+   * this side dropped chip-shaped numbers and kept capacities. Feed the same
+   * string to both and they disagree by construction: `Samsung Galaxy A16
+   * 128GB` yields `[16]` as a query and `[128]` as a listing, so the product
+   * could never agree with *itself* and seven catalogue entries returned no
+   * price at all — `Galaxy A16`, `Galaxy A06`, `OPPO A60`, `TUF Gaming A15`
+   * and the three `Tab A9`s.
+   *
+   * Nothing about that is Apple-specific, and nothing about it is a brand
+   * problem: `A16` is read as silicon whoever made it. The asymmetry simply
+   * cancels out on the products where the generation is not chip-shaped
+   * (`iPhone 16` keeps its 16 on both sides because `iphone` precedes it), which
+   * is why it stayed invisible on exactly the products the rule was written for.
    */
   const identityComponentIndexes = componentTokenIndexes(identityTokens);
+  const identityCapacityIndexes = capacityTokenIndexes(identityTokens);
   const identityNumbers = identityTokens.filter(
     (token, index) =>
       /^\d+$/.test(token) &&
@@ -594,6 +785,9 @@ export function explainMatch(
       // excludes: "رايزن 7 وكرت RTX 4060" offered 7 and 4060 as if they were
       // model numbers, so a TUF A15 query disagreed with its own laptop.
       !identityComponentIndexes.has(index) &&
+      // ...and capacities, which the query side excludes for the same reason:
+      // a capacity is not a model number, and the `capacity` rule above owns it.
+      !identityCapacityIndexes.has(index) &&
       !CHIP_PREFIXES.has(identityTokens[index - 1] ?? "") &&
       !/^(19|20)\d{2}$/.test(token),
   );
@@ -601,6 +795,30 @@ export function explainMatch(
     const agrees = queryNumbers.some((number) => identityNumbers.includes(number));
     if (!agrees) {
       return `model-number: listing identity says ${identityNumbers.join("/")}, query wants ${queryNumbers.join("/")}`;
+    }
+  }
+
+  /**
+   * The same contradiction, per **slot**.
+   *
+   * The rule above is satisfied by *any* agreeing number, and a product name
+   * usually offers more than one. `Apple Watch Series 11 46mm` and
+   * `Apple Watch Series 10 46mm GPS` agree on the case size, so the generation
+   * never got a vote and a Series 10 answered a Series 11 query — likewise
+   * `Galaxy Watch8` ← `Watch7`, `Watch Ultra 3` ← `Ultra 2`, `WH-1000XM5` ←
+   * `XM4`. The iPhone pair was caught only because there the generation was the
+   * query's *only* number, which made the loose test look strict.
+   *
+   * `numberSlots` keys each number by the word it qualifies, so `series` and
+   * `mm` are compared separately and an agreement in one cannot excuse a
+   * conflict in the other. A slot the listing does not state is still silence,
+   * not disagreement — absence has never been the signal here.
+   */
+  const identitySlots = numberSlots(identityTokens);
+  for (const [slot, wanted] of numberSlots(queryTokensRaw)) {
+    const offered = identitySlots.get(slot);
+    if (offered && ![...wanted].some((number) => offered.has(number))) {
+      return `generation: listing says ${slot} ${[...offered].join("/")}, query wants ${slot} ${[...wanted].join("/")}`;
     }
   }
 
@@ -655,13 +873,20 @@ export function explainMatch(
  * listing look like a Pro model the query never asked for — Jarir returned 12
  * real iPad mini rows and the guard rejected all 12.
  *
- * Deliberately narrow: only `a`/`m` (Apple's silicon prefixes) and only
- * `pro`/`max` (the only qualifiers that appear in a chip name). A looser
- * "letter + digits" test also matches **Samsung's** naming — `S25 FE`,
- * `S10 Ultra` — and waved the Fan Edition through as if it were the flagship.
+ * Deliberately narrow: only `a`/`m` (Apple's silicon prefixes, shared with
+ * `numberSlots` from `tokenVariants.ts`) and only `pro`/`max` (the only
+ * qualifiers that appear in a chip name). A looser "letter + digits" test also
+ * matches **Samsung's** naming — `S25 FE`, `S10 Ultra` — and waved the Fan
+ * Edition through as if it were the flagship.
+ *
+ * Through `tokenVariants` because the suffix arrives in whatever language the
+ * store writes: amazon.sa lists the chip as `A17 برو`, and matching the English
+ * spelling alone let `برو` be read as an unrequested Pro qualifier — the exact
+ * failure this function exists to prevent, still live on every Arabic title
+ * while the English tests passed. `MODEL_QUALIFIERS` and `BRAND_TOKENS` are
+ * built the same way for the same reason.
  */
-const CHIP_PREFIXES = new Set(["a", "m"]);
-const CHIP_SUFFIXES = new Set(["pro", "max"]);
+const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(word)));
 
 function isChipSuffix(tokens: string[], index: number): boolean {
   if (!CHIP_SUFFIXES.has(tokens[index])) return false;
@@ -871,6 +1096,38 @@ const INSTALMENT_TEXT = /قسط|أقساط|دفعات|شهري|monthly|installme
 const PRICE_ONLY = /^[^\d]{0,6}[\d][\d.,\s٠-٩٬٫]*[^\d]{0,8}$/;
 
 /**
+ * The two fields that tell the UI *what* is different about this row.
+ *
+ * Both are omitted when there is nothing to say, so an offer cached before these
+ * existed stays exactly as valid as one written today — the same rule
+ * `provenance` follows.
+ *
+ * `condition` can only be reached with `CONDITION_ALLOW_REFURBISHED` on; without
+ * it `explainMatch` has already rejected the row, so this returns `undefined`
+ * for every offer that exists. Set here rather than at the call sites so the
+ * rejection rule and the tag read the same detector.
+ */
+function variantFields(
+  name: string,
+  requireCapacity: boolean,
+): { variantCapacity?: string; condition?: "refurbished" } {
+  const fields: { variantCapacity?: string; condition?: "refurbished" } = {};
+
+  if (!requireCapacity) {
+    // "128gb" → "128GB". The listing may state RAM as well as storage; both are
+    // shown, because which one differs is exactly what the shopper is judging.
+    const capacities = [...extractCapacities(tokenizeForMatch(name))];
+    if (capacities.length > 0) {
+      fields.variantCapacity = capacities.map((value) => value.toUpperCase()).join(" / ");
+    }
+  }
+
+  if (conditionMarker(name)) fields.condition = "refurbished";
+
+  return fields;
+}
+
+/**
  * Finds a price by shape rather than by selector.
  *
  * AliExpress (and increasingly everyone) ships hashed class names like `k8_ly`
@@ -892,6 +1149,8 @@ function findPriceByShape(
     const text = $el.text().trim();
     if (!text || text.length > 40) return;
     if (INSTALMENT_TEXT.test(text)) return;
+    // "وفّر 123.77ر.س." — the savings, not the price. See `SAVINGS_TEXT`.
+    if (looksLikeSavings($el)) return;
     // Require an explicit currency mark: a bare "4.7" is a rating and "209"
     // is a sales count, both of which sit inches from the price.
     if (!/(ر\s*\.?\s*س|SAR|﷼|\$|USD)/i.test(text)) return;
@@ -917,7 +1176,11 @@ function findPriceByShape(
  * back-off do its job: wait, then retry.
  */
 export function looksBlocked(html: string): boolean {
-  if (/captcha|are you a robot|automated access|unusual traffic|access denied|verify you are human|enter the characters you see/i.test(html)) {
+  // `_____tmd_____/punish` and `rgv587_flag` are Alibaba's interstitial, which
+  // arrives as 200 OK with a redirect script. The size rule below already
+  // catches today's 2.4 KB version, but naming the marker means a padded one is
+  // still classified as a block rather than as broken selectors.
+  if (/captcha|are you a robot|automated access|unusual traffic|access denied|verify you are human|enter the characters you see|_____tmd_____|rgv587_flag/i.test(html)) {
     return true;
   }
 
@@ -1128,6 +1391,7 @@ export function pickFromCandidates(
         imageUrl: absoluteUrl(row.imageUrl, config.origin),
         inStock: row.inStock ?? true,
         exactVariant: requireCapacity,
+        ...variantFields(row.name, requireCapacity),
         scrapedAt: Date.now(),
         provenance: {
           rawText: String(row.price),
@@ -1183,28 +1447,45 @@ function findOffer(
     const match = scoreMatch(query, name, requireCapacity);
     if (match.reject) continue;
 
-    // Selector first, shape second: an explicit selector is precise where it
-    // still matches, and the fallback keeps the store working when it doesn't.
-    // `pickPrice` skips struck-through originals, so a discounted row yields
-    // the price the shopper pays rather than the one they don't.
-    const selected = pickPrice($, $item, config.selectors.price, config.storeId);
-    const priceText = selected?.text ?? findPriceByShape($, $item);
-    const selectorUsed = selected?.selectorUsed ?? "shape:findPriceByShape";
+    const href = pickAttr($item, config.selectors.link, ["href"]);
+
+    /**
+     * Structured first, then selector, then shape.
+     *
+     * The store's own `pdp_npi` pair cannot be confused with the savings badge
+     * beside it, so wherever the listing publishes one it outranks every text
+     * heuristic below. This is the fix for the 123.77 misread, and the savings
+     * disqualifier in `pickPrice`/`findPriceByShape` is the backstop for rows
+     * that carry no structured field.
+     */
+    const structured = structuredPriceFromHref(href);
+    const selected = structured
+      ? undefined
+      : pickPrice($, $item, config.selectors.price, config.storeId);
+    const priceText = structured?.rawText ?? selected?.text ?? findPriceByShape($, $item);
+    const selectorUsed = structured
+      ? "structured:pdp_npi"
+      : (selected?.selectorUsed ?? "shape:findPriceByShape");
     if (!priceText) continue;
 
-    let price = parsePrice(priceText);
+    let price = structured?.price ?? parsePrice(priceText);
     if (price === null) continue;
 
     // Amazon splits the halalas into a separate element; without this a
     // 4,699.00 price parses as 4699 and the fraction is lost (harmless) or,
-    // worse, the whole part alone is read as "4" on some layouts.
-    const fractionText = pick($item, config.selectors.priceFraction);
+    // worse, the whole part alone is read as "4" on some layouts. Never applied
+    // to a structured price, which is already exact.
+    const fractionText = structured ? undefined : pick($item, config.selectors.priceFraction);
     if (fractionText && Number.isInteger(price)) {
       const fraction = parsePrice(fractionText);
       if (fraction !== null && fraction < 100) price += fraction / 100;
     }
 
-    const sourceCurrency = detectCurrency(priceText) ?? config.currency;
+    // Last line of defence, and the one that would have named this bug on the
+    // day it shipped: a price that is the smaller addend of a discount triple.
+    warnIfSavingsShaped(config.storeId, price, collectPriceNumbers($, $item), priceText);
+
+    const sourceCurrency = structured?.currency ?? detectCurrency(priceText) ?? config.currency;
     const sarPrice =
       sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
 
@@ -1220,16 +1501,16 @@ function findOffer(
       continue;
     }
 
-    // Struck-through original, when the store shows one.
-    const wasRaw = parsePrice(pick($item, config.selectors.wasPrice));
+    // Struck-through original, when the store shows one. The structured pair
+    // already carries it, and is preferred for the same reason as the price.
+    const wasRaw = structured?.wasPrice ?? parsePrice(pick($item, config.selectors.wasPrice));
     const wasSar =
-      wasRaw !== null && wasRaw > price
+      wasRaw !== null && wasRaw !== undefined && wasRaw > price
         ? sourceCurrency === "USD"
           ? Math.round(wasRaw * sarPerUsd() * 100) / 100
           : wasRaw
         : undefined;
 
-    const href = pickAttr($item, config.selectors.link, ["href"]);
     const url = absoluteUrl(href, config.origin) ?? buildSearchUrl(config, query);
 
     const outOfStockText = pick($item, config.selectors.outOfStock);
@@ -1256,6 +1537,7 @@ function findOffer(
         // False when the store's listing is the same model in a different
         // configuration — the UI says so rather than implying an exact price.
         exactVariant: requireCapacity,
+        ...variantFields(name, requireCapacity),
         scrapedAt: Date.now(),
         provenance: {
           rawText: priceText,
@@ -1322,6 +1604,11 @@ interface FetchOptions {
    * be mistaken for the store failing (see the catch in `fetchFromStore`).
    */
   signal?: AbortSignal;
+  /**
+   * Set only by `aliexpressLane.ts`. Marks the one caller allowed to actually
+   * contact AliExpress, and exempts the request from the global host semaphore.
+   */
+  laneFetch?: boolean;
 }
 
 /**
@@ -1400,6 +1687,29 @@ async function routeStorePrice(
     );
   }
 
+  /**
+   * AliExpress belongs to the background lane, and nothing else may fetch it.
+   *
+   * The store answers a normal cadence with Alibaba's punish interstitial, so
+   * its price cannot be fetched while a shopper waits — see `aliexpressLane.ts`
+   * for the two probes that established that. The render path registers demand
+   * and returns whatever the cache holds; the lane fills it on its own clock and
+   * the value lands on the next view.
+   *
+   * Placed above every gate on purpose: no robots fetch, no pacing queue, no
+   * host slot, no share of the request budget. With the lane disabled this is
+   * also what guarantees *zero* AliExpress requests rather than merely fewer.
+   */
+  if (laneOwnsStore(storeId) && !options.laneFetch) {
+    enqueue(query, options.referencePrice);
+    return fallbackToCache(
+      storeId,
+      query,
+      laneStatusReason(),
+      "AliExpress is fetched by the background lane, never on the render path",
+    );
+  }
+
   // Fresh cache short-circuits before robots.txt and the rate limiter: the
   // cheapest request is the one we do not make.
   const cached = options.force ? null : await readPrice(storeId, query);
@@ -1416,8 +1726,11 @@ async function routeStorePrice(
    * if not. The alternative — queueing everything — turns a traffic spike into
    * a page that spins for a minute and then shows the same thing.
    */
-  if (inFlightCount() >= maxInFlight()) {
-    return fallbackToCache(storeId, query, "load-shed", `${inFlightCount()} fetches already in flight`);
+  // The lane's own flight is excluded from the count. It is one slow request
+  // every two minutes; letting it push a shopper's store into load-shedding
+  // would be exactly the cross-contamination the lane exists to avoid.
+  if (inFlightCount("aliexpress") >= maxInFlight()) {
+    return fallbackToCache(storeId, query, "load-shed", `${inFlightCount("aliexpress")} fetches already in flight`);
   }
 
   /**
@@ -1425,7 +1738,18 @@ async function routeStorePrice(
    * the cooldown elapsed and exactly one caller goes to the network to find
    * out whether the store is back. `fetchLive` releases the slot on every path.
    */
-  const circuit = circuitState(storeId);
+  /**
+   * A lane fetch answers to its own ladder, not to this one.
+   *
+   * They are two standing-down mechanisms for the same store, and the generic
+   * breaker is the shorter of the two — it opens after 2 failures for up to an
+   * hour, while the lane escalates 1h → 24h and latches off after three blocks.
+   * Leaving both in series meant the breaker intercepted the *third* punish
+   * page, so the lane never saw it: the ladder could not reach its ceiling, and
+   * a breaker-suppressed attempt read as a clean round trip that reset the
+   * count. The lane is strictly more conservative, so it is the one that runs.
+   */
+  const circuit = options.laneFetch ? "closed" : circuitState(storeId);
   if (circuit === "open") {
     return fallbackToCache(
       storeId,
@@ -1667,6 +1991,9 @@ async function fetchFromStore(
         throw new Error(`HTTP ${lastStatus}`);
       },
       (decision.crawlDelaySeconds ?? 0) * 1000,
+      // A lane fetch never takes a global host slot: it must be incapable of
+      // making a shopper's Amazon or Jarir request wait behind it.
+      { takesHostSlot: !options.laneFetch },
     );
 
     // JSON stores skip the HTML heuristics entirely: an unparseable body is a

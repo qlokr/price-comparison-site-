@@ -129,6 +129,21 @@ export type StoreOffer =
        * real, but for a different variant, so the UI must say so.
        */
       exactVariant?: boolean;
+      /** The capacity the listing states, when `exactVariant` is false — "128GB". */
+      variantCapacity?: string;
+      /** `"refurbished"` for a graded unit; absent means new. Never in the cheapest set. */
+      condition?: "refurbished";
+      /**
+       * When this price was fetched, epoch ms.
+       *
+       * Carried so the server-rendered grid can show «سعر مخزن · منذ 21 ساعة» on
+       * first paint. It used to be dropped in `toOffer`, which left the age
+       * reachable only through `/api/prices` — i.e. only after the shopper
+       * clicked. Age is part of a cached price, not a reward for interacting.
+       */
+      fetchedAt?: number;
+      /** True past the TTL — the price is still real, just labelled as stored. */
+      stale?: boolean;
     };
 
 export type AvailableOffer = Extract<StoreOffer, { available: true }>;

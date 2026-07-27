@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveStoreCard, type LiveOfferView } from "./LiveStoreCard";
 import { PriceComparison } from "./PriceComparison";
 import { formatPrice } from "@/lib/format";
+import { isComparableOffer } from "@/lib/pricing";
 import {
   beginPriceGeneration,
   cancelPriceGenerationsBefore,
@@ -33,8 +34,12 @@ interface LiveResult {
   offer: {
     name: string;
     price: number;
+    /** The store's own pre-discount price. Was omitted here, which is defect 4. */
+    wasPrice?: number;
     inStock: boolean;
     exactVariant: boolean;
+    variantCapacity?: string;
+    condition?: "refurbished";
   } | null;
   source: "live" | "cache" | "stale-cache" | "none";
   ageMs: number;
@@ -262,22 +267,32 @@ export function PriceSection({
     (state.status === "ready" && state.successCount > 0) ||
     (state.status === "loading" && arrivedWithPrice);
 
+  /**
+   * Only exact-spec, new, in-stock rows compete for «السعر الأرخص».
+   *
+   * `isComparableOffer` is the same predicate the server grid uses — a second
+   * copy of the rule here is how the two grids would disagree about which card
+   * is green. A 128GB row answering a 256GB query is displayed and never
+   * badged; if *no* store has an exact-spec offer the badge is withheld
+   * entirely, which is the right answer when there is nothing valid to compare.
+   */
+  const comparable = showingLive
+    ? [...byStore.entries()].filter(([, result]) => result.offer && isComparableOffer(result.offer))
+    : [];
+
   let cheapestStore: StoreId | null = null;
-  if (showingLive) {
-    let best = Number.POSITIVE_INFINITY;
-    for (const [storeId, result] of byStore) {
-      if (result.offer && result.offer.inStock && result.offer.price < best) {
-        best = result.offer.price;
-        cheapestStore = storeId;
-      }
+  let best = Number.POSITIVE_INFINITY;
+  for (const [storeId, result] of comparable) {
+    if (result.offer!.price < best) {
+      best = result.offer!.price;
+      cheapestStore = storeId;
     }
   }
 
+  // The delta is computed over the same set as the badge. Over a wider one it
+  // would quote a saving against a product the shopper did not ask for.
   const liveSaving = (() => {
-    if (!showingLive) return 0;
-    const prices = [...byStore.values()]
-      .filter((r) => r.offer?.inStock)
-      .map((r) => r.offer!.price);
+    const prices = comparable.map(([, result]) => result.offer!.price);
     return prices.length > 1 ? Math.max(...prices) - Math.min(...prices) : 0;
   })();
 
@@ -379,11 +394,14 @@ export function PriceSection({
                 ? {
                     storeId,
                     price: result.offer.price,
+                    wasPrice: result.offer.wasPrice,
                     inStock: result.offer.inStock,
                     name: result.offer.name,
                     ageMs: result.ageMs,
                     stale: result.source === "stale-cache",
                     exactVariant: result.offer.exactVariant !== false,
+                    variantCapacity: result.offer.variantCapacity,
+                    condition: result.offer.condition,
                   }
                 : null;
 
@@ -408,13 +426,21 @@ export function PriceSection({
           </p>
         </>
       ) : (
-        <PriceComparison item={item} />
+        <PriceComparison item={item} mounted={mounted} />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <button
           type="button"
-          onClick={() => void load(state.status === "ready")}
+          /**
+           * Always a refresh. It used to pass `state.status === "ready"`, so
+           * the first click merely *fetched* (returning the same cached price
+           * the server had already rendered) and only the second actually
+           * refreshed — the age appearing in between made it look like a
+           * reveal. The age is now on the server payload, so there is nothing
+           * left for a first click to uncover and the label is honest.
+           */
+          onClick={() => void load(true)}
           disabled={busy}
           className="rounded-full border px-3 py-1 text-xs font-semibold transition hover:bg-[var(--surface-muted)] disabled:opacity-50"
         >

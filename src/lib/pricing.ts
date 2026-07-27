@@ -39,9 +39,45 @@ export function emptyOffers(): StoreOffer[] {
  * Callers pass real offers when they have them; the default is none, which is
  * the correct state for a product nobody has fetched a price for yet.
  */
+/**
+ * Whether an offer may take part in the cheapest comparison.
+ *
+ * **A smaller device is not a cheaper offer for the queried device.** Amazon
+ * answered a 256GB query with `iPhone 16 (128 GB)` at 3,020, correctly labelled
+ * as a different variant — and then took «السعر الأرخص» from Jarir's genuine
+ * 256GB at 3,599. The badge was ranking two different products against each
+ * other, so the headline number on the page was for something the shopper had
+ * not asked for. Same argument for a refurbished unit: a real price, for a
+ * different thing.
+ *
+ * Such rows are still **displayed** — they are real prices and a shopper may
+ * well want the cheaper capacity. They are only barred from the comparison, and
+ * from the saving delta, which must be computed over the same set as the badge
+ * or it quotes a difference between incomparable rows.
+ *
+ * Shared by the server grid (`withOffers`) and the live grid (`PriceSection`)
+ * deliberately: two copies of this rule is how the two grids would disagree
+ * about which card is green.
+ */
+export function isComparableOffer(offer: {
+  inStock?: boolean;
+  exactVariant?: boolean;
+  condition?: "refurbished";
+}): boolean {
+  return offer.inStock !== false && offer.exactVariant !== false && offer.condition === undefined;
+}
+
 export function withOffers(product: Product, offers: StoreOffer[] = emptyOffers()): ProductWithOffers {
+  /**
+   * Note the order: comparability is decided **before** any price ranking runs.
+   * A variant row can therefore never be the minimum, the maximum, or a member
+   * of the set a plausibility check would be applied to — it is not in the set
+   * at all. With no exact-spec offer anywhere, `bestOffer` is null and the UI
+   * shows no badge, which is the correct answer when there is nothing valid to
+   * compare.
+   */
   const buyable = offers.filter(
-    (offer): offer is AvailableOffer => offer.available && offer.inStock,
+    (offer): offer is AvailableOffer => offer.available && isComparableOffer(offer),
   );
   const sorted = [...buyable].sort((a, b) => a.total - b.total);
   const bestOffer = sorted[0] ?? null;

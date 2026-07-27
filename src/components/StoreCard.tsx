@@ -1,4 +1,4 @@
-import { discountPercent, formatDelivery, formatPrice, formatReviews } from "@/lib/format";
+import { discountPercent, formatDelivery, formatPrice, formatRelativeTime, formatReviews } from "@/lib/format";
 import { buildGoHref } from "@/lib/links";
 import { getStore } from "@/lib/stores";
 import type { StoreOffer } from "@/lib/types";
@@ -10,6 +10,53 @@ interface StoreCardProps {
   productId: string;
   /** True for the cheapest in-stock offer — the only card painted green. */
   isCheapest: boolean;
+  /**
+   * Relative times are rendered only after mount: the server and the browser
+   * compute «منذ 21 ساعة» against different clocks, and the mismatch is a
+   * hydration error. Passed down rather than re-derived so one `useEffect` in
+   * `PriceSection` governs both grids.
+   */
+  mounted?: boolean;
+}
+
+/**
+ * The notes under a price: what is different about this row, and whether it is
+ * in stock.
+ *
+ * Shared by `StoreCard` (cached grid) and `LiveStoreCard` (live grid) because
+ * the two rendering the same offer differently is defect 4 in another costume.
+ *
+ * The variant note **names the attribute**. «نسخة مختلفة عن المطلوبة» told a
+ * shopper that something differed without saying what, so a 128GB unit read
+ * like a colour choice while it quietly held the cheapest badge.
+ */
+export function OfferNotes({
+  exactVariant,
+  variantCapacity,
+  condition,
+  inStock,
+}: {
+  exactVariant?: boolean;
+  variantCapacity?: string;
+  condition?: "refurbished";
+  inStock?: boolean;
+}) {
+  const note = "mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
+
+  return (
+    <>
+      {condition === "refurbished" && (
+        <p className={note}>مجدد — ليس جهازاً جديداً</p>
+      )}
+      {exactVariant === false && (
+        <p className={note}>
+          {variantCapacity ? `سعة مختلفة: ` : "نسخة مختلفة عن المطلوبة"}
+          {variantCapacity && <span className="ltr-nums">{variantCapacity}</span>}
+        </p>
+      )}
+      {inStock === false && <p className={note}>نفدت الكمية حالياً</p>}
+    </>
+  );
 }
 
 /**
@@ -17,7 +64,7 @@ interface StoreCardProps {
  * product: a store that does not carry the item shows "غير متوفر" rather than
  * disappearing, so the shopper can see the gap is real and not missing data.
  */
-export function StoreCard({ offer, query, productId, isCheapest }: StoreCardProps) {
+export function StoreCard({ offer, query, productId, isCheapest, mounted }: StoreCardProps) {
   const store = getStore(offer.storeId);
 
   if (!offer.available) {
@@ -113,17 +160,19 @@ export function StoreCard({ offer, query, productId, isCheapest }: StoreCardProp
         )}
       </dl>
 
-      {offer.exactVariant === false && (
-        <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-          نسخة مختلفة عن المطلوبة
+      {mounted && offer.fetchedAt !== undefined && (
+        <p className="mt-2 text-[11px] text-muted">
+          {offer.stale ? "سعر مخزّن · " : ""}
+          {formatRelativeTime(offer.fetchedAt)}
         </p>
       )}
 
-      {!offer.inStock && (
-        <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-          نفدت الكمية حالياً
-        </p>
-      )}
+      <OfferNotes
+        exactVariant={offer.exactVariant}
+        variantCapacity={offer.variantCapacity}
+        condition={offer.condition}
+        inStock={offer.inStock}
+      />
 
       <a
         href={buildGoHref({ storeId: offer.storeId, query, productId })}

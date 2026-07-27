@@ -33,7 +33,21 @@ export interface CachedPrice {
 /** Past this age an entry is dropped rather than served as stale. */
 const HARD_EXPIRY_MULTIPLIER = 4;
 
-export function priceTtlMs(): number {
+export function priceTtlMs(storeId?: StoreId): number {
+  /**
+   * AliExpress keeps its price far longer than the other three.
+   *
+   * Its fetches come one every two minutes from a background lane and each one
+   * spends real block risk, so a success should serve as long as it credibly
+   * can — and AliExpress prices move slowly enough that 24h is still honest.
+   * Applies to prices only: a *miss* still expires on `NEGATIVE_TTL_MS`, or the
+   * lane would refuse to retry a product for a day over one bad search.
+   */
+  if (storeId === "aliexpress") {
+    const seconds = Number(process.env.ALIEXPRESS_CACHE_TTL_SECONDS ?? 86400);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  }
+
   // `PRICE_CACHE_TTL_HOURS` is the pre-existing name and still honoured.
   const seconds = Number(
     process.env.PRICE_CACHE_TTL_SECONDS ?? Number(process.env.PRICE_CACHE_TTL_HOURS ?? 12) * 3600,
@@ -62,8 +76,27 @@ export function queryHash(query: string): string {
   return normalize(query).split(" ").filter(Boolean).sort().join(" ");
 }
 
+/**
+ * Optional namespace on every cache key. Empty in every real deployment.
+ *
+ * This is the fix CLAUDE.md has been asking for. `clearPriceCache()` empties
+ * only the in-process tier — deliberately, because `test-redis.ts` relies on
+ * exactly that to force a read back over the wire — so on
+ * `CACHE_BACKEND=redis` every suite after the first found a warm cache and the
+ * assertions that expect a *live* fetch failed. Nineteen of them, permanently,
+ * and documented as "not a regression", which is a standing invitation to
+ * ignore a real one. A per-run prefix gives each run a virgin keyspace without
+ * touching the semantics of `clear()`.
+ */
+let prefixEpoch = 0;
+
+function keyPrefix(): string {
+  const raw = (process.env.PRICE_CACHE_KEY_PREFIX ?? "").trim();
+  return raw ? `${raw}.${prefixEpoch}:` : "";
+}
+
 export function cacheKey(storeId: StoreId, query: string): string {
-  return `price:${storeId}:${queryHash(query)}`;
+  return `${keyPrefix()}price:${storeId}:${queryHash(query)}`;
 }
 
 export interface CacheLookup {
@@ -89,13 +122,16 @@ function classify(entry: CachedPrice | null): CacheLookup | null {
 
   const now = Date.now();
   const ageMs = now - entry.fetchedAt;
-  if (ageMs > priceTtlMs() * HARD_EXPIRY_MULTIPLIER) return null;
+  // Per-store, read off the entry itself: AliExpress runs a longer TTL, and a
+  // global read here would hard-expire its prices at a quarter of their life.
+  const ttl = priceTtlMs(entry.storeId);
+  if (ageMs > ttl * HARD_EXPIRY_MULTIPLIER) return null;
 
   const stale = now > entry.expiresAt;
   return {
     entry,
     stale,
-    revalidate: stale && ageMs <= priceTtlMs() * SWR_MULTIPLIER,
+    revalidate: stale && ageMs <= ttl * SWR_MULTIPLIER,
     ageMs,
   };
 }
@@ -159,7 +195,7 @@ export async function writePrice(
   // over an in-memory catalogue, so dropping the cache costs almost nothing.
   if (offer) clearCache();
 
-  const logicalTtl = offer ? priceTtlMs() : NEGATIVE_TTL_MS;
+  const logicalTtl = offer ? priceTtlMs(storeId) : NEGATIVE_TTL_MS;
   const entry: CachedPrice = {
     storeId,
     // The query as asked, not the hashed key: `cachedQueries()` feeds this
@@ -239,6 +275,20 @@ export function priceCacheStats(): {
 export function clearPriceCache(): void {
   adapter().clear();
   flights.clear();
+
+  /**
+   * Rotate the namespace, so "cleared" means cleared on **every** backend.
+   *
+   * `adapter().clear()` is L1-only for Redis on purpose — `test-redis.ts` uses
+   * exactly that to force a read back over the wire — so a suite that cleared
+   * and then expected a live fetch got a warm Redis hit instead. Moving to a
+   * fresh prefix makes the old entries unreachable without deleting anything
+   * and without a bulk-scan the adapter does not have.
+   *
+   * A no-op unless `PRICE_CACHE_KEY_PREFIX` is set, which nothing but the test
+   * scripts do — production keys and production behaviour are untouched.
+   */
+  prefixEpoch += 1;
 }
 
 /**
@@ -328,7 +378,20 @@ async function withDistributedLock<T>(
   return task();
 }
 
-/** How many fetches are in flight right now — the load-shedding signal. */
-export function inFlightCount(): number {
+/**
+ * How many fetches are in flight right now — the load-shedding signal.
+ *
+ * `ignoreStore` leaves one store out of the count. Used for the AliExpress lane,
+ * which runs on its own clock and must not be able to push a shopper's store
+ * over the shed ceiling.
+ */
+export function inFlightCount(ignoreStore?: StoreId): number {
+  if (ignoreStore) {
+    // `includes`, not `startsWith`: `keyPrefix()` may sit in front of it.
+    const marker = `price:${ignoreStore}:`;
+    let count = 0;
+    for (const key of flights.keys()) if (!key.includes(marker)) count += 1;
+    return count;
+  }
   return flights.size;
 }

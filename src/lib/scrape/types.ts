@@ -57,6 +57,23 @@ export interface ScrapedOffer {
    * price, but for a variant the shopper did not ask for, so the UI labels it.
    */
   exactVariant: boolean;
+  /**
+   * The capacity the listing actually states, when `exactVariant` is false —
+   * `"128GB"`. The UI says «سعة مختلفة: 128GB» rather than the old generic
+   * «نسخة مختلفة عن المطلوبة»: a shopper cannot evaluate a difference they
+   * cannot see, and the generic wording made a 128GB unit look like a colour.
+   *
+   * Capacity is the only axis `exactVariant` relaxes (`findOffer`'s second pass
+   * relaxes nothing else), so one field is the whole story rather than a
+   * placeholder for a general mechanism.
+   */
+  variantCapacity?: string;
+  /**
+   * `"refurbished"` for a graded / used unit. Only ever set when
+   * `CONDITION_ALLOW_REFURBISHED` is on — otherwise such rows are rejected
+   * outright and never become an offer. Absent means new.
+   */
+  condition?: "refurbished";
   scrapedAt: number;
   /** How this price was chosen. Diagnostics only — never rendered. */
   provenance?: PriceProvenance;
@@ -81,7 +98,14 @@ export type FetchFailureReason =
   | "cancelled"
   | "parse-error"
   | "timeout"
-  | "network-error";
+  | "network-error"
+  /**
+   * AliExpress only. The background lane owns this store — demand has been
+   * registered and a price will appear on a later view, not this one.
+   */
+  | "lane-queued"
+  /** The lane is off, latched off after repeated blocks, or the store is not opted in. */
+  | "lane-unavailable";
 
 export interface StoreFetchResult {
   storeId: StoreId;

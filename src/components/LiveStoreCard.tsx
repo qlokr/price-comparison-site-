@@ -1,6 +1,7 @@
 "use client";
 
-import { formatPrice, formatRelativeTime } from "@/lib/format";
+import { OfferNotes } from "./StoreCard";
+import { discountPercent, formatPrice, formatRelativeTime } from "@/lib/format";
 import { buildGoHref } from "@/lib/links";
 import { getStore } from "@/lib/stores";
 import type { StoreId } from "@/lib/types";
@@ -9,6 +10,16 @@ import type { FetchFailureReason } from "@/lib/scrape/types";
 export interface LiveOfferView {
   storeId: StoreId;
   price: number;
+  /**
+   * The store's own pre-discount price, when it publishes one.
+   *
+   * Was carried all the way from the scraper to `/api/prices` and then dropped
+   * here: the live grid declared only `{name, price, inStock, exactVariant}`, so
+   * the same Amazon offer showed «خصم 21%» with a struck 3,799 on the cached
+   * grid and a bare price on the live one. Same number, two shapes, which reads
+   * as unreliable even when the number is right.
+   */
+  wasPrice?: number;
   inStock: boolean;
   /** The store's own title for what it matched — lets the shopper sanity-check. */
   name: string;
@@ -16,6 +27,10 @@ export interface LiveOfferView {
   stale: boolean;
   /** False when the store listed a different configuration of the same model. */
   exactVariant: boolean;
+  /** The capacity the listing states, when `exactVariant` is false. */
+  variantCapacity?: string;
+  /** `"refurbished"` for a graded unit; absent means new. */
+  condition?: "refurbished";
 }
 
 export interface LiveStoreCardProps {
@@ -51,6 +66,10 @@ const REASON_TEXT: Record<FetchFailureReason, string> = {
   // that asked for it has normally unmounted by then. Worded as a retryable
   // pause rather than a fault, because nothing failed.
   cancelled: "تم إيقاف الطلب",
+  // AliExpress is filled by a background lane, minutes apart — never while the
+  // shopper waits. The wording promises a later answer rather than this one.
+  "lane-queued": "جاري التحقق من علي إكسبريس",
+  "lane-unavailable": "غير متوفر حالياً",
 };
 
 /**
@@ -136,6 +155,22 @@ export function LiveStoreCard({
         <span className="text-xs font-semibold text-muted">ر.س</span>
       </div>
 
+      {/* Identical markup to `StoreCard` — the two grids must render one offer
+          the same way, or the price looks like it changed when only the render
+          path did. */}
+      {offer.wasPrice && (
+        <div className="mt-0.5 flex items-center gap-2">
+          <span className="ltr-nums text-xs text-muted line-through tabular-nums">
+            {formatPrice(offer.wasPrice)}
+          </span>
+          {discountPercent(offer.price, offer.wasPrice) !== null && (
+            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+              خصم {discountPercent(offer.price, offer.wasPrice)}%
+            </span>
+          )}
+        </div>
+      )}
+
       {/* The store's own title. Scraping matches by name, so showing what was
           matched is how a shopper catches a wrong variant before paying. */}
       <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-muted" title={offer.name}>
@@ -149,17 +184,12 @@ export function LiveStoreCard({
         </p>
       )}
 
-      {!offer.exactVariant && (
-        <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-          نسخة مختلفة عن المطلوبة
-        </p>
-      )}
-
-      {!offer.inStock && (
-        <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-          نفدت الكمية حالياً
-        </p>
-      )}
+      <OfferNotes
+        exactVariant={offer.exactVariant}
+        variantCapacity={offer.variantCapacity}
+        condition={offer.condition}
+        inStock={offer.inStock}
+      />
 
       <a
         href={buildGoHref({ storeId, query, productId })}

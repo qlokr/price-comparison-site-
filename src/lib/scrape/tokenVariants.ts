@@ -129,6 +129,12 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   nintendo: ["نينتندو"],
   switch: ["سويتش"],
   watch: ["واتش", "ساعه"],
+  // `series` is the word Apple's generation number qualifies, and `numberSlots`
+  // keys a number by exactly that word. Without the pair, an Arabic
+  // «واتش سيريز 10» and an English "Watch Series 11" land in *different* slots
+  // and the generation conflict goes unseen — the English-only fix passing while
+  // the Arabic title, which is what amazon.sa actually serves, still matched.
+  series: ["سيريز"],
   buds: ["بادز"],
   tab: ["تاب"],
   book: ["بوك"],
@@ -213,6 +219,33 @@ export function tokenVariants(token: string): string[] {
 }
 
 /**
+ * `S25+` → `S25 plus`, so the qualifier survives normalisation.
+ *
+ * `normalize()` maps every non-alphanumeric run to a space, which is right for
+ * the punctuation stores sprinkle through titles and catastrophic for the one
+ * mark that names a model: `Galaxy S25+` and `Galaxy S25` normalise to the
+ * *same string*. Both rows then score 1.00, and since the plain S25 is cheaper,
+ * cheapest-within-tier hands the S25+ query a phone that is 800 SAR less and not
+ * the one the shopper asked for. `MODEL_QUALIFIERS` already knows `plus`; it
+ * simply never saw a token.
+ *
+ * Fixing `normalize()` itself is not an option — it is the site search's
+ * tokeniser too, and a bare `+` there would change what every query matches.
+ * This runs only on the matcher's own path.
+ *
+ * Two conditions keep it off text where `+` means "and" or "or better":
+ *
+ *  • the run before `+` must **start with a letter** — `S25+`, `A9+`, `FE+`,
+ *    `Pro+` qualify; `Dimensity 9400+` and `PCIe 4.0+` do not, and those appear
+ *    in real store titles for products with no Plus variant at all.
+ *  • nothing alphanumeric may follow — `48MP + 48MP` and `Laptop + Mouse` keep
+ *    their `+` as the separator it is.
+ */
+function spellOutPlus(value: string): string {
+  return value.replace(/(?<![\p{L}\p{N}])(\p{L}[\p{L}\p{N}]*)\+(?![\p{L}\p{N}])/gu, "$1 plus");
+}
+
+/**
  * Splits a normalised string into match tokens, breaking digit/letter runs
  * apart: `128gb` → `["128", "gb"]`.
  *
@@ -222,7 +255,7 @@ export function tokenVariants(token: string): string[] {
  * rejected, which is indistinguishable in the UI from "no stock".
  */
 export function tokenizeForMatch(value: string): string[] {
-  return normalize(value)
+  return normalize(spellOutPlus(value))
     .split(/\s+/)
     .flatMap((token) => token.match(/\d+|\D+/g) ?? [])
     .map((part) => part.trim())
@@ -393,7 +426,69 @@ export const BRAND_TOKENS: Set<string> = new Set(
  */
 export const CONDITION_TERMS: Set<string> = new Set([
   "مجدد", "مجدده", "refurbished", "renewed", "مستعمل", "مستعمله", "used", "open", "box",
+  "refurb", "preowned", "secondhand",
 ]);
+
+/**
+ * Condition markers the **tokeniser destroys**, so `CONDITION_TERMS` cannot see them.
+ *
+ * AliExpress answered a 256GB iPhone query with
+ * `هاتف iPhone 16 الأصلي الجديد بنسبة 97%` at 3,467 — a graded unit that calls
+ * itself الجديد ("the new"). Not one token in it is in `CONDITION_TERMS`; the
+ * entire signal is the phrase «بنسبة 97%», a number-plus-percent pattern that
+ * tokenises into `بنسبه` + `97` and vanishes. A listing that has to state a
+ * percentage of newness is not new.
+ *
+ * Phrases rather than tokens for the same reason `identityPrefix` exists: the
+ * meaning is in the adjacency. «ممتازة» alone is marketing on a new item;
+ * «بحالة ممتازة» is how a used one is sold.
+ *
+ * Applied to the raw title *and* its normalised form, because normalisation
+ * folds ة→ه and أ→ا and a pattern written for one spelling misses the other.
+ */
+const CONDITION_PATTERNS: RegExp[] = [
+  // «بنسبة 97%», «نسبة 95 %» — a stated grade, in any of the usual spellings.
+  /(?:بنسب|نسب)[ةه]\s*\d{2}\s*%/,
+  // "97% new", "٩٧٪ جديد" — the same claim with the words the other way round.
+  /\d{2}\s*[%٪]\s*(?:new|جديد)/i,
+  /(?:new|جديد)\s*\d{2}\s*[%٪]/i,
+  /بحال[ةه]\s*ممتاز[ةه]/,
+  /\bpre[\s-]?owned\b/i,
+  /\bopen[\s-]?box\b/i,
+  /\bgrade\s*[abc]\b/i,
+  /\brefurb(?:ished)?\b/i,
+  /\brenewed\b/i,
+  /\bsecond[\s-]?hand\b/i,
+];
+
+/**
+ * The condition marker this text carries, or null when it reads as new.
+ *
+ * One function so the rejection rule and the offer tag cannot drift: a listing
+ * the matcher refuses and a listing the UI badges «مجدد» must be exactly the
+ * same set.
+ */
+export function conditionMarker(text: string): string | null {
+  const haystack = `${text} ${normalize(text)}`;
+  for (const pattern of CONDITION_PATTERNS) {
+    const hit = pattern.exec(haystack);
+    if (hit) return hit[0].trim();
+  }
+  return null;
+}
+
+/**
+ * `CONDITION_ALLOW_REFURBISHED=1` lets graded units through — **off by default**.
+ *
+ * A refurbished unit at a refurbished price is not a cheaper version of a new
+ * one, and the shopper cannot see the difference in a price grid. If this is
+ * ever turned on, such rows carry a visible «مجدد» badge and are excluded from
+ * the cheapest comparison exactly like a different-capacity row.
+ */
+export function allowRefurbished(): boolean {
+  const raw = (process.env.CONDITION_ALLOW_REFURBISHED ?? "").trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes";
+}
 
 /**
  * Words that say how a product connects or how it is packaged, not what it is.
@@ -583,6 +678,80 @@ export function componentTokenIndexes(tokens: string[]): Set<number> {
     }
   }
   return indexes;
+}
+
+/**
+ * Apple's silicon prefixes. `A17`, `M4` — a number here names a chip, not a
+ * generation, and Jarir's "Apple iPhone 15, …, Apple A16" is the title that
+ * proved it: the chip donated a "16" to an iPhone 16 query.
+ *
+ * Lives here rather than beside its reader in `priceFetcher.ts` because both
+ * the qualifier rule (`isChipSuffix`) and `numberSlots` below have to agree on
+ * what a chip looks like; two copies is how they stop agreeing.
+ */
+export const CHIP_PREFIXES = new Set(["a", "m"]);
+
+/**
+ * Numbers keyed by the word they qualify: `Series 11` → `series:11`,
+ * `Watch8` → `watch:8`, `iPhone 16` → `iphone:16`.
+ *
+ * The model-number rule this feeds asks "does *any* query number appear in the
+ * listing?", and that is exactly one number too generous. `Apple Watch Series
+ * 11 46mm` against `Apple Watch Series 10 46mm GPS` agrees on **46** — the case
+ * size, identical across every generation — so the 11-vs-10 contradiction never
+ * got a vote and a Series 10 answered a Series 11 query. Same shape for
+ * `Galaxy Watch8` ← `Watch7` (44mm), `Watch Ultra 3` ← `Ultra 2` (49mm) and
+ * `WH-1000XM5` ← `XM4` (the 1000 agrees).
+ *
+ * Keying by the preceding word is what separates the two numbers: `series` and
+ * `mm` are different slots, so an agreement in one cannot excuse a conflict in
+ * the other. It is also why `iPhone 16` vs `iPhone 15` was caught all along and
+ * the watches were not — there the generation happened to be the *only* number
+ * the query offered, so "any" and "the right one" were the same test.
+ *
+ * Three kinds of number are left out, each because it is not a generation:
+ * capacities (a different configuration is the relaxed pass's business, not a
+ * conflict), components (`RTX 4060` has its own rule), and model years. A
+ * number whose predecessor is itself a number — the `46` in `Series 10 46mm` —
+ * qualifies nothing and is skipped: it is compared by the coverage score
+ * instead, where a missing case size costs points rather than rejecting.
+ *
+ * **A chip-shaped number gets a slot rather than an exemption**, and the
+ * distinction is the whole reason `Galaxy A16` can be told from `Galaxy A06`.
+ * `A16` is a slot like any other — `a:16` — so it is compared when the query
+ * states one and ignored when it does not. That is what makes it safe for
+ * Apple: the catalogue keeps silicon in `specs.cpu`, never in `name`, so an
+ * Apple *query* has no `a` slot and a listing's `(A17 Pro)` finds nothing to
+ * contradict. Exempting the number instead was the mistake — it made the same
+ * string mean two different things depending on which side it was read from,
+ * and cost seven products their price entirely.
+ *
+ * `M3`/`M4` never reach here: `COMPONENT_MARKERS` claims them first, so Apple
+ * silicon proper is still the `component` rule's business.
+ *
+ * Keys are canonicalised through `tokenVariants`, so `ايفون 16` and `iPhone 16`
+ * land in the same slot and an Arabic title is judged by the same rule as an
+ * English one.
+ */
+export function numberSlots(tokens: string[]): Map<string, Set<string>> {
+  const skip = capacityTokenIndexes(tokens);
+  for (const index of componentTokenIndexes(tokens)) skip.add(index);
+
+  const slots = new Map<string, Set<string>>();
+  for (let i = 1; i < tokens.length; i += 1) {
+    const value = tokens[i];
+    if (skip.has(i) || !/^\d+$/.test(value)) continue;
+    // A year dates the product; it does not identify the model.
+    if (/^(19|20)\d{2}$/.test(value)) continue;
+    const previous = tokens[i - 1];
+    if (/^\d+$/.test(previous)) continue;
+    // The smallest variant is an arbitrary but stable choice of canonical form;
+    // all that matters is that both sides pick the same one.
+    const key = [...tokenVariants(previous)].sort()[0];
+    if (!slots.has(key)) slots.set(key, new Set());
+    slots.get(key)!.add(value);
+  }
+  return slots;
 }
 
 /** True when a token is part of a capacity phrase, so identity checks skip it. */
