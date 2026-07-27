@@ -1,0 +1,39 @@
+{
+  "name": "price-compare-sa",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test:scrape": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-scrape.ts",
+    "check:robots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-robots.ts",
+    "test:pipeline": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-pipeline.ts",
+    "try:store": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/try-store.ts",
+    "discover:skus": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/discover-skus.ts",
+    "diagnose:host": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diagnose-host.ts",
+    "test:cache": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-cache.ts",
+    "test:redis": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-redis.ts",
+    "seed:prices": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/seed-prices.ts"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.38.0",
+    "cheerio": "^1.2.0",
+    "next": "15.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "server-only": "^0.0.1",
+    "undici": "^8.9.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.9",
+    "@types/react-dom": "^19.1.7",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.8.3"
+  }
+}

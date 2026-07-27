@@ -1,0 +1,1884 @@
+import "server-only";
+
+import * as cheerio from "cheerio";
+import type { AnyNode } from "domhandler";
+
+import { detectCurrency, parsePrice } from "./parsePrice";
+import { ACCESSORY_TERMS, normalize } from "../search";
+import {
+  BRAND_TOKENS,
+  capacityTokenIndexes,
+  componentTokenIndexes,
+  cpuFamily,
+  extractCapacities,
+  extractComponents,
+  CONDITION_TERMS,
+  MODEL_QUALIFIERS,
+  identityPrefix,
+  looksLikeCompatibilityItem,
+  matchesToken,
+  modelSuffixes,
+  NOISE_TOKENS,
+  productLine,
+  tokenVariants,
+  tokenizeForMatch,
+} from "./tokenVariants";
+import { cacheKey, inFlightCount, readPrice, singleFlight, writePrice } from "./priceCache";
+import { globalSingleton } from "./globalStore";
+import { byLatency, recordLatency } from "./metrics";
+import {
+  backoffRemainingMs,
+  circuitState,
+  claimProbe,
+  consecutiveFailures,
+  recordFailure,
+  recordSuccess,
+  releaseProbe,
+  schedule,
+} from "./rateLimiter";
+import { browserHeaders, canFetch } from "./robots";
+import { STORE_SCRAPE_CONFIG, isStoreScrapingEnabled, sarPerUsd } from "./storeSelectors";
+import type { RawCandidate, StoreScrapeConfig } from "./storeSelectors";
+import type { FetchFailureReason, PriceFetchReport, ScrapedOffer, StoreFetchResult } from "./types";
+import type { StoreId } from "../types";
+
+/**
+ * Fetches one product's price from each enabled store.
+ *
+ * The order of gates before any network call happens, strictest first:
+ *   1. `isStoreScrapingEnabled()` — did a human opt this store in?
+ *   2. `isBackingOff()` — did this store just fail? Leave it alone.
+ *   3. fresh cache — do not re-fetch what we fetched two hours ago.
+ *   4. `canFetch()` — does the store's own robots.txt allow this path?
+ *   5. `schedule()` — wait out the per-store interval.
+ *
+ * Every failure path falls back to cache (even stale) before giving up, so a
+ * blocked or reshaped store degrades to an old price rather than an empty cell.
+ */
+
+/**
+ * Hard ceiling on one store's HTML fetch.
+ *
+ * **6s at launch traffic, 8s if real users start losing prices.** A store that
+ * has not answered in six seconds is almost always unreachable rather than slow
+ * (noon never responds at all), and every product waits for the slowest store
+ * before its card can settle — so failing faster gets a complete page sooner.
+ * The measured cost is nil today: all four stores answer inside 3.7s. Raise it
+ * back if `timeout` starts showing up in the spans for stores that used to
+ * succeed. See CLAUDE.md.
+ */
+function timeoutMs(): number {
+  // `SCRAPE_TIMEOUT_MS` is the old name, still honoured.
+  const raw = process.env.STORE_TIMEOUT_MS ?? process.env.SCRAPE_TIMEOUT_MS ?? 6000;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 6000;
+}
+
+/**
+ * Total wall-clock budget for one price lookup, across every store.
+ *
+ * The per-store 8s cap bounds a single request; this bounds the whole thing,
+ * including retry sleeps and queue waiting. Without it, three attempts against
+ * a throttling store (8s timeout + jittered wait, three times over) runs past
+ * half a minute while the page sits there.
+ */
+function globalBudgetMs(): number {
+  const parsed = Number(process.env.SCRAPE_BUDGET_MS ?? 20000);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 20000;
+}
+
+/**
+ * Concurrent upstream fetches past which new ones are shed to cache.
+ *
+ * Eight, i.e. two full rounds of four stores. Below that the queue drains in a
+ * few seconds; above it, callers are waiting on other callers' work.
+ */
+function maxInFlight(): number {
+  const parsed = Number(process.env.SCRAPE_MAX_INFLIGHT ?? 8);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
+}
+
+/**
+ * Slack on top of the fetch timeout when holding the distributed lock: the
+ * winner also spends time in the pacing queue and in the parser, and a lock
+ * that expires mid-fetch lets a second instance start the same work.
+ */
+const LOCK_BUFFER_MS = 4000;
+
+/** Statuses worth asking again about. Everything else is an answer. */
+const RETRYABLE_STATUS = new Set([408, 429, 503]);
+
+const RETRY_ATTEMPTS = 3;
+const RETRY_BASE_MS = 1000;
+const RETRY_CAP_MS = 8000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Exponential back-off with full jitter: `min(cap, base * 2^attempt) * rand(0.5, 1)`.
+ *
+ * The jitter is the point. Four stores failing at the same moment retry at the
+ * same moment too, and a synchronised retry is how a soft throttle becomes a
+ * hard block. A store's own `Retry-After` always wins — it is the one number
+ * here that is not a guess.
+ */
+function retryDelayMs(attempt: number, retryAfterMs?: number): number {
+  if (retryAfterMs !== undefined) return Math.min(retryAfterMs, RETRY_CAP_MS);
+  const capped = Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** attempt);
+  return capped * (0.5 + Math.random() * 0.5);
+}
+
+/** `Retry-After`, which is either delta-seconds or an HTTP date. */
+function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function buildSearchUrl(config: StoreScrapeConfig, query: string): string {
+  return config.searchUrl
+    .replaceAll("{query}", encodeURIComponent(query))
+    .replaceAll("{querySlug}", slugify(query));
+}
+
+/** First non-empty match among candidate selectors. */
+function pick($item: cheerio.Cheerio<never>, selectors: string[] | undefined): string | undefined {
+  if (!selectors) return undefined;
+  for (const selector of selectors) {
+    const text = $item.find(selector).first().text().trim();
+    if (text) return text;
+  }
+  return undefined;
+}
+
+/**
+ * Product title, which is not always text: AliExpress renders the name into a
+ * `title` attribute on an otherwise empty anchor, so a text-only read finds
+ * nothing and the whole offer is dropped.
+ */
+function pickName($item: cheerio.Cheerio<never>, selectors: string[]): string | undefined {
+  const text = pick($item, selectors);
+  if (text) return text;
+  return pickAttr($item, selectors, ["title", "alt", "aria-label"]);
+}
+
+/**
+ * Markup that means "this price is not the one you pay".
+ *
+ * Store-agnostic on purpose. Every storefront renders a discount as two
+ * numbers, and the semantic tags plus the handful of conventional class names
+ * below cover all four of ours and most of the ones we do not scrape — far
+ * better than adding a sale selector per store and discovering the next store
+ * spells it differently. `[class*=…]` matches the semantic part of a hashed
+ * class (`_oldPrice_1o2w0_85`) and ignores the hash.
+ */
+const STRUCK_PRICE_SELECTOR = [
+  "del",
+  "s",
+  "[data-a-strike='true']",
+  "[class*='strikeThrough']",
+  "[class*='strikethrough']",
+  "[class*='lineThrough']",
+  "[class*='line-through']",
+  "[class*='oldPrice']",
+  "[class*='old-price']",
+  "[class*='wasPrice']",
+  "[class*='was-price']",
+  "[class*='preReduction']",
+  "[class*='a-text-price']",
+  "[style*='line-through']",
+].join(",");
+
+/**
+ * The price a shopper would actually pay, ignoring struck-through originals.
+ *
+ * Only Amazon got discounts right, and only because its *current* price sits
+ * under `.a-price .a-price-whole` while the original is `.a-text-price` — an
+ * accident of that one store's markup, tried in the right order. Everywhere
+ * else the selector chain could land on either number, so a sale item reported
+ * its pre-discount price: a number the store is not charging.
+ *
+ * Rather than a sale selector per store, a struck price is disqualified by the
+ * markup that struck it. Selection then stays "first non-empty selector wins",
+ * so the per-store chains keep working unchanged.
+ *
+ * The warning is the part that matters long-term. This defect stayed invisible
+ * because a wrong price looks exactly like a right one; when two distinct
+ * prices survive and the chosen one is not the lowest, that is worth a line in
+ * the log even when the choice is correct.
+ */
+function pickPrice(
+  $: cheerio.CheerioAPI,
+  $item: cheerio.Cheerio<never>,
+  selectors: string[] | undefined,
+  storeId: StoreId,
+): { text: string; selectorUsed: string; struckRejected: string[] } | undefined {
+  if (!selectors) return undefined;
+
+  const struckRoots = $item.find(STRUCK_PRICE_SELECTOR).toArray();
+  const struck = new Set($item.find(STRUCK_PRICE_SELECTOR).find("*").toArray());
+  for (const element of struckRoots) struck.add(element);
+
+  // Recorded for provenance: what the row showed that we deliberately did not
+  // quote. An empty list on a row that visibly has a discount is the tell that
+  // this selector list has gone stale.
+  const struckRejected = [
+    ...new Set(
+      struckRoots
+        .map((element) => $(element).text().trim())
+        .filter((text) => text && parsePrice(text) !== null),
+    ),
+  ];
+
+  const survivors: Array<{ text: string; selectorUsed: string; value: number }> = [];
+  let chosen: { text: string; selectorUsed: string; struckRejected: string[] } | undefined;
+
+  for (const selector of selectors) {
+    for (const element of $item.find(selector).toArray()) {
+      if (struck.has(element)) continue;
+      const text = $(element).text().trim();
+      if (!text || INSTALMENT_TEXT.test(text)) continue;
+      const value = parsePrice(text);
+      if (value === null || value <= 0) continue;
+      if (!chosen) chosen = { text, selectorUsed: selector, struckRejected };
+      survivors.push({ text, selectorUsed: selector, value });
+    }
+  }
+
+  if (!chosen) return undefined;
+
+  const distinct = [...new Set(survivors.map((s) => s.value))];
+  if (distinct.length > 1) {
+    const lowest = Math.min(...distinct);
+    const chosenValue = parsePrice(chosen.text);
+    if (chosenValue !== null && chosenValue > lowest) {
+      console.warn(
+        "[scrape] multiple prices, chose higher",
+        JSON.stringify({
+          store: storeId,
+          chose: chosenValue,
+          lowest,
+          candidates: distinct,
+          selectorUsed: chosen.selectorUsed,
+        }),
+      );
+    }
+  }
+
+  return chosen;
+}
+
+function pickAttr(
+  $item: cheerio.Cheerio<never>,
+  selectors: string[] | undefined,
+  attrs: string[],
+): string | undefined {
+  if (!selectors) return undefined;
+  for (const selector of selectors) {
+    const element = $item.find(selector).first();
+    for (const attr of attrs) {
+      const value = element.attr(attr)?.trim();
+      if (value) return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Guards against the failure mode that makes a price comparison lie: a store's
+ * search page returns *something* for every query, so the top row for
+ * "iPhone 16 Pro" may be a case, a cable, or last year's model. Taking it on
+ * faith would show a SAR 49 "iPhone 16 Pro" price.
+ *
+ * Three rules, in order of how badly they burn:
+ *   • **Family.** A query with no accessory word must not match a result whose
+ *     title has one. This is the site's core promise (`CLAUDE.md`: "no mixing
+ *     across families"), and it is the difference between SAR 4,699 and the
+ *     SAR 49 case that outranks it on the store's own search page.
+ *   • **Every token present.** Missing tokens mean a looser product.
+ *   • **Numbers exact.** "iPhone 15" must never satisfy "iPhone 16"; a
+ *     substring rule would let `A16 Bionic` do exactly that.
+ */
+export function isPlausibleMatch(
+  queryText: string,
+  candidateName: string,
+  /**
+   * When true (the default) the candidate must state the same capacities as the
+   * query. Relaxing it finds the right *model* when the store's listing is a
+   * different configuration — see the two-pass search in `parseSearchHtml`.
+   */
+  requireCapacity = true,
+): boolean {
+  return explainMatch(queryText, candidateName, requireCapacity) === null;
+}
+
+/**
+ * Minimum share of a query's identity tokens a listing must carry.
+ *
+ * Deliberately recall-friendly. The rule this replaces was all-or-nothing, and
+ * one unmatched formatting variant (`WiFi` vs `Wi-Fi`) was enough to hide a
+ * product that four separate stores were selling. 0.65 lets a three-token query
+ * survive one miss; conflicts are still hard rejects, so a looser threshold
+ * costs relevance, never correctness.
+ */
+function minScore(): number {
+  const parsed = Number(process.env.SEARCH_MIN_SCORE ?? 0.65);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 1 ? parsed : 0.65;
+}
+
+export interface MatchResult {
+  /** Named rule that rejected this candidate, or null when it is usable. */
+  reject: string | null;
+  /** Share of identity tokens present, 0–1. Ranking key; 0 when rejected. */
+  score: number;
+  /** Tokens the listing did not carry — the useful half of a low score. */
+  missing: string[];
+}
+
+/**
+ * Scores a candidate and names the rule that rejected it.
+ *
+ * Two different kinds of check live here and the distinction is the whole
+ * design:
+ *
+ *  • **Conflicts are hard rejects.** A 512GB listing answering a 256GB query, a
+ *    Pro Max answering a Pro, a renewed unit, a rival brand — each of these
+ *    puts a *wrong price* in front of a shopper, which is worse than no price.
+ *    Every one was added after exactly that reached the UI.
+ *  • **Coverage is a score.** How much of the query the title echoes is a
+ *    matter of degree, and treating it as pass/fail is what made a missing
+ *    "WiFi" indistinguishable from a missing "Pro".
+ */
+export function scoreMatch(
+  queryText: string,
+  candidateName: string,
+  requireCapacity = true,
+): MatchResult {
+  const reject = explainMatch(queryText, candidateName, requireCapacity);
+  if (reject) return { reject, score: 0, missing: [] };
+
+  const { covered, required, missing } = coverage(queryText, candidateName);
+  const score = required === 0 ? 0 : covered / required;
+
+  if (score < minScore()) {
+    return {
+      reject: `low-score: ${score.toFixed(2)} < ${minScore()} (missing ${missing.join(", ")})`,
+      score,
+      missing,
+    };
+  }
+
+  return { reject: null, score, missing };
+}
+
+/**
+ * Why a candidate was rejected, or `null` when it matched.
+ *
+ * The guards stack up — family, compatibility, variant, condition, brand,
+ * capacity, components, CPU family, model suffix — and any one of them silently
+ * turns a real product into an empty cell. "No price" looks identical whichever
+ * fired, which makes over-strictness effectively undebuggable.
+ *
+ * `npm run try:store` prints these, so the answer to "this product is on the
+ * store, why no price?" is a specific rule name rather than a guess.
+ */
+export function explainMatch(
+  queryText: string,
+  candidateName: string,
+  requireCapacity = true,
+): string | null {
+  const candidate = normalize(candidateName);
+  if (!candidate) return "empty name";
+
+  // Token presence is checked against the whole title (generous: capacity and
+  // colour often trail the identity), but the two *exclusion* rules below read
+  // only the identity prefix — a feature list is not what the product is.
+  const candidateTokens = tokenizeForMatch(candidateName);
+  const candidateSet = new Set(candidateTokens);
+  const identityTokens = tokenizeForMatch(identityPrefix(candidateName));
+
+  // Capacities are checked as whole phrases ("256" + "gb"), not as loose
+  // tokens, so they are pulled out of the identity check here.
+  const queryTokensRaw = tokenizeForMatch(queryText);
+  const capacityIndexes = capacityTokenIndexes(queryTokensRaw);
+  const componentIndexes = componentTokenIndexes(queryTokensRaw);
+  const queryCapacities = extractCapacities(queryTokensRaw);
+  const candidateCapacities = extractCapacities(candidateTokens);
+
+  // Components (RTX 4060, Ryzen 7) follow the capacity rule: never required,
+  // but a stated conflict is disqualifying — an RTX 4070 laptop is a different
+  // product at a different price.
+  const queryComponents = extractComponents(queryTokensRaw);
+  const candidateComponents = extractComponents(candidateTokens);
+  /**
+   * Model suffixes: `iPhone 16e` is not `iPhone 16`.
+   *
+   * A suffix the query did not ask for means a different product, in the same
+   * way an unrequested "Pro" does. Only extra suffixes are rejected — a query
+   * *for* the 16e still matches the 16e.
+   */
+  const querySuffixes = modelSuffixes(queryText);
+  const candidateSuffixes = modelSuffixes(candidateName);
+
+  // Candidate carries a suffix we never asked for: 16e answering "16".
+  for (const suffix of candidateSuffixes) {
+    const bare = suffix.replace(/[a-z]+$/, "");
+    if (!querySuffixes.has(suffix) && queryTokensRaw.includes(bare))
+      return `model-suffix: listing is "${suffix}", query asked for "${bare}"`;
+  }
+
+  // ...and the reverse: we asked for 16e and this is the plain 16. Both
+  // directions are needed, or the cheaper base model answers every "e" query.
+  for (const suffix of querySuffixes) {
+    const bare = suffix.replace(/[a-z]+$/, "");
+    if (!candidateSuffixes.has(suffix) && candidateSet.has(bare))
+      return `model-suffix: query asked for "${suffix}", listing is plain "${bare}"`;
+  }
+
+  // Ryzen and Intel are alternatives, not variants of one family, so the
+  // like-for-like comparison below cannot see the conflict between them.
+  const queryCpu = cpuFamily(queryTokensRaw);
+  const candidateCpu = cpuFamily(candidateTokens);
+  if (queryCpu && candidateCpu && queryCpu !== candidateCpu)
+    return `cpu-family: query is ${queryCpu}, listing is ${candidateCpu}`;
+
+  if (queryComponents.size > 0 && candidateComponents.size > 0) {
+    for (const spec of queryComponents) {
+      // "rtx4060" -> "rtx", so the comparison is within one component family.
+      const family = spec.replace(/\d+$/, "");
+      const candidateSame = [...candidateComponents].filter((c) => c.startsWith(family));
+      if (candidateSame.length > 0 && !candidateSame.includes(spec))
+        return `component: query wants ${spec}, listing has ${candidateSame.join("/")}`;
+    }
+  }
+
+  /**
+   * A listing offering several capacities at once — AliExpress writes
+   * "iPhone 16 Plus 128GB/256GB/512GB" — cannot have its price attributed to
+   * any one of them. The product is right, so it is not rejected; it is only
+   * ever accepted on the relaxed pass, where the UI labels it as a different
+   * configuration rather than implying an exact price.
+   *
+   * The test is specifically **slash-joined** capacities. Simply having two is
+   * the norm — RAM plus storage — and treating that as ambiguous rejected every
+   * laptop and half the phones.
+   */
+  const listsCapacityChoices = /\d+\s*(gb|tb)\s*\/\s*\d+/i.test(candidateName);
+  if (requireCapacity && listsCapacityChoices && queryCapacities.size > 0)
+    return "capacity-choices: listing offers several capacities at one price";
+
+  if (requireCapacity && queryCapacities.size > 0 && candidateCapacities.size > 0) {
+    // The store stated a configuration and it is not the one we asked for —
+    // a 512GB price on a 256GB row would be simply wrong.
+    for (const capacity of queryCapacities) {
+      if (!candidateCapacities.has(capacity))
+        return `capacity: query wants ${capacity}, listing has ${[...candidateCapacities].join("/") || "none"}`;
+    }
+  }
+
+  const tokens = identityTokensOf(queryTokensRaw, capacityIndexes, componentIndexes);
+  if (tokens.length === 0) return "query has no usable tokens";
+
+  // Family guard — reuses the catalogue's own accessory vocabulary so the two
+  // definitions cannot drift apart.
+  /**
+   * Singular *and* plural.
+   *
+   * `ACCESSORY_TERMS` is the catalogue's own vocabulary and lists the singular,
+   * but stores title their listings in the plural: "Sony Console **Covers** for
+   * PlayStation 5 Pro" carries every token of the console's name, was not
+   * caught by `cover`, and won the slot at SAR 299 against a SAR 3,799 console.
+   */
+  const isAccessoryWord = (token: string) =>
+    ACCESSORY_TERMS.has(token) || (token.endsWith("s") && ACCESSORY_TERMS.has(token.slice(0, -1)));
+
+  const queryWantsAccessory = tokens.some(isAccessoryWord);
+  if (!queryWantsAccessory) {
+    const accessoryWord = identityTokens.find(isAccessoryWord);
+    if (accessoryWord) return `accessory-word: listing says "${accessoryWord}"`;
+    // Catches accessories that never name their own type — a privacy filter
+    // "…لجهاز ماك بوك" otherwise satisfies a MacBook query at SAR 135.
+    if (looksLikeCompatibilityItem(candidateName))
+      return "compatibility: listing is an accessory *for* a device";
+  }
+
+  // Variant guard. A listing that carries a model qualifier the query did not
+  // ask for is a different SKU — this is what stops "iPhone 16 Pro" being
+  // priced from an "iPhone 16 Pro Max" listing, which is a real result the
+  // store returns above the exact match.
+  const queryQualifiers = new Set(
+    tokens.flatMap((token) => tokenVariants(token)).filter((v) => MODEL_QUALIFIERS.has(v)),
+  );
+  const extraQualifier = identityTokens.some(
+    (token, index) =>
+      MODEL_QUALIFIERS.has(token) &&
+      !isChipSuffix(identityTokens, index) &&
+      !tokenVariants(token).some((variant) => queryQualifiers.has(variant)),
+  );
+  if (extraQualifier) return `qualifier: listing has a model qualifier the query did not ask for`;
+
+  /**
+   * ...and the same error in the other direction.
+   *
+   * The rule above only ever checked for qualifiers the listing *adds*. While
+   * coverage was pass/fail that was enough — a missing "Ultra" failed as a
+   * missing token. Now that coverage is a score, "Samsung Galaxy S25 Ultra"
+   * scored 0.80 against a plain "Galaxy S25 FE" and passed: a different, much
+   * cheaper phone. A qualifier is what makes a variant a variant, so its
+   * absence has to reject rather than merely cost points.
+   */
+  const absentQualifier = tokens.find(
+    (token) =>
+      tokenVariants(token).some((variant) => MODEL_QUALIFIERS.has(variant)) &&
+      !matchesToken(token, candidateSet, candidate),
+  );
+  if (absentQualifier)
+    return `qualifier: query asks for "${absentQualifier}", listing does not have it`;
+
+  /**
+   * Condition guard, checked against the **whole** title.
+   *
+   * Unlike accessory words, "Renewed" / "مجدد" never appears innocently in a
+   * device description, so there is no false-positive risk in looking past the
+   * identity prefix — and every risk in not doing so. Amazon writes
+   * "Apple iPhone 16 Plus (128 GB) - Teal (Renewed)", which puts the marker
+   * *after* the delimiter: invisible to an identity-only check, and it won the
+   * cheapest-price slot at SAR 2,399 against a real 3,799.
+   */
+  const wantsUsed = tokens.some((token) => CONDITION_TERMS.has(token));
+  const conditionWord = candidateTokens.find((token) => CONDITION_TERMS.has(token));
+  if (!wantsUsed && conditionWord) {
+    return `condition: listing says "${conditionWord}" (used/refurbished)`;
+  }
+
+  /**
+   * Conflicting model number in the identity.
+   *
+   * Replaces an earlier rule that required numbers to appear *inside* the
+   * identity prefix. That stopped Jarir's "Apple iPhone 15, …, Apple A16" from
+   * letting the chip donate a "16" — but it also rejected
+   * "Apple MacBook Air Laptop, Apple Intelligence, 13.6\", M4, …", where the
+   * identity stops at the first comma and the real model details all sit after
+   * it. A correct product with a comma-heavy title became an empty cell.
+   *
+   * The precise signal is a *contradiction*, not an absence: when the identity
+   * names numbers of its own and none of them is what the query asked for, the
+   * listing is a different model. An identity with no numbers (the MacBook
+   * case) says nothing either way, so it is left alone.
+   */
+  const queryNumbers = tokens.filter((token) => /^\d+$/.test(token));
+  /**
+   * Numbers that belong to a chip or a model year are not model numbers.
+   *
+   * CLAUDE.md records the original form of this trap: Jarir writes "Apple
+   * iPhone 15, …, Apple A16" and the **chip** donates a "16". The same title
+   * shape defeated the fix — "Apple iPad mini (A17 Pro) Tablet - Wi-Fi 2024"
+   * offers only `17` (the chip) and `2024` (the year), neither of which is the
+   * generation, so a query for the iPad mini 7 found nothing to agree with and
+   * all 12 real rows were rejected.
+   */
+  const identityComponentIndexes = componentTokenIndexes(identityTokens);
+  const identityNumbers = identityTokens.filter(
+    (token, index) =>
+      /^\d+$/.test(token) &&
+      // Components on the *candidate* side, which the query side already
+      // excludes: "رايزن 7 وكرت RTX 4060" offered 7 and 4060 as if they were
+      // model numbers, so a TUF A15 query disagreed with its own laptop.
+      !identityComponentIndexes.has(index) &&
+      !CHIP_PREFIXES.has(identityTokens[index - 1] ?? "") &&
+      !/^(19|20)\d{2}$/.test(token),
+  );
+  if (queryNumbers.length > 0 && identityNumbers.length > 0) {
+    const agrees = queryNumbers.some((number) => identityNumbers.includes(number));
+    if (!agrees) {
+      return `model-number: listing identity says ${identityNumbers.join("/")}, query wants ${queryNumbers.join("/")}`;
+    }
+  }
+
+  /**
+   * Product-line conflict — a tablet must not answer a laptop query.
+   *
+   * Checked here, among the conflicts, because it is one: `Apple iPad Air
+   * 13-inch with M3 chip` shares "Apple", "Air", "13" and "M3" with
+   * `Apple MacBook Air 13" M3 8GB 256GB` and scored 0.75, which passes
+   * `SEARCH_MIN_SCORE`. No threshold fixes that — the names really are three
+   * quarters identical, and lowering the score to reject a tablet would reject
+   * half the legitimate laptops with it.
+   *
+   * Deliberately placed *before* the coverage score is computed and applied on
+   * both capacity passes, so the relaxed fallback cannot admit what the exact
+   * pass refused. The relaxed pass offers another *configuration* of a product;
+   * a different product line is not a configuration, and labelling one
+   * «نسخة مختلفة عن المطلوبة» claims a relationship that does not exist.
+   */
+  const queryLine = productLine(queryTokensRaw, queryText);
+  if (queryLine) {
+    const candidateLine = productLine(identityTokens, identityPrefix(candidateName));
+    if (candidateLine && candidateLine !== queryLine) {
+      return `product-line: listing is "${candidateLine.split(":")[1]}", query wants "${queryLine.split(":")[1]}"`;
+    }
+  }
+
+  // Brand conflict. The brand token itself is not required (listings drop it),
+  // but a *different* brand in the identity is disqualifying.
+  const queryBrands = new Set(
+    tokens.flatMap((token) => tokenVariants(token)).filter((v) => BRAND_TOKENS.has(v)),
+  );
+  if (queryBrands.size > 0) {
+    const conflicting = identityTokens.find(
+      (token) =>
+        BRAND_TOKENS.has(token) && !tokenVariants(token).some((v) => queryBrands.has(v)),
+    );
+    if (conflicting) return `brand: listing is "${conflicting}", query is another brand`;
+  }
+
+  // Coverage is no longer decided here — `scoreMatch` turns it into a score.
+  // Every rule above this line is a *conflict*: it means the listing is a
+  // different product, and no amount of matching elsewhere redeems it.
+  return null;
+}
+
+/**
+ * True when a qualifier-looking token is really part of a chip name.
+ *
+ * Apple names silicon "A17 Pro" and "M4 Max", which tokenise to `a`,`17`,`pro`.
+ * Read as a product qualifier, that "Pro" made every `iPad mini (A17 Pro)`
+ * listing look like a Pro model the query never asked for — Jarir returned 12
+ * real iPad mini rows and the guard rejected all 12.
+ *
+ * Deliberately narrow: only `a`/`m` (Apple's silicon prefixes) and only
+ * `pro`/`max` (the only qualifiers that appear in a chip name). A looser
+ * "letter + digits" test also matches **Samsung's** naming — `S25 FE`,
+ * `S10 Ultra` — and waved the Fan Edition through as if it were the flagship.
+ */
+const CHIP_PREFIXES = new Set(["a", "m"]);
+const CHIP_SUFFIXES = new Set(["pro", "max"]);
+
+function isChipSuffix(tokens: string[], index: number): boolean {
+  if (!CHIP_SUFFIXES.has(tokens[index])) return false;
+  const number = tokens[index - 1];
+  const letter = tokens[index - 2];
+  return /^\d+$/.test(number ?? "") && CHIP_PREFIXES.has(letter ?? "");
+}
+
+/**
+ * Query tokens that actually identify the product.
+ *
+ * Capacities and components are set aside (handled as conflict checks), single
+ * letters carry no signal ("A" in "A15") though digits always do, and
+ * `NOISE_TOKENS` drops connectivity and packaging words that the two sides
+ * spell differently — the `WiFi` / `Wi-Fi` mismatch that hid every tablet.
+ */
+function identityTokensOf(
+  queryTokens: string[],
+  capacityIndexes: Set<number>,
+  componentIndexes: Set<number>,
+): string[] {
+  return queryTokens.filter(
+    (token, index) =>
+      !capacityIndexes.has(index) &&
+      !componentIndexes.has(index) &&
+      (token.length > 1 || /^\d$/.test(token)) &&
+      !NOISE_TOKENS.has(token),
+  );
+}
+
+/** How much of the query's identity the listing echoes. */
+function coverage(
+  queryText: string,
+  candidateName: string,
+): { covered: number; required: number; missing: string[] } {
+  const candidate = normalize(candidateName);
+  const candidateSet = new Set(tokenizeForMatch(candidateName));
+  const queryTokens = tokenizeForMatch(queryText);
+
+  const tokens = identityTokensOf(
+    queryTokens,
+    capacityTokenIndexes(queryTokens),
+    componentTokenIndexes(queryTokens),
+  );
+
+  /** True when the listing satisfies this query token. */
+  const present = (token: string): boolean => {
+    // Brand tokens are satisfied by the conflict check in `explainMatch`.
+    if (tokenVariants(token).some((variant) => BRAND_TOKENS.has(variant))) return true;
+    // Numbers may come from anywhere in the title; a *conflicting* number in
+    // the identity is a separate rule. Arabic-Indic digits are folded by
+    // `normalize()`, so "١٦" and "16" are already the same token.
+    if (/^\d+$/.test(token)) return candidateSet.has(token);
+    if (matchesToken(token, candidateSet, candidate)) return true;
+    // Allow "galaxy" to match "galaxys" style joins, not arbitrary substrings.
+    return token.length >= 4 && candidate.includes(token);
+  };
+
+  const missing = tokens.filter((token) => !present(token));
+  return { covered: tokens.length - missing.length, required: tokens.length, missing };
+}
+
+/**
+ * How close two scores must be to count as the same tier.
+ *
+ * Within a tier the cheapest wins; across tiers the better match always wins.
+ */
+const SCORE_TIER_EPSILON = 0.001;
+
+/**
+ * Fraction of the reference price below which a listing cannot be the product.
+ *
+ * AliExpress answered `Apple MacBook Air 13" M3 8GB 256GB` — a ~4,000 SAR
+ * laptop — with a **8.58 SAR** parts listing, and it won the «السعر الأرخص»
+ * badge. The title was `كمبيوتر محمول A2681 A2941 A3113 A3114 A3240 …`: a run
+ * of Apple case model numbers that names no accessory type at all, so it
+ * carried every query token and scored a **perfect 1.00**.
+ *
+ * No title rule catches that. It has no accessory word for the family guard,
+ * no rival brand, no conflicting capacity, and `looksLikeCompatibilityItem`'s
+ * markers (`لجهاز`, `متوافق`) are absent — it uses the bare `لـ` prefix. The
+ * next parts listing will be worded differently again, so vocabulary is a game
+ * that cannot be won.
+ *
+ * Price is the one signal that generalises: 8.58 against 3,999 is a ratio of
+ * 0.002. At 0.25 the floor sits well clear of any real discount — a 60%-off
+ * sale lands at 0.40 — while a part, a sticker or a screen film is one to three
+ * orders of magnitude below it.
+ *
+ * Evaluated **after** discount resolution, against the price the shopper would
+ * actually pay, so a genuine deep discount is never mistaken for a part.
+ */
+function priceSanityFloorRatio(): number {
+  const parsed = Number(process.env.PRICE_SANITY_FLOOR_RATIO ?? 0.25);
+  return Number.isFinite(parsed) && parsed > 0 && parsed < 1 ? parsed : 0.25;
+}
+
+/**
+ * Names the reason a price is implausible for this product, or null.
+ *
+ * Shared by the HTML and JSON paths deliberately: a store must not get looser
+ * matching by virtue of how its data happens to arrive.
+ */
+export function explainPriceSanity(
+  price: number,
+  referencePrice: number | undefined,
+): string | null {
+  if (!referencePrice || referencePrice <= 0) return null;
+  const ratio = price / referencePrice;
+  if (ratio >= priceSanityFloorRatio()) return null;
+  return `price-sanity: ${price} is ${ratio.toFixed(3)}× the ${referencePrice} reference (floor ${priceSanityFloorRatio()})`;
+}
+
+/**
+ * Picks the offer to show: **best match first, cheapest only among equals.**
+ *
+ * Cheapest-overall was safe only while matching was pass/fail — every survivor
+ * was an exact match, so the cheapest of them was the right answer. Scoring
+ * breaks that: a partial match now survives, and accessories are an order of
+ * magnitude cheaper than devices, so plain cheapest-wins would hand the slot to
+ * the SAR 49 case over the SAR 4,699 phone. That is the exact bug hard
+ * exclusion was built to prevent, reintroduced through the back door.
+ *
+ * So score decides first. Only when two listings match the query equally well
+ * does price break the tie — which is the original intent: a store lists the
+ * same phone in six colours and we should quote the cheapest of them.
+ *
+ * In-stock still beats cheaper-but-unavailable; an unavailable bargain is not
+ * a price anyone can pay.
+ */
+function selectBest(scored: Array<{ offer: ScrapedOffer; score: number }>): ScrapedOffer | null {
+  if (scored.length === 0) return null;
+
+  const buyable = scored.filter(({ offer }) => offer.inStock);
+  const pool = buyable.length > 0 ? buyable : scored;
+
+  const best = Math.max(...pool.map(({ score }) => score));
+  const topTier = pool.filter(({ score }) => score >= best - SCORE_TIER_EPSILON);
+
+  /**
+   * Outlier guard, within the tier.
+   *
+   * The score was supposed to make cheapest-within-tier safe by ranking
+   * accessories below devices. It does not, when the accessory title repeats
+   * the device name verbatim: the AliExpress parts listing that quoted 8.58 SAR
+   * for a MacBook Air scored a **perfect 1.00**, tied with the genuine laptop,
+   * and won on price. Same tier, so the tier gate never applied.
+   *
+   * `explainPriceSanity` is the primary defence, but it needs a catalogue
+   * reference price, and the `/api/prices?q=` path has only a query string.
+   * This covers that gap using the rows themselves: the tier's own median is a
+   * reference nobody has to supply. A row an order of magnitude below its peers
+   * is not a bargain, it is a different item.
+   *
+   * Requires three rows, because a median of two is just the cheaper one and
+   * would compare a row against itself. With fewer, `explainPriceSanity` and
+   * the title guards are what stand — which is why both exist.
+   */
+  let tier = topTier;
+  if (tier.length >= 3) {
+    const prices = tier.map(({ offer }) => offer.price).sort((a, b) => a - b);
+    const median = prices[Math.floor(prices.length / 2)];
+    const floor = median * priceSanityFloorRatio();
+    const kept = tier.filter(({ offer }) => offer.price >= floor);
+    for (const { offer } of tier) {
+      if (offer.price < floor) {
+        console.warn(
+          "[scrape] price-outlier dropped",
+          JSON.stringify({
+            store: offer.storeId,
+            price: offer.price,
+            tierMedian: median,
+            floor: Math.round(floor * 100) / 100,
+            name: offer.name.slice(0, 90),
+          }),
+        );
+      }
+    }
+    // Never empty the pool: if every row is below the median (impossible by
+    // construction, but a guard is cheaper than reasoning about it) keep them.
+    if (kept.length > 0) tier = kept;
+  }
+
+  return tier.reduce((cheapest, entry) =>
+    entry.offer.price < cheapest.offer.price ? entry : cheapest,
+  ).offer;
+}
+
+function absoluteUrl(href: string | undefined, origin: string): string | undefined {
+  if (!href) return undefined;
+  try {
+    return new URL(href, origin).toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Instalment wording. Storefronts print "80.10 ر.س ×4 بدون فوائد" next to the
+ * real price, and it is often the *first* price-shaped node in the card. Taking
+ * it would quote a quarter of the actual cost — the single most dangerous
+ * misread on the page, because it looks like a genuine bargain.
+ */
+const INSTALMENT_TEXT = /قسط|أقساط|دفعات|شهري|monthly|installment|\/\s*mo\b|tabby|tamara/i;
+
+/** Text that is a price and nothing else. */
+const PRICE_ONLY = /^[^\d]{0,6}[\d][\d.,\s٠-٩٬٫]*[^\d]{0,8}$/;
+
+/**
+ * Finds a price by shape rather than by selector.
+ *
+ * AliExpress (and increasingly everyone) ships hashed class names like `k8_ly`
+ * that change on every deploy, so a selector written today is stale within
+ * weeks. Scanning leaf nodes for something that *looks* like a price survives
+ * that, and is only used when the configured selectors find nothing — the
+ * explicit selector stays authoritative where it still works.
+ */
+function findPriceByShape(
+  $: cheerio.CheerioAPI,
+  $item: cheerio.Cheerio<never>,
+): string | undefined {
+  let found: string | undefined;
+
+  $item.find("*").each((_, element) => {
+    if (found) return false;
+    const $el = $(element);
+    if ($el.children().length > 0) return; // leaf nodes only
+    const text = $el.text().trim();
+    if (!text || text.length > 40) return;
+    if (INSTALMENT_TEXT.test(text)) return;
+    // Require an explicit currency mark: a bare "4.7" is a rating and "209"
+    // is a sales count, both of which sit inches from the price.
+    if (!/(ر\s*\.?\s*س|SAR|﷼|\$|USD)/i.test(text)) return;
+    if (!PRICE_ONLY.test(text)) return;
+    found = text;
+    return false;
+  });
+
+  return found;
+}
+
+/**
+ * Detects a block that arrives dressed as a success.
+ *
+ * Stores rarely answer a throttled request with 429. Amazon returns **200 with
+ * a 2 KB page whose entire body is `&nbsp;`** — no CAPTCHA text, no error, just
+ * an empty shell. A real search page is hundreds of KB.
+ *
+ * Telling these apart matters more than it looks. A block that reads as "no
+ * results" gets cached as `null` for the full 6-hour TTL, hiding the product
+ * long after the throttle lifts, and it sends whoever debugs it to rewrite
+ * selectors that were never broken. Treating it as a failure instead lets the
+ * back-off do its job: wait, then retry.
+ */
+export function looksBlocked(html: string): boolean {
+  if (/captcha|are you a robot|automated access|unusual traffic|access denied|verify you are human|enter the characters you see/i.test(html)) {
+    return true;
+  }
+
+  // A page too small to hold results, with nothing in it.
+  if (html.length < 60_000) {
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;|\s+/g, " ")
+      .trim();
+    if (text.length < 200) return true;
+  }
+
+  return false;
+}
+
+/** Parses a store's search HTML into the best matching offer, or null. */
+export function parseSearchHtml(
+  html: string,
+  config: StoreScrapeConfig,
+  query: string,
+  /** Catalogue price for this product, when known — see `explainPriceSanity`. */
+  referencePrice?: number,
+): ScrapedOffer | null {
+  const $ = cheerio.load(html);
+  const items = $(config.selectors.item);
+  if (items.length === 0) return null;
+
+  // Only the first handful matter: stores put the best matches first, and
+  // scanning deeper mostly finds sponsored and "related" rows.
+  const candidates = items.slice(0, 12).toArray();
+
+  // Two passes. The first demands the exact configuration the catalogue names;
+  // the second accepts the same model in a different one. Without the fallback,
+  // a catalogue entry for a 256GB MacBook Air returns *no price at all* when the
+  // store's first page happens to list the 512GB — the product is plainly there,
+  // and an empty cell is a worse answer than a labelled approximate one.
+  return (
+    findOffer($, candidates, config, query, true, referencePrice) ??
+    findOffer($, candidates, config, query, false, referencePrice)
+  );
+}
+
+/**
+ * Builds an offer from a product page whose data is embedded JSON rather than
+ * markup — Jarir's shape.
+ *
+ * Like `parseProductPage`, no name matching happens: the SKU already identified
+ * the product, so the page's own figures are taken as given. The catalogue name
+ * is used for display because Jarir's inline payload has no clean title field.
+ */
+function buildOfferFromProductJson(
+  html: string,
+  config: StoreScrapeConfig,
+  externalId: string,
+  query: string,
+): ScrapedOffer | null {
+  const parsed = config.extractProductFromHtml?.(html);
+  if (!parsed) return null;
+
+  return {
+    storeId: config.storeId,
+    name: query,
+    price: parsed.price,
+    wasPrice: parsed.wasPrice,
+    currency: "SAR",
+    sourcePrice: parsed.price,
+    sourceCurrency: config.currency,
+    url: config.productPage!.url.replaceAll("{id}", encodeURIComponent(externalId)),
+    externalId,
+    inStock: parsed.inStock,
+    // A SKU names one configuration, so this is exact by construction.
+    exactVariant: true,
+    scrapedAt: Date.now(),
+  };
+}
+
+/**
+ * Parses a single product page fetched by SKU.
+ *
+ * No matching happens here, and that is the entire point: the URL identified the
+ * product, so there is nothing to verify and nothing to get wrong. Every failure
+ * mode of the search path — wrong variant, accessory, refurbished unit,
+ * instalment price — is structurally impossible.
+ */
+export function parseProductPage(
+  html: string,
+  config: StoreScrapeConfig,
+  externalId: string,
+): ScrapedOffer | null {
+  const page = config.productPage;
+  if (!page) return null;
+
+  const $ = cheerio.load(html);
+  const $root = $.root() as unknown as cheerio.Cheerio<never>;
+
+  const name = pick($root, page.selectors.name);
+  const priceText = pick($root, page.selectors.price);
+  if (!name || !priceText) return null;
+
+  const price = parsePrice(priceText);
+  if (price === null) return null;
+
+  const sourceCurrency = detectCurrency(priceText) ?? config.currency;
+  const sarPrice = sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
+
+  const availability = pick($root, page.selectors.availability) ?? "";
+  const inStock = !/غير متوفر|نفد|out of stock|unavailable|currently unavailable/i.test(availability);
+
+  return {
+    storeId: config.storeId,
+    name,
+    price: sarPrice,
+    currency: "SAR",
+    sourcePrice: price,
+    sourceCurrency,
+    url: page.url.replaceAll("{id}", encodeURIComponent(externalId)),
+    externalId,
+    inStock,
+    // A SKU names one configuration, so this is exact by construction.
+    exactVariant: true,
+    scrapedAt: Date.now(),
+  };
+}
+
+/**
+ * Same selection logic as `parseSearchHtml`, over a store's JSON API.
+ *
+ * Every guard — family, variant, condition, brand, capacity, components — is
+ * shared, so a JSON store cannot quietly drift into looser matching than an
+ * HTML one.
+ */
+export function parseSearchJson(
+  payload: unknown,
+  config: StoreScrapeConfig,
+  query: string,
+  referencePrice?: number,
+): ScrapedOffer | null {
+  return pickFromCandidates(
+    config.jsonSearch?.extract(payload) ?? [],
+    config,
+    query,
+    referencePrice,
+  );
+}
+
+/**
+ * Two-pass selection over normalised rows, shared by every non-HTML source.
+ *
+ * Keeping this one function means a JSON store and an embedded-JSON store apply
+ * exactly the same guards as the HTML path — a store cannot quietly get looser
+ * matching by virtue of how its data happens to arrive.
+ */
+export function pickFromCandidates(
+  rows: RawCandidate[],
+  config: StoreScrapeConfig,
+  query: string,
+  referencePrice?: number,
+): ScrapedOffer | null {
+  if (rows.length === 0) return null;
+
+  const build = (
+    row: RawCandidate,
+    requireCapacity: boolean,
+  ): { offer: ScrapedOffer; score: number } | null => {
+    const match = scoreMatch(query, row.name, requireCapacity);
+    if (match.reject) return null;
+
+    const price = typeof row.price === "number" ? row.price : parsePrice(row.price);
+    if (price === null || price <= 0) return null;
+
+    const sourceCurrency =
+      typeof row.price === "string" ? (detectCurrency(row.price) ?? config.currency) : config.currency;
+
+    const rawWas = typeof row.wasPrice === "number" ? row.wasPrice : parsePrice(row.wasPrice);
+    const wasPrice = rawWas !== null && rawWas !== undefined && rawWas > price ? rawWas : undefined;
+    const sarPrice =
+      sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
+
+    // Against the SAR price the shopper would pay, and after any discount has
+    // already been resolved into `price` — a genuine sale must survive this.
+    const implausible = explainPriceSanity(sarPrice, referencePrice);
+    if (implausible) {
+      console.warn(
+        "[scrape] price-sanity rejected",
+        JSON.stringify({ store: config.storeId, reason: implausible, name: row.name.slice(0, 90) }),
+      );
+      return null;
+    }
+
+    return {
+      offer: {
+        storeId: config.storeId,
+        name: row.name,
+        price: sarPrice,
+        wasPrice:
+          wasPrice === undefined
+            ? undefined
+            : sourceCurrency === "USD"
+              ? Math.round(wasPrice * sarPerUsd() * 100) / 100
+              : wasPrice,
+        currency: "SAR",
+        sourcePrice: price,
+        sourceCurrency,
+        url: absoluteUrl(row.url, config.origin) ?? buildSearchUrl(config, query),
+        externalId: row.externalId,
+        imageUrl: absoluteUrl(row.imageUrl, config.origin),
+        inStock: row.inStock ?? true,
+        exactVariant: requireCapacity,
+        scrapedAt: Date.now(),
+        provenance: {
+          rawText: String(row.price),
+          parsedValue: sarPrice,
+          // JSON and embedded-JSON rows come from a named field, not a
+          // selector; the extractor is the thing that would have to change.
+          selectorUsed: config.jsonSearch ? "json:extract" : "html:extractFromHtml",
+          sourcePage: "search",
+          priceType: wasPrice !== undefined ? "sale" : "regular",
+          // A structured row gives one price per field, so there is no struck
+          // sibling to skip — the extractor already separated them.
+          strikethroughRejected: [],
+          referencePrice,
+          sanityRatio: referencePrice ? sarPrice / referencePrice : undefined,
+        },
+      },
+      score: match.score,
+    };
+  };
+
+  // Exact configuration first, then the same model in another one. Within each
+  // pass `selectBest` ranks by match quality and breaks ties on price.
+  for (const requireCapacity of [true, false]) {
+    const scored = rows
+      .map((row) => build(row, requireCapacity))
+      .filter((entry): entry is { offer: ScrapedOffer; score: number } => entry !== null);
+
+    const best = selectBest(scored);
+    if (best) return best;
+  }
+
+  return null;
+}
+
+function findOffer(
+  $: cheerio.CheerioAPI,
+  candidates: AnyNode[],
+  config: StoreScrapeConfig,
+  query: string,
+  requireCapacity: boolean,
+  referencePrice?: number,
+): ScrapedOffer | null {
+  // Collected rather than returned on first hit: a store lists every colour and
+  // seller separately, so the first row is rarely the best match. See
+  // `selectBest` for the ranking — both paths must agree.
+  const matches: Array<{ offer: ScrapedOffer; score: number }> = [];
+
+  for (const element of candidates) {
+    const $item = $(element) as unknown as cheerio.Cheerio<never>;
+
+    const name = pickName($item, config.selectors.name);
+    if (!name) continue;
+    const match = scoreMatch(query, name, requireCapacity);
+    if (match.reject) continue;
+
+    // Selector first, shape second: an explicit selector is precise where it
+    // still matches, and the fallback keeps the store working when it doesn't.
+    // `pickPrice` skips struck-through originals, so a discounted row yields
+    // the price the shopper pays rather than the one they don't.
+    const selected = pickPrice($, $item, config.selectors.price, config.storeId);
+    const priceText = selected?.text ?? findPriceByShape($, $item);
+    const selectorUsed = selected?.selectorUsed ?? "shape:findPriceByShape";
+    if (!priceText) continue;
+
+    let price = parsePrice(priceText);
+    if (price === null) continue;
+
+    // Amazon splits the halalas into a separate element; without this a
+    // 4,699.00 price parses as 4699 and the fraction is lost (harmless) or,
+    // worse, the whole part alone is read as "4" on some layouts.
+    const fractionText = pick($item, config.selectors.priceFraction);
+    if (fractionText && Number.isInteger(price)) {
+      const fraction = parsePrice(fractionText);
+      if (fraction !== null && fraction < 100) price += fraction / 100;
+    }
+
+    const sourceCurrency = detectCurrency(priceText) ?? config.currency;
+    const sarPrice =
+      sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
+
+    // A price far below the catalogue reference means a different item, not a
+    // cheaper one — see `explainPriceSanity`. Checked against the discounted
+    // price, so a real sale passes.
+    const implausible = explainPriceSanity(sarPrice, referencePrice);
+    if (implausible) {
+      console.warn(
+        "[scrape] price-sanity rejected",
+        JSON.stringify({ store: config.storeId, reason: implausible, name: name.slice(0, 90) }),
+      );
+      continue;
+    }
+
+    // Struck-through original, when the store shows one.
+    const wasRaw = parsePrice(pick($item, config.selectors.wasPrice));
+    const wasSar =
+      wasRaw !== null && wasRaw > price
+        ? sourceCurrency === "USD"
+          ? Math.round(wasRaw * sarPerUsd() * 100) / 100
+          : wasRaw
+        : undefined;
+
+    const href = pickAttr($item, config.selectors.link, ["href"]);
+    const url = absoluteUrl(href, config.origin) ?? buildSearchUrl(config, query);
+
+    const outOfStockText = pick($item, config.selectors.outOfStock);
+    const inStock = !/out of stock|غير متوفر|نفد|unavailable/i.test(outOfStockText ?? "");
+
+    matches.push({
+      offer: {
+        storeId: config.storeId,
+        name,
+        price: sarPrice,
+        wasPrice: wasSar,
+        currency: "SAR",
+        sourcePrice: price,
+        sourceCurrency,
+        url,
+        // Only ever a real id parsed from a real URL. A fabricated SKU sends
+        // users to a hard 404 — see CLAUDE.md.
+        externalId: config.extractId?.(url),
+        imageUrl: absoluteUrl(
+          pickAttr($item, config.selectors.image, ["src", "data-src", "data-srcset"]),
+          config.origin,
+        ),
+        inStock,
+        // False when the store's listing is the same model in a different
+        // configuration — the UI says so rather than implying an exact price.
+        exactVariant: requireCapacity,
+        scrapedAt: Date.now(),
+        provenance: {
+          rawText: priceText,
+          parsedValue: sarPrice,
+          selectorUsed,
+          sourcePage: "search",
+          priceType: wasSar !== undefined ? "sale" : "regular",
+          strikethroughRejected: selected?.struckRejected ?? [],
+          referencePrice,
+          sanityRatio: referencePrice ? sarPrice / referencePrice : undefined,
+        },
+      },
+      score: match.score,
+    });
+  }
+
+  return selectBest(matches);
+}
+
+async function fallbackToCache(
+  storeId: StoreId,
+  query: string,
+  reason: FetchFailureReason,
+  detail?: string,
+): Promise<StoreFetchResult> {
+  const cached = await readPrice(storeId, query);
+  if (cached?.entry.offer) {
+    return {
+      storeId,
+      offer: cached.entry.offer,
+      source: cached.stale ? "stale-cache" : "cache",
+      ageMs: cached.ageMs,
+      reason,
+      detail,
+    };
+  }
+  return { storeId, offer: null, source: "none", ageMs: 0, reason, detail };
+}
+
+interface FetchOptions {
+  force?: boolean;
+  /** Store SKU, when known — switches to the exact product-page path. */
+  externalId?: string;
+  /**
+   * Epoch ms by which this lookup must be finished, shared across all stores
+   * in one request. Defaults to `globalBudgetMs()` from now.
+   */
+  deadline?: number;
+  /**
+   * The catalogue's `basePrice` for this product, when the caller knows it.
+   *
+   * Reference metadata only — never displayed, never compared to a store's
+   * price for the shopper. Its one job is to let `explainPriceSanity` reject a
+   * listing that is orders of magnitude too cheap to be this product. Absent on
+   * the `?q=` path, which is why `selectBest` also carries an outlier guard
+   * that needs no reference at all.
+   */
+  referencePrice?: number;
+  /**
+   * Aborts when the caller that wanted this price has gone away.
+   *
+   * Distinct from the per-request timeout, which is about a store being slow.
+   * This is about nobody being left to show the answer to — and it must never
+   * be mistaken for the store failing (see the catch in `fetchFromStore`).
+   */
+  signal?: AbortSignal;
+}
+
+/**
+ * Fetches one store's price for one product name. Never throws.
+ *
+ * The gates that can answer without touching the network run here; anything
+ * that would actually contact the store goes through `singleFlight` so N
+ * simultaneous callers for the same product produce exactly one request.
+ */
+export async function fetchStorePrice(
+  storeId: StoreId,
+  query: string,
+  options: FetchOptions = {},
+): Promise<StoreFetchResult> {
+  const startedAt = Date.now();
+  const result = await routeStorePrice(storeId, query, options);
+  const latencyMs = Date.now() - startedAt;
+
+  // Only live fetches say anything about how fast a store is; a cache hit
+  // returns in under a millisecond and would drag every p50 to zero.
+  if (result.source === "live") recordLatency(storeId, latencyMs);
+
+  /**
+   * One structured span per lookup that did something.
+   *
+   * Nine failure modes here produce the same empty cell in the UI, so the log
+   * has to say which one fired. JSON on one line rather than prose because the
+   * useful questions ("which store is slowest", "how often is the circuit
+   * open") are aggregations, not greps.
+   *
+   * Quiet outcomes are dropped by default. A results page holds 24 products, so
+   * logging every store of every card means ~96 lines per view — and with
+   * scraping off, all 96 say `disabled`. That is not observability, it is a
+   * flood that hides the six lines worth reading. `SCRAPE_SPANS=all` restores
+   * the full stream when you are measuring cache hit rate.
+   */
+  const worthLogging =
+    result.source === "live" || (result.reason !== undefined && result.reason !== "disabled");
+
+  if (worthLogging || process.env.SCRAPE_SPANS === "all") {
+    console.info(
+      "[scrape.span]",
+      JSON.stringify({
+        store: storeId,
+        latencyMs,
+        cacheHit: result.source === "cache" || result.source === "stale-cache",
+        isStale: result.source === "stale-cache",
+        status: result.reason ?? "ok",
+        circuitState: circuitState(storeId),
+        // The two numbers behind that state. Without them "open" says nothing
+        // about how close it is to retrying, or how much evidence opened it.
+        consecutiveFailures: consecutiveFailures(storeId),
+        breakerRetryInMs: backoffRemainingMs(storeId),
+        parser: STORE_SCRAPE_CONFIG[storeId].jsonSearch ? "json" : "cheerio",
+        ageMs: result.ageMs,
+      }),
+    );
+  }
+
+  return result;
+}
+
+async function routeStorePrice(
+  storeId: StoreId,
+  query: string,
+  options: FetchOptions,
+): Promise<StoreFetchResult> {
+  const config = STORE_SCRAPE_CONFIG[storeId];
+
+  if (!isStoreScrapingEnabled(storeId)) {
+    return fallbackToCache(
+      storeId,
+      query,
+      "disabled",
+      `${config.envFlag} is not set — scraping this store is opt-in (see storeSelectors.ts)`,
+    );
+  }
+
+  // Fresh cache short-circuits before robots.txt and the rate limiter: the
+  // cheapest request is the one we do not make.
+  const cached = options.force ? null : await readPrice(storeId, query);
+  if (cached && !cached.stale) {
+    return { storeId, offer: cached.entry.offer, source: "cache", ageMs: cached.ageMs };
+  }
+
+  /**
+   * Load shedding. Past a ceiling of concurrent upstream fetches we stop
+   * starting new ones and serve whatever the cache holds.
+   *
+   * Throughput is the thing to give up here, never availability: a shed
+   * request still returns a price if one was ever fetched, and «لا يوجد سعر»
+   * if not. The alternative — queueing everything — turns a traffic spike into
+   * a page that spins for a minute and then shows the same thing.
+   */
+  if (inFlightCount() >= maxInFlight()) {
+    return fallbackToCache(storeId, query, "load-shed", `${inFlightCount()} fetches already in flight`);
+  }
+
+  /**
+   * The circuit. Open means every caller is served from cache; half-open means
+   * the cooldown elapsed and exactly one caller goes to the network to find
+   * out whether the store is back. `fetchLive` releases the slot on every path.
+   */
+  const circuit = circuitState(storeId);
+  if (circuit === "open") {
+    return fallbackToCache(
+      storeId,
+      query,
+      "backoff",
+      `circuit open — retrying in ${Math.round(backoffRemainingMs(storeId) / 60000)} min`,
+    );
+  }
+  if (circuit === "half-open" && !claimProbe(storeId)) {
+    return fallbackToCache(storeId, query, "backoff", "circuit half-open — a probe is already out");
+  }
+
+  /**
+   * Stale-while-revalidate. Past the TTL but inside the SWR window, the shopper
+   * gets this morning's price *now* and the refresh happens behind them. Only
+   * reached when the store is not backing off — there is no point queueing a
+   * refresh against a store we have already agreed to leave alone.
+   *
+   * The refresh shares the same single-flight key, so a hundred stale hits
+   * still produce one fetch.
+   */
+  if (cached?.revalidate) {
+    void flightFor(storeId, query, options).catch(() => {});
+    return { storeId, offer: cached.entry.offer, source: "stale-cache", ageMs: cached.ageMs };
+  }
+
+  return flightFor(storeId, query, options);
+}
+
+/**
+ * One fetch per product per store, across processes as well as within one.
+ *
+ * The lock lives as long as a fetch can — the per-store timeout plus a buffer
+ * for the queue wait and the parse — so a loser never gives up while the winner
+ * is still working, and never waits on a winner that has crashed.
+ */
+/**
+ * Abort controllers shared by everyone waiting on the same in-flight fetch.
+ *
+ * A flight hands every caller the *same* promise, so aborting it because one
+ * caller navigated away would cancel the fetch out from under the others and
+ * hand them an error instead of a price. The subscribers are counted and the
+ * fetch is aborted only when the last one has gone — which is the honest
+ * meaning of "nobody is waiting for this".
+ *
+ * Through `globalStore` because Next gives route handlers and RSC rendering
+ * separate module registries; two copies would mean two independent refcounts.
+ */
+const flightAborts = globalSingleton(
+  "scrapeFlightAborts",
+  () => new Map<string, { controller: AbortController; waiters: number }>(),
+);
+
+function flightFor(
+  storeId: StoreId,
+  query: string,
+  options: FetchOptions,
+): Promise<StoreFetchResult> {
+  const key = cacheKey(storeId, query);
+
+  let entry = flightAborts.get(key);
+  if (!entry) {
+    entry = { controller: new AbortController(), waiters: 0 };
+    flightAborts.set(key, entry);
+  }
+  const flight = entry;
+  flight.waiters += 1;
+
+  // Exactly once per caller, whether it finishes or disconnects — a double
+  // decrement would abort a fetch other callers are still waiting on.
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    flight.waiters -= 1;
+    if (flight.waiters <= 0) {
+      flight.controller.abort(new DOMException("caller disconnected", "AbortError"));
+      if (flightAborts.get(key) === flight) flightAborts.delete(key);
+    }
+  };
+
+  // `addEventListener("abort", …)` never fires on a signal that has *already*
+  // aborted, so a caller that gave up before reaching here would hold its
+  // refcount forever and the fetch would run to completion for nobody. Checked
+  // explicitly rather than relying on the listener.
+  if (options.signal?.aborted) release();
+  else options.signal?.addEventListener("abort", release, { once: true });
+
+  return singleFlight(
+    key,
+    () => fetchLive(storeId, query, { ...options, signal: flight.controller.signal }),
+    {
+      lockTtlMs: timeoutMs() + LOCK_BUFFER_MS,
+      /** How a caller that lost the lock collects the winner's answer. */
+      readBack: async () => {
+        const hit = await readPrice(storeId, query);
+        if (!hit || hit.stale) return null;
+        return { storeId, offer: hit.entry.offer, source: "cache" as const, ageMs: hit.ageMs };
+      },
+    },
+  ).finally(release);
+}
+
+/**
+ * The part that actually contacts a store. Always behind `singleFlight`.
+ *
+ * The `finally` is load-bearing: a half-open probe that returns without
+ * recording an outcome — a robots block does exactly that — would hold the
+ * probe slot shut and leave the circuit permanently half-open.
+ */
+async function fetchLive(
+  storeId: StoreId,
+  query: string,
+  options: FetchOptions,
+): Promise<StoreFetchResult> {
+  try {
+    return await fetchFromStore(storeId, query, options);
+  } finally {
+    releaseProbe(storeId);
+  }
+}
+
+async function fetchFromStore(
+  storeId: StoreId,
+  query: string,
+  options: FetchOptions,
+): Promise<StoreFetchResult> {
+  const config = STORE_SCRAPE_CONFIG[storeId];
+  const deadline = options.deadline ?? Date.now() + globalBudgetMs();
+
+  // A known SKU beats searching every time: it identifies the product outright,
+  // so none of the matching heuristics — and none of their failure modes — run.
+  const bySku = options.externalId && config.productPage ? options.externalId : undefined;
+
+  const json = bySku ? undefined : config.jsonSearch;
+  const url = bySku
+    ? config.productPage!.url.replaceAll("{id}", encodeURIComponent(bySku))
+    : json
+      ? json.url.replaceAll("{query}", encodeURIComponent(query))
+      : buildSearchUrl(config, query);
+
+  // robots.txt is checked against whichever host we are about to call, which
+  // for a JSON store is the search vendor rather than the storefront.
+  const decision = await canFetch(storeId, url);
+  if (!decision.allowed) {
+    return fallbackToCache(storeId, query, "robots-disallowed", decision.reason);
+  }
+
+  try {
+    const body = await schedule(
+      storeId,
+      async () => {
+        // Queued but abandoned before its slot came up. Never contact the
+        // store for a page nobody is looking at — this is most of the point of
+        // cancellation, since the pacing queue is where the waiting happens.
+        if (options.signal?.aborted) throw new Error("CANCELLED: caller disconnected");
+        /**
+         * Up to three attempts, with full jitter between them.
+         *
+         * Two different faults are retried here for two different reasons:
+         *
+         *  • **Connection failures**, because they arrive in short bursts — the
+         *    same request times out, then succeeds moments later. Letting the
+         *    first blip count put noon into an hour-long back-off over a
+         *    two-second network hiccup.
+         *  • **408/429/503**, because those are the store asking us to wait
+         *    rather than refusing. Waiting the amount it asked for and trying
+         *    again is the cooperative response; 403 and every other status is
+         *    an answer and is never retried.
+         *
+         * Every wait is bounded by the global deadline, so the retry loop can
+         * never be the thing that blows the request budget.
+         */
+        /**
+         * Two independent reasons to stop, combined.
+         *
+         * `AbortSignal.timeout` is the store being slow; `options.signal` is
+         * every caller having navigated away. `AbortSignal.any` is stdlib and
+         * releases both listeners when either fires, so this does not leak a
+         * handler per attempt across the retry loop.
+         */
+        const send = (timeout: number) =>
+          fetch(url, {
+            headers: {
+              ...browserHeaders(config.origin),
+              accept: json ? "application/json" : "text/html,application/xhtml+xml",
+            },
+            signal: options.signal
+              ? AbortSignal.any([AbortSignal.timeout(timeout), options.signal])
+              : AbortSignal.timeout(timeout),
+            cache: "no-store",
+          });
+
+        const host = new URL(url).host;
+        let lastStatus = 0;
+
+        for (let attempt = 0; attempt < RETRY_ATTEMPTS; attempt += 1) {
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) throw new Error("BUDGET: request budget exhausted");
+
+          let response: Response;
+          try {
+            response = await send(Math.min(timeoutMs(), remaining));
+          } catch (error) {
+            const wait = retryDelayMs(attempt);
+            if (attempt === RETRY_ATTEMPTS - 1 || Date.now() + wait >= deadline) throw error;
+            await sleep(wait);
+            continue;
+          }
+
+          if (response.ok) return response.text();
+
+          lastStatus = response.status;
+          const retryAfter = parseRetryAfter(response.headers.get("retry-after"));
+          const wait = retryDelayMs(attempt, retryAfter);
+
+          console.warn(
+            "[scrape] throttled",
+            JSON.stringify({
+              host,
+              status: response.status,
+              retryAfter: retryAfter ?? null,
+              attempt: attempt + 1,
+              waitMs: Math.round(wait),
+            }),
+          );
+
+          if (
+            !RETRYABLE_STATUS.has(response.status) ||
+            attempt === RETRY_ATTEMPTS - 1 ||
+            Date.now() + wait >= deadline
+          ) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          await sleep(wait);
+        }
+
+        throw new Error(`HTTP ${lastStatus}`);
+      },
+      (decision.crawlDelaySeconds ?? 0) * 1000,
+    );
+
+    // JSON stores skip the HTML heuristics entirely: an unparseable body is a
+    // real failure, and there is no "selector matched nothing" case to guess at.
+    if (json) {
+      let payload: unknown;
+      try {
+        payload = JSON.parse(body);
+      } catch {
+        throw new Error("PARSE: search API did not return JSON");
+      }
+
+      const jsonOffer = parseSearchJson(payload, config, query, options.referencePrice);
+      recordSuccess(storeId);
+      await writePrice(storeId, query, jsonOffer);
+
+      return jsonOffer
+        ? { storeId, offer: jsonOffer, source: "live", ageMs: 0 }
+        : {
+            storeId,
+            offer: null,
+            source: "live",
+            ageMs: 0,
+            reason: "no-match",
+            detail: "no result matched the product name",
+          };
+    }
+
+    const html = body;
+
+    // Embedded JSON first: field names survive redesigns, CSS classes do not.
+    if (config.extractFromHtml) {
+      const rows = config.extractFromHtml(html);
+      if (rows.length > 0) {
+        const embedded = pickFromCandidates(rows, config, query, options.referencePrice);
+        recordSuccess(storeId);
+        await writePrice(storeId, query, embedded);
+        return embedded
+          ? { storeId, offer: embedded, source: "live", ageMs: 0 }
+          : {
+              storeId,
+              offer: null,
+              source: "live",
+              ageMs: 0,
+              reason: "no-match",
+              detail: `${rows.length} embedded rows, none matched`,
+            };
+      }
+    }
+
+    const $ = cheerio.load(html);
+
+    const itemCount = bySku ? 1 : $(config.selectors.item).length;
+
+    // A soft block only counts when the page yielded no results at all. Gating
+    // on that keeps a small-but-valid page (or a genuinely empty search) from
+    // being misreported as a block.
+    if (itemCount === 0 && looksBlocked(html)) {
+      throw new Error("BLOCKED: store returned a bot-check or empty page");
+    }
+
+    // Zero items on a page that is clearly not a block means our selector no
+    // longer matches — Jarir renders its results client-side, so every request
+    // downloads 4.6 MB and finds nothing. Counted as a failure so back-off
+    // engages and we stop paying that cost on every single product.
+    //
+    // Deliberately distinct from "items parsed but none matched": that is a
+    // legitimate "this store doesn't carry it" and must not trigger back-off.
+    if (itemCount === 0) {
+      throw new Error("NO_ITEMS: result selector matched nothing");
+    }
+
+    // The SKU path parses a product page; the search path parses a results page.
+    // A product page is markup on Amazon and embedded JSON on Jarir.
+    const offer = bySku
+      ? config.extractProductFromHtml
+        ? buildOfferFromProductJson(html, config, bySku, query)
+        : parseProductPage(html, config, bySku)
+      : parseSearchHtml(html, config, query, options.referencePrice);
+    recordSuccess(storeId);
+
+    if (!offer) {
+      // A parseable page with no match is a legitimate answer ("this store does
+      // not carry it"), so cache the null rather than re-asking every request.
+      await writePrice(storeId, query, null);
+      return {
+        storeId,
+        offer: null,
+        source: "live",
+        ageMs: 0,
+        reason: "no-match",
+        detail: "no result matched the product name",
+      };
+    }
+
+    await writePrice(storeId, query, offer);
+    return { storeId, offer, source: "live", ageMs: 0 };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    /**
+     * A caller leaving is not a store outage.
+     *
+     * Without this the two defects feed each other: fast navigation aborts
+     * four fetches, each abort counts as a failure, two consecutive failures
+     * open the circuit, and every store goes dark for up to an hour — which is
+     * indistinguishable from the "stores return no price" report that started
+     * this. Cancellation therefore returns to cache *without* touching the
+     * breaker, the failure counter, or the back-off.
+     *
+     * Checked on the signal rather than the message because an abort surfaces
+     * as a `DOMException` whose text varies by runtime, while the signal is
+     * unambiguous about who asked to stop.
+     */
+    if (options.signal?.aborted || /^CANCELLED/.test(message)) {
+      return fallbackToCache(storeId, query, "cancelled", "caller disconnected before the store answered");
+    }
+
+    const reason: FetchFailureReason = /^PARSE/.test(message)
+      ? "parse-error"
+      : /^BLOCKED/.test(message)
+        ? "blocked"
+        : /^NO_ITEMS/.test(message)
+          ? "parse-error"
+          : /^BUDGET|timed? ?out|abort/i.test(message)
+            ? "timeout"
+            : /HTTP \d+/.test(message)
+              ? "http-error"
+              : "network-error";
+
+    // Classify first: how long to stand down depends on *why* this failed.
+    recordFailure(storeId, reason);
+    console.warn(`[scrape] ${storeId} "${query}" failed: ${message}`);
+    return fallbackToCache(storeId, query, reason, message);
+  }
+}
+
+/**
+ * Fetches a product's price from every store.
+ *
+ * Stores run in parallel — they are independent hosts, and the per-store rate
+ * limiter is what enforces politeness. Running them serially would multiply the
+ * user's wait by four for no benefit to anyone.
+ */
+export async function fetchPricesFromStores(
+  productName: string,
+  options: {
+    force?: boolean;
+    stores?: StoreId[];
+    /** Known store SKUs for this product, keyed by store. */
+    skus?: Partial<Record<StoreId, string>>;
+    /** Catalogue `basePrice`, passed to the price-sanity guard. Never shown. */
+    referencePrice?: number;
+    /** Aborts when the caller has gone away. Never counted as a store failure. */
+    signal?: AbortSignal;
+    /**
+     * Called the moment a store answers, before the others finish.
+     *
+     * Stores differ enormously in speed — Jarir's JSON API replies in ~340ms
+     * while a blocked store burns its full 8s timeout. Waiting for all four
+     * meant every card moved at the pace of the slowest, so a price that was
+     * ready in under a second sat invisible for eight. Callers that can render
+     * incrementally should use this; the returned report is unchanged.
+     */
+    onResult?: (result: StoreFetchResult) => void;
+  } = {},
+): Promise<PriceFetchReport> {
+  const startedAt = Date.now();
+  const query = productName.trim();
+
+  if (!query) {
+    return { query, results: [], tookMs: 0, successCount: 0 };
+  }
+
+  /**
+   * Fastest store first.
+   *
+   * With only two hosts in flight at a time the order decides which card the
+   * shopper sees first, and the spread is large — Jarir answers in ~340ms, a
+   * blocked store not until its 8s timeout. Re-sorted on every request, so the
+   * ordering tracks how the stores are behaving now rather than a guess baked
+   * in at build time.
+   */
+  const stores = byLatency(options.stores ?? (Object.keys(STORE_SCRAPE_CONFIG) as StoreId[]));
+
+  // One budget for the whole lookup, shared by every store: the guarantee is
+  // "this request finishes within 20s", not "each of four stores may take 20s".
+  const deadline = Date.now() + globalBudgetMs();
+
+  const results = await Promise.all(
+    stores.map(async (storeId) => {
+      const result = await fetchStorePrice(storeId, query, {
+        force: options.force,
+        externalId: options.skus?.[storeId],
+        referencePrice: options.referencePrice,
+        signal: options.signal,
+        deadline,
+      });
+      // Emit immediately; a throwing callback must not lose the result.
+      try {
+        options.onResult?.(result);
+      } catch (error) {
+        console.warn("[scrape] onResult callback threw", error);
+      }
+      return result;
+    }),
+  );
+
+  return {
+    query,
+    results,
+    tookMs: Date.now() - startedAt,
+    successCount: results.filter((result) => result.offer !== null).length,
+  };
+}

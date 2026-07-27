@@ -1,0 +1,444 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { LiveStoreCard, type LiveOfferView } from "./LiveStoreCard";
+import { PriceComparison } from "./PriceComparison";
+import { formatPrice } from "@/lib/format";
+import {
+  beginPriceGeneration,
+  cancelPriceGenerationsBefore,
+  enqueuePriceFetch,
+  QueueDropped,
+  reportRateLimited,
+} from "@/lib/priceQueue";
+import { getStore } from "@/lib/stores";
+import { STORE_IDS } from "@/lib/stores";
+import type { ProductWithOffers, StoreId } from "@/lib/types";
+import type { FetchFailureReason } from "@/lib/scrape/types";
+
+/**
+ * Owns the price area of a product card, and decides which of two very
+ * different things is on screen.
+ *
+ * Before live prices are fetched, the seeded comparison renders — those numbers
+ * are hashed from the product id (`pricing.ts`) and are **not** what the store
+ * charges. Once real prices arrive they **replace** that grid rather than
+ * appearing beneath it. Showing both at once was the wrong call: two prices for
+ * the same store, one of them fictional, is worse than either alone.
+ */
+
+interface LiveResult {
+  storeId: StoreId;
+  offer: {
+    name: string;
+    price: number;
+    inStock: boolean;
+    exactVariant: boolean;
+  } | null;
+  source: "live" | "cache" | "stale-cache" | "none";
+  ageMs: number;
+  reason?: FetchFailureReason;
+}
+
+interface PriceResponse {
+  results: LiveResult[];
+  successCount: number;
+  scrapingEnabled: boolean;
+  /** True when the request consumed a caller rate-limit slot. */
+  chargedRateLimit?: boolean;
+  error?: string;
+  /** Present on a 429: how long the caller should wait. */
+  retryAfterMs?: number;
+}
+
+type State =
+  | { status: "idle" }
+  /** Streaming: `results` grows as stores answer, so the grid fills in live. */
+  | { status: "loading"; results: LiveResult[] }
+  | { status: "ready"; results: LiveResult[]; successCount: number }
+  | { status: "error"; message: string };
+
+/** One NDJSON line from `/api/prices?stream=1`. */
+type StreamLine =
+  | { type: "start"; scrapingEnabled: boolean; chargedRateLimit?: boolean }
+  | { type: "result"; result: LiveResult }
+  | { type: "done"; successCount: number }
+  | { type: "error"; error: string };
+
+export function PriceSection({
+  item,
+  autoFetch = false,
+}: {
+  item: ProductWithOffers;
+  /** True when at least one store is enabled — otherwise auto-fetching is pointless traffic. */
+  autoFetch?: boolean;
+}) {
+  const { product } = item;
+  const [state, setState] = useState<State>({ status: "idle" });
+  // Relative times differ between server and client clocks, so they are only
+  // rendered after mount to avoid a hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  /**
+   * This card's place in the queue, and the handle that stops its request.
+   *
+   * The generation is claimed on mount so every card of one page shares a rank
+   * and outranks the page before it. The controller is what actually reaches
+   * the server: aborting the `fetch` closes the NDJSON stream, which fires the
+   * route's `cancel()` and stops the store fetches behind it.
+   */
+  const generation = useRef<number>(0);
+  if (generation.current === 0) generation.current = beginPriceGeneration();
+  const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const mine = generation.current;
+    return () => {
+      // Unmount means navigation or a new search. Stop the request this card
+      // owns, then bin everything queued for older pages — without both, the
+      // next search waits out work nobody is looking at.
+      inFlight.current?.abort();
+      cancelPriceGenerationsBefore(mine);
+    };
+  }, []);
+
+  const load = useCallback(
+    async (force: boolean) => {
+      setState({ status: "loading", results: [] });
+      try {
+        const params = new URLSearchParams({ p: product.id, stream: "1" });
+        if (force) params.set("force", "1");
+
+        // Through the shared queue: a page of 20 products must not fire 20
+        // requests at once. The queue only pauses after responses that actually
+        // hit a store, so a fully cached page still fills in immediately.
+        const data = await enqueuePriceFetch<{ results: LiveResult[]; successCount: number } | null>(
+          async () => {
+            const controller = new AbortController();
+            inFlight.current = controller;
+            const response = await fetch(`/api/prices?${params}`, {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+
+            // A 429 arrives as plain JSON, before any stream starts.
+            if (response.status === 429) {
+              const body = (await response.json().catch(() => ({}))) as { retryAfterMs?: number };
+              reportRateLimited(body.retryAfterMs ?? 5000);
+              throw new Error("rate-limited");
+            }
+            if (!response.ok || !response.body) throw new Error("failed");
+
+            /**
+             * Read NDJSON line by line and paint each store as it lands, rather
+             * than waiting for the slowest. A chunk can split mid-line, so the
+             * tail is carried over to the next read.
+             */
+            const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+            const collected: LiveResult[] = [];
+            let buffer = "";
+            let successCount = 0;
+            let charged = true;
+
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += value;
+
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+
+              for (const line of lines) {
+                if (!line.trim()) continue;
+                let parsed: StreamLine;
+                try {
+                  parsed = JSON.parse(line) as StreamLine;
+                } catch {
+                  continue; // a malformed line must not kill the whole stream
+                }
+
+                if (parsed.type === "start") {
+                  charged = parsed.chargedRateLimit !== false;
+                } else if (parsed.type === "result") {
+                  collected.push(parsed.result);
+                  // Snapshot: React must see a new array to re-render.
+                  setState({ status: "loading", results: [...collected] });
+                } else if (parsed.type === "done") {
+                  successCount = parsed.successCount;
+                } else if (parsed.type === "error") {
+                  throw new Error(parsed.error);
+                }
+              }
+            }
+
+            return {
+              value: { results: collected, successCount },
+              // Pace on what the *server* charged, not on whether a store was
+              // contacted. Those diverge when every store is backing off.
+              usedNetwork: charged,
+            };
+          },
+          generation.current,
+        );
+
+        if (!data) return;
+        setState({ status: "ready", results: data.results, successCount: data.successCount });
+      } catch (error) {
+        /**
+         * A dropped queue item or an aborted fetch is not a failure — the card
+         * asking for it has gone. Returning to `idle` rather than `error`
+         * keeps «تعذّر جلب الأسعار» off a page the shopper deliberately left,
+         * and off the one they navigated to.
+         */
+        if (error instanceof QueueDropped || (error instanceof Error && error.name === "AbortError")) {
+          setState({ status: "idle" });
+          return;
+        }
+        const rateLimited = error instanceof Error && error.message === "rate-limited";
+        setState({
+          status: "error",
+          message: rateLimited
+            ? "طلبات كثيرة جداً. انتظر بضع ثوانٍ ثم حاول مرة أخرى."
+            : "تعذّر جلب الأسعار المباشرة.",
+        });
+      }
+    },
+    [product.id],
+  );
+
+  /**
+   * Auto-fetch once the card is near the viewport.
+   *
+   * Deliberately not on mount: most of a 20-product page is never scrolled to,
+   * and fetching it anyway would spend the store's rate-limit budget on rows
+   * nobody looked at. `rootMargin` starts the fetch slightly before the card is
+   * visible so the price is usually there by the time it is.
+   */
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const requested = useRef(false);
+
+  useEffect(() => {
+    if (!autoFetch || requested.current) return;
+    const element = cardRef.current;
+    if (!element) return;
+
+    // Without IntersectionObserver, fall back to fetching straight away — the
+    // queue still paces it, so the cost is ordering, not volume.
+    if (typeof IntersectionObserver === "undefined") {
+      requested.current = true;
+      void load(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting) || requested.current) return;
+        requested.current = true;
+        observer.disconnect();
+        void load(false);
+      },
+      { rootMargin: "300px" },
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [autoFetch, load]);
+
+  const busy = state.status === "loading";
+
+  // Results stream in, so the grid renders from whatever has arrived — a store
+  // that answers in 340ms is shown while a slower one is still being waited on.
+  const byStore = new Map<StoreId, LiveResult>();
+  if (state.status === "ready" || state.status === "loading") {
+    for (const result of state.results) byStore.set(result.storeId, result);
+  }
+
+  const arrivedWithPrice = [...byStore.values()].some((result) => result.offer !== null);
+  // Switch to the live grid as soon as *any* store has a real price, rather
+  // than waiting for the run to finish.
+  const showingLive =
+    (state.status === "ready" && state.successCount > 0) ||
+    (state.status === "loading" && arrivedWithPrice);
+
+  let cheapestStore: StoreId | null = null;
+  if (showingLive) {
+    let best = Number.POSITIVE_INFINITY;
+    for (const [storeId, result] of byStore) {
+      if (result.offer && result.offer.inStock && result.offer.price < best) {
+        best = result.offer.price;
+        cheapestStore = storeId;
+      }
+    }
+  }
+
+  const liveSaving = (() => {
+    if (!showingLive) return 0;
+    const prices = [...byStore.values()]
+      .filter((r) => r.offer?.inStock)
+      .map((r) => r.offer!.price);
+    return prices.length > 1 ? Math.max(...prices) - Math.min(...prices) : 0;
+  })();
+
+  // While fetching, show four shimmering placeholders rather than a static
+  // "no price" grid. The wait is genuinely seconds long (stores are paced at
+  // one request each per 5s), so the difference between "loading" and "broken"
+  // has to be visible — that is most of what made this feel slow.
+  if (busy && !showingLive) {
+    return (
+      <div className="space-y-3" ref={cardRef}>
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          جارٍ جلب الأسعار من المتاجر…
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {STORE_IDS.map((storeId) => (
+            <div
+              key={storeId}
+              className="flex h-full animate-pulse flex-col rounded-2xl border bg-[var(--surface-muted)] p-3.5"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold uppercase opacity-40"
+                  style={{ backgroundColor: getStore(storeId).color, color: getStore(storeId).onColor }}
+                >
+                  {getStore(storeId).initials}
+                </span>
+                <span className="text-sm font-bold opacity-40">{getStore(storeId).nameAr}</span>
+              </div>
+              <div className="mt-4 h-6 w-24 rounded bg-[var(--surface-raised)]" />
+              <div className="mt-3 h-3 w-full rounded bg-[var(--surface-raised)]" />
+              <div className="mt-1.5 h-3 w-2/3 rounded bg-[var(--surface-raised)]" />
+              <div className="mt-4 h-9 w-full rounded-xl bg-[var(--surface-raised)]" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3" ref={cardRef}>
+      {showingLive ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="rounded-full bg-deal-100 px-2 py-0.5 font-bold text-deal-800 dark:bg-deal-800/25 dark:text-deal-200">
+              أسعار مباشرة من المتاجر
+            </span>
+            {cheapestStore && (
+              <span className="font-semibold text-deal-700 dark:text-deal-300">
+                الأرخص: {getStore(cheapestStore).nameAr}
+              </span>
+            )}
+            {liveSaving > 0 && (
+              <span className="text-muted">
+                فرق حتى <span className="ltr-nums tabular-nums">{formatPrice(liveSaving)}</span> ر.س
+              </span>
+            )}
+            {/* The cheapest badge is provisional until every store has replied —
+                saying so is better than silently re-ranking under the shopper. */}
+            {busy && (
+              <span className="flex items-center gap-1.5 text-muted">
+                <span className="inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                بانتظار بقية المتاجر…
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            {STORE_IDS.map((storeId) => {
+              const result = byStore.get(storeId);
+
+              // Still streaming and this store has not answered yet.
+              if (!result && busy) {
+                const store = getStore(storeId);
+                return (
+                  <div
+                    key={storeId}
+                    className="flex h-full animate-pulse flex-col rounded-2xl border bg-[var(--surface-muted)] p-3.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold uppercase opacity-40"
+                        style={{ backgroundColor: store.color, color: store.onColor }}
+                      >
+                        {store.initials}
+                      </span>
+                      <span className="text-sm font-bold opacity-40">{store.nameAr}</span>
+                    </div>
+                    <div className="mt-4 h-6 w-24 rounded bg-[var(--surface-raised)]" />
+                    <div className="mt-3 h-3 w-full rounded bg-[var(--surface-raised)]" />
+                    <div className="mt-auto h-9 w-full rounded-xl bg-[var(--surface-raised)]" />
+                  </div>
+                );
+              }
+              const view: LiveOfferView | null = result?.offer
+                ? {
+                    storeId,
+                    price: result.offer.price,
+                    inStock: result.offer.inStock,
+                    name: result.offer.name,
+                    ageMs: result.ageMs,
+                    stale: result.source === "stale-cache",
+                    exactVariant: result.offer.exactVariant !== false,
+                  }
+                : null;
+
+              return (
+                <LiveStoreCard
+                  key={storeId}
+                  storeId={storeId}
+                  offer={view}
+                  reason={result?.reason}
+                  productId={product.id}
+                  query={product.name}
+                  isCheapest={cheapestStore === storeId}
+                  mounted={mounted}
+                />
+              );
+            })}
+          </div>
+
+          <p className="text-[11px] text-muted">
+            الأسعار أعلاه مأخوذة من صفحات البحث في المتاجر وقد تختلف عن صفحة المنتج. السعر
+            النهائي هو المعروض في المتجر عند الشراء.
+          </p>
+        </>
+      ) : (
+        <PriceComparison item={item} />
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <button
+          type="button"
+          onClick={() => void load(state.status === "ready")}
+          disabled={busy}
+          className="rounded-full border px-3 py-1 text-xs font-semibold transition hover:bg-[var(--surface-muted)] disabled:opacity-50"
+        >
+          {busy
+            ? "جارٍ جلب الأسعار…"
+            : showingLive
+              ? "تحديث الأسعار"
+              : "اعرض الأسعار المباشرة"}
+        </button>
+
+        {busy && <span className="text-xs text-muted">قد يستغرق ذلك حتى 30 ثانية.</span>}
+
+        {state.status === "ready" && state.successCount === 0 && (
+          <span className="text-xs text-amber-700 dark:text-amber-300">
+            لم يتم العثور على أسعار مباشرة — الأسعار المعروضة استرشادية.
+          </span>
+        )}
+
+        {state.status === "error" && (
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+            {state.message}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
