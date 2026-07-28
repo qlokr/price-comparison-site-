@@ -1259,10 +1259,9 @@ function canonicalToken(token: string): string {
  *
  *  • a value the catalogue already gives this head — `cloud:iii`, `slim:dig` —
  *    where agreement and contradiction are both real;
- *  • a word **nothing in this project has ever heard of** — absent from every
- *    product name *and* from every vocabulary table — which is the whole point:
- *    `jet` and `flight` name lines nobody has stocked, and they are exactly
- *    what no hand-written list can hold.
+ *  • a word **no vocabulary table here has ever had to name**, which is the
+ *    whole point: `jet` and `flight` name lines nobody stocks, and they are
+ *    exactly what no hand-written list can hold.
  *
  * Everything in between is store padding and stays silent. `PlayStation 5 Slim
  * **Console** Blu-ray Edition` puts a category noun where a line word goes, and
@@ -1279,7 +1278,7 @@ function canonicalToken(token: string): string {
  */
 const HEAD_SPREAD_LIMIT = Number(process.env.MATCH_HEAD_SPREAD_LIMIT ?? 3);
 
-const { DISCRIMINATING_HEADS, TOKEN_SPREAD, HEAD_FAMILIES } = (() => {
+const { DISCRIMINATING_HEADS, HEAD_FAMILIES } = (() => {
   const spread = new Map<string, Set<string>>();
   const names: Array<{ family: string; tokens: string[] }> = [];
 
@@ -1341,21 +1340,29 @@ const { DISCRIMINATING_HEADS, TOKEN_SPREAD, HEAD_FAMILIES } = (() => {
     }
   }
 
-  const counts = new Map<string, number>();
-  for (const [token, seen] of spread) counts.set(token, seen.size);
-  return { DISCRIMINATING_HEADS: derived, TOKEN_SPREAD: counts, HEAD_FAMILIES: families };
+  return { DISCRIMINATING_HEADS: derived, HEAD_FAMILIES: families };
 })();
 
 /**
- * A word absent from every product name and every vocabulary table here.
+ * A word no vocabulary table here has ever had to name.
  *
  * `tokenVariants` returning more than the token itself means the word is in
  * `TRANSLITERATIONS` / `SYNONYMS` / `FITS_ALIASES`, i.e. someone has already
- * had to name it — which a model line nobody stocks never is.
+ * had to name it — which is true of every noun a store pads a title with
+ * (`console`, `gaming`, `mechanical`) and false of a model line nobody stocks.
+ *
+ * Testing the *catalogue* as well was the first cut and it was too strict by
+ * exactly the cases that matter. noon answered a `Cloud III` query with
+ * `Cloud Alpha 2` and `Cloud II` earpads; both `alpha` and `ii` appear in
+ * catalogue names — Sony's Alpha cameras, `EOS R6 II` — so they read as
+ * "known", the slot stayed silent, and six accessory rows survived to
+ * selection. A sibling line word existing somewhere else in the catalogue says
+ * nothing about the head it follows here. Dropping that half of the test cost
+ * nothing measurable (corpus, cells and self-match all identical) and took
+ * those six rows to zero.
  */
 function isUnknownWord(token: string): boolean {
   return (
-    !TOKEN_SPREAD.has(token) &&
     tokenVariants(token).length === 1 &&
     !ACCESSORY_TERMS.has(token) &&
     !MODEL_QUALIFIERS.has(token) &&

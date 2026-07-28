@@ -464,6 +464,34 @@ check(
   check("noon survives class-hash churn", extractNoonProducts(rehashed)[0]?.price, 3216.5);
 }
 
+/**
+ * noon renders 50 rows per page and every one of them is extractable.
+ *
+ * There used to be a `found.length >= 16` break in the extractor, and the docs
+ * blamed the resulting ~15 candidates on `ld+json` coverage — noon puts only 15
+ * products in its ItemList. That stopped being the limiter when names started
+ * coming from the DOM `title` attribute: measured on a real 1.05 MB capture, all
+ * 50 `plp-product-box` blocks carry a SKU, a title and a price against 15
+ * ItemList entries. Two thirds of what noon offered was discarded before any
+ * rule saw it. This fixture has **no ld+json at all**, which is the part that
+ * would have failed under the old explanation.
+ */
+{
+  const rows = Array.from(
+    { length: 30 },
+    (_, i) => `
+<div data-qa="plp-product-box">
+  <a href="/saudi-en/thing-${i}/N7010${String(i).padStart(4, "0")}V/p/"></a>
+  <h2 data-qa="plp-product-box-name" title="Test Product ${i}"></h2>
+  <div data-qa="plp-product-box-price"><strong class="_amount_1o2w0_59">${100 + i}</strong></div>
+</div>`,
+  ).join("");
+  const extracted = extractNoonProducts(rows);
+  check("noon extracts every rendered row, not the first 16", extracted.length, 30);
+  check("noon reads the name from the DOM when ld+json is absent", extracted[29]?.name, "Test Product 29");
+  check("noon row past the old cap keeps its price", extracted[29]?.price, 129);
+}
+
 // --- discounts: the store's own struck-through price, never derived --------
 // noon renders the sale price and the original in sibling blocks. The original
 // sits behind React hydration comments, and the build-hashed class name

@@ -99,9 +99,20 @@ export function extractNoonProducts(html: string): RawCandidate[] {
   // card's price from being attributed to its neighbour.
   const blocks = html.split('data-qa="plp-product-box"');
 
+  /**
+   * No cap. There used to be a `found.length >= 16` break here, and it was the
+   * *sole* reason noon returned about 15 candidates per search — not the
+   * `ld+json` coverage the docs blamed for it. Measured on a real 1.05 MB
+   * capture: 50 `plp-product-box` blocks, all 50 carrying a SKU, a DOM title
+   * and a price, against 15 `ld+json` ItemList entries. The cap was written to
+   * match the structured data back when names came from it; names have come
+   * from the DOM `title` attribute since, and the ceiling outlived its reason.
+   *
+   * The page is its own bound — noon renders one search page — and every row
+   * costs one `scoreMatch` over pure functions. Two thirds of what noon offered
+   * was being thrown away before any rule saw it.
+   */
   for (const block of blocks.slice(1)) {
-    if (found.length >= 16) break;
-
     const sku = SKU_IN_HREF.exec(block)?.[1]?.toUpperCase();
     if (!sku || seen.has(sku)) continue;
 
