@@ -53,6 +53,19 @@ export const ACCESSORY_TERMS = new Set(
     "قلم", "pencil", "pen",
     "تتبع", "متعقب", "airtag", "tag",
     "باد", "mousepad", "اكسسوار", "اكسسوارات", "accessory", "accessories",
+    /**
+     * Spare-parts vocabulary. Amazon answered `Dyson V15 Detect Absolute
+     * Vacuum` — a 3,199 SAR machine — with
+     * `Attachments Kit for Dyson Vacuum GEN5 G5 V15 V11 V10 V8 V7 …` at
+     * **89 SAR**. It names no case, no charger and no cable, so none of the
+     * words above caught it; what it is, is a bag of spare parts.
+     *
+     * `remote` is the same shape one category over: noon answered
+     * `Amazon Fire TV Stick 4K Max` with
+     * `Replacement Voice Remote Control for Fire Smart TV Stick 4K`.
+     */
+    "kit", "طقم", "attachment", "attachments", "ملحق", "ملحقات",
+    "bundle", "remote", "ريموت", "replacement", "بديل", "spare", "قطع غيار",
   ].map((term) => normalize(term)),
 );
 

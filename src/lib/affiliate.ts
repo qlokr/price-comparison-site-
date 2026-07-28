@@ -1,6 +1,7 @@
 import "server-only";
 
 import { STORES } from "./stores";
+import { toLatinQuery } from "./scrape/tokenVariants";
 import type { StoreId } from "./types";
 
 /**
@@ -64,10 +65,21 @@ function fillTemplate(
   template: string,
   values: { query: string; id: string; tag: string; url: string },
 ): string {
+  /**
+   * Outbound search terms go out in English.
+   *
+   * Every `FALLBACK_SEARCH` destination is an English storefront
+   * (`amazon.sa/s`, `jarir.com/sa-en`, `noon.com/saudi-en`), and a shopper
+   * following the link should land on results, not on an Arabic term the
+   * English catalogue does not index. The `?p=` path already resolves to the
+   * catalogue's English name in `/go/[store]`; this covers the raw `?q=`
+   * fallback, which is the only way an Arabic term can still reach a store.
+   */
+  const query = toLatinQuery(values.query);
   return template
-    .replaceAll("{query}", encodeURIComponent(values.query))
-    .replaceAll("{queryPlus}", encodeURIComponent(values.query).replaceAll("%20", "+"))
-    .replaceAll("{querySlug}", slugify(values.query))
+    .replaceAll("{query}", encodeURIComponent(query))
+    .replaceAll("{queryPlus}", encodeURIComponent(query).replaceAll("%20", "+"))
+    .replaceAll("{querySlug}", slugify(query))
     .replaceAll("{id}", encodeURIComponent(values.id))
     .replaceAll("{tag}", encodeURIComponent(values.tag))
     .replaceAll("{urlEncoded}", encodeURIComponent(values.url))

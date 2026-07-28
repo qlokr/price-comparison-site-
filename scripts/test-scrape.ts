@@ -17,7 +17,7 @@ import { explainMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFrom
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { conditionMarker } from "../src/lib/scrape/tokenVariants.ts";
+import { conditionMarker, cpuFamily, extractComponents, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, withOffers } from "../src/lib/pricing.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
 
@@ -711,6 +711,464 @@ check(
     "the digital console does not answer a disc query",
     explainMatch("Sony PlayStation 5 Slim Disc Edition", "Sony PlayStation 5 Slim (DIG) 825 GB SSD, White") !== null,
     true,
+  );
+
+  // --- brand vocabulary --------------------------------------------------
+  // `BRAND_TOKENS` knew 41 of the catalogue's 108 brands, and an unknown brand
+  // disables the rule in *both* directions. Each pair below was a real
+  // acceptance: the first two live on noon and Amazon, the rest from the
+  // whole-catalogue cross-brand probe.
+  check(
+    "a rival accessory brand rejects",
+    explainMatch("Apple Silicone Case with MagSafe", "ESR Silicone Case with MagSafe for iPhone 16") !== null,
+    true,
+  );
+  /**
+   * The limit of the brand rule, pinned so nobody re-derives it.
+   *
+   * noon answered this query with `Gear4 Apple iPhone 17 Silicone Magsafe
+   * Case` at SAR 21.78. `Gear4` is not a catalogue brand, and — more
+   * importantly — the listing *also* says "Apple", because a third-party case
+   * has to name the phone it fits. There is no brand contradiction to find.
+   * What keeps it off the card is the price-sanity floor: 21.78 / 249 = 0.087,
+   * far below 0.25. Brand is not the guard for this shape; price is.
+   */
+  check(
+    "a third-party case naming the host device is NOT a brand conflict",
+    explainMatch("Apple Silicone Case with MagSafe", "Gear4 Apple iPhone 17 Silicone Magsafe Case | Clear"),
+    null,
+  );
+  check(
+    "...and the price-sanity floor is what rejects it",
+    explainPriceSanity(21.78, 249) !== null,
+    true,
+  );
+
+  // --- model codes past the first comma ----------------------------------
+  // `identityPrefix` cut at the comma, so a TV's model code sat outside the
+  // identity, no numbers disagreed, and silence was read as assent. Every pair
+  // below is a real cached cell that held the wrong price. The two layouts
+  // matter: Amazon puts the code in the second field, Jarir in the last.
+  check(
+    "amazon: a TV model code in the second field still rejects",
+    explainMatch("Samsung 55\" OLED 4K S90D", "55 Inch OLED TV, S85F, 4K, Gaming TV, NQ4 AI Gen2 Processor") !== null,
+    true,
+  );
+  check(
+    "jarir: a TV model code in the last field still rejects",
+    explainMatch("Samsung 55\" OLED 4K S90D", "Samsung 55\" Smart TV, 4K OLED, 120 Hz, Graphite Black, S85F") !== null,
+    true,
+  );
+  check(
+    "the same TV still matches itself",
+    explainMatch("Samsung 65\" OLED 4K S90D", "Samsung 65\" Smart TV, 4K OLED, 144 Hz, Graphite Black, S90D"),
+    null,
+  );
+    check(
+    "8K does not answer 4K",
+    explainMatch("Samsung 75\" Neo QLED 8K QN900D", "Samsung 75\" Smart TV, 4K Neo QLED, 100 Hz, Black, QN1EF") !== null,
+    true,
+  );
+    /**
+   * The two shapes that must NOT be read as model codes, both found by
+   * regression rather than reasoning.
+   */
+  check(
+    "a resolution in the feature list is not a model number",
+    explainMatch(
+      "Apple MacBook Air 13\" M2 8GB 256GB",
+      "2022 MacBook Air laptop with M2 chip: 13.6-inch Liquid Retina display, 16GB RAM, 256GB SSD storage, 1080p FaceTime HD camera",
+      false,
+    ),
+    null,
+  );
+  check(
+    "a refresh rate does not collide with a resolution slot",
+    explainMatch("Samsung 65\" OLED 4K S90D", "Samsung 65\" Smart TV, 4K OLED, 144 Hz, Graphite Black, S90D"),
+    null,
+  );
+  // AR: the same class in Arabic — a model code after an Arabic comma.
+  check(
+    "AR: a TV model code after an Arabic comma still rejects",
+    explainMatch("Samsung 55\" OLED 4K S90D", "شاشة سامسونج 55 بوصة، تلفزيون OLED 4K، أسود، S85F") !== null,
+    true,
+  );
+  check(
+    "AR: the matching Arabic model code still accepts",
+    explainMatch("Samsung 55\" OLED 4K S90D", "شاشة سامسونج 55 بوصة، تلفزيون OLED 4K، أسود، S90D"),
+    null,
+  );
+
+  // --- Intel, written without the word "Core" ----------------------------
+  // `i5` tokenises to `i` + `5`, so the i3/i5/i7/i9 entries in
+  // COMPONENT_MARKERS could never fire and cpuFamily saw nothing.
+  check(
+    "an Intel listing does not answer a Ryzen query",
+    explainMatch(
+      "Lenovo IdeaPad Slim 3 Ryzen 5 8GB 512GB",
+      "IdeaPad Slim 3 15IAH8 | 15.6\" FHD | i5-12450H | 8GB LPDDR5 | 512GB SSD",
+    ) !== null,
+    true,
+  );
+  check(
+    "...and the AMD listing still matches",
+    explainMatch(
+      "Lenovo IdeaPad Slim 3 Ryzen 5 8GB 512GB",
+      "Lenovo IdeaPad Slim 3 Laptop, 15.6\", AMD Ryzen 5, 8 GB RAM, 512 GB SSD",
+    ),
+    null,
+  );
+  check(
+    "AR: an Arabic Intel listing does not answer a Ryzen query",
+    explainMatch("Lenovo IdeaPad Slim 3 Ryzen 5 8GB 512GB", "لابتوب لينوفو ايديا باد سليم 3 بمعالج انتل i5") !== null,
+    true,
+  );
+  // Apple silicon and Snapdragon must keep behaving exactly as before —
+  // `A17 Pro` in particular, which emptied all 12 iPad mini rows once already.
+  check("M-series is still not a CPU family", cpuFamily(tokenizeForMatch("2025 MacBook Air M4 chip")), undefined);
+  check("Snapdragon is still not a CPU family", cpuFamily(tokenizeForMatch("Galaxy S24 Snapdragon 8 Gen 3")), undefined);
+  check(
+    "the iPad mini chip still matches",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "Apple iPad mini (A17 Pro) Tablet - Wi-Fi 2024, 256 GB"),
+    null,
+  );
+
+  // --- product type is a conflict ----------------------------------------
+  // A laptop *containing* an RTX 5090 answered a query for the card itself at
+  // 17,449 SAR. Every token agreed and the price was 1.52x the reference, so
+  // neither coverage nor the sanity floor could see it.
+  check(
+    "a laptop does not answer a graphics-card query",
+    explainMatch(
+      "NVIDIA GeForce RTX 5090 32GB Graphics Card",
+      "ASUS ROG Strix Scar 18 Laptop With 18 Inch Display 240Hz, Core Ultra 9 275HX/32GB RAM/2TB SSD/24GB Nvidia GeForce RTX 5090 Graphics",
+    ) !== null,
+    true,
+  );
+  check(
+    "AR: an Arabic laptop does not answer a graphics-card query",
+    explainMatch("NVIDIA GeForce RTX 5090 32GB Graphics Card", "لابتوب جيمنج مزود بكرت NVIDIA GeForce RTX 5090") !== null,
+    true,
+  );
+  check(
+    "AR: an Arabic graphics card still matches",
+    explainMatch("NVIDIA GeForce RTX 5090 32GB Graphics Card", "كرت شاشة NVIDIA GeForce RTX 5090 سعة 32 جيجابايت"),
+    null,
+  );
+  check(
+    "an SSD listing still matches an SSD query",
+    explainMatch("Samsung 9100 PRO NVMe SSD 2TB", "Samsung 2TB 9100 PRO PCIe 5.0 x4 NVMe M.2 2280 Internal SSD with Heatsink"),
+    null,
+  );
+  check(
+    "a MacBook listing that also says Laptop still matches",
+    explainMatch(
+      "Apple MacBook Air 15\" M4 16GB 256GB",
+      "Apple MacBook Air Laptop, Apple Intelligence, 15.3\", M4, 16 GB RAM, 512 GB SSD",
+      false,
+    ),
+    null,
+  );
+
+  // --- spare parts and compatibility -------------------------------------
+  check(
+    "a parts kit does not answer a vacuum query",
+    explainMatch(
+      "Dyson V15 Detect Absolute Vacuum",
+      "Attachments Kit for Dyson Vacuum GEN5 G5 V15 V11 V10 V8 V7 Absolute Detect Animal Cordless Stick Vacuum Cleaner, Accessories Bundle",
+    ) !== null,
+    true,
+  );
+  check(
+    "AR: an Arabic parts kit does not answer a vacuum query",
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "طقم ملحقات لمكنسة دايسون V15 V11 V10") !== null,
+    true,
+  );
+  check(
+    "...and the real vacuum still matches",
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "Dyson V15 Detect Absolute Cordless Vacuum Cleaner, Nickel"),
+    null,
+  );
+  check(
+    "AR: ...and the Arabic real vacuum still matches",
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "مكنسة دايسون V15 ديتكت أبسولوت اللاسلكية"),
+    null,
+  );
+  check(
+    "a replacement remote does not answer a streaming-stick query",
+    explainMatch(
+      "Amazon Fire TV Stick 4K Max",
+      "Replacement Voice Remote Control for Fire Smart TV Stick 4K, TV Stick 4K Max, TV Stick (2nd/3rd Gen)",
+    ) !== null,
+    true,
+  );
+  /**
+   * `compatible with` past the tenth token. The window is the identity prefix
+   * now, not a flat 10, which is what this row slipped through.
+   */
+  check(
+    "a USB drive 'compatible with' a tablet is not the tablet",
+    explainMatch(
+      "Amazon Fire HD 10\" 64GB",
+      "64GB Red Dual Drive Type C OTG USB Memory Stick compatible with Amazon Fire HD 10, Amazon Fire",
+    ) !== null,
+    true,
+  );
+  /**
+   * Bare `for` is a compatibility marker **only in the first three tokens**.
+   * Jarir writes genuine products as `…, Wireless, for PlayStation 5`, so a
+   * position-free rule would reject real peripherals — verified against all
+   * 663 catalogue names (0 flagged) and 131 real store titles (1 flagged, the
+   * USB drive above).
+   */
+  check(
+    "a title *leading* with 'for' is an accessory",
+    explainMatch("Apple AirPods Pro 2 (USB-C)", "for AirPods Pro 2 Case (USB-C/Lightning), Compatible with Airpods Pro") !== null,
+    true,
+  );
+  check(
+    "'for PlayStation 5' mid-title is NOT an accessory marker",
+    explainMatch("Sony DualSense Edge Wireless Controller", "Sony DualSense Edge Controller, Wireless, for PlayStation 5, Midnight Black"),
+    null,
+  );
+
+  // --- the letter that names the model -----------------------------------
+  // Single letters were dropped as noise, so these pairs had identical
+  // required tokens and both scored 1.00 — cheapest-within-tier then picked
+  // the wrong one every time.
+  check(
+    "Xbox Series S does not answer Series X",
+    explainMatch("Microsoft Xbox Series X 1TB", "Microsoft Xbox Series S 1TB") !== null,
+    true,
+  );
+  check(
+    "...and the other direction",
+    explainMatch("Microsoft Xbox Series S 1TB", "Microsoft Xbox Series X 1TB") !== null,
+    true,
+  );
+  check(
+    "an S variant does not answer the base headset",
+    explainMatch("HyperX Cloud III Wireless Headset", "Cloud III S – Wireless Gaming Headset for Multi-Platform") !== null,
+    true,
+  );
+  check(
+    "an X variant does not answer the base chair",
+    explainMatch("Razer Iskur V2 Gaming Chair", "Razer Iskur V2 X Gaming Chair, Black") !== null,
+    true,
+  );
+  check(
+    "a generation letter apart rejects (QN900D vs QN900C)",
+    explainMatch("Samsung 75\" Neo QLED 8K QN900D", "75 Inch Neo QLED TV, QN900C, 8K, Mini LED, QA75QN900CUXSA") !== null,
+    true,
+  );
+  check(
+    "Hisense U8N does not accept E8Q",
+    explainMatch("Hisense 65\" ULED U8N 4K", "Hisense 65\" Smart TV, 4K QLED, 144 Hz, Black, E8Q") !== null,
+    true,
+  );
+  check(
+    "Attack Shark X85 does not answer K85",
+    explainMatch("Attack Shark K85 Wireless Mechanical Keyboard", "ATTACK SHARK X85 Gasket Mechanical Keyboard with Knob") !== null,
+    true,
+  );
+  check(
+    "a Logitech M-number is not Apple silicon",
+    explainMatch("Logitech M331 Silent Plus Mouse", "B330 Silent Plus Wireless Optical Mouse") !== null,
+    true,
+  );
+  check("...and M4 is still read as a chip", extractComponents(tokenizeForMatch("MacBook Air M4")).has("applem4"), true);
+  /**
+   * Three shapes that look like a standalone letter and are not. Each rejected
+   * a product against its own listing before it was excluded.
+   */
+  check(
+    "a dimension separator is not a model letter",
+    explainMatch("Intel Arc B580 12GB Graphics Card", "Intel ARC B580 Challenger 12GB OC GDDR6 7680 x 4320 Dual Fan Graphics Card"),
+    null,
+  );
+  check(
+    "an M.2 form factor is not a model letter",
+    explainMatch("Samsung 9100 PRO NVMe SSD 2TB", "Samsung 2TB 9100 PRO PCIe 5.0 x4 NVMe M.2 2280 Internal SSD with Heatsink"),
+    null,
+  );
+  check(
+    "AR: 'USB C' is a connector, not a model letter",
+    explainMatch("Anker 140W USB-C Charger", "شاحن لابتوب أنكر USB C بقوة 140 واط"),
+    null,
+  );
+  check(
+    "AR: an Arabic S-variant still rejects",
+    explainMatch("HyperX Cloud III Wireless Headset", "سماعة هايبر اكس كلاود III S لاسلكية") !== null,
+    true,
+  );
+  /**
+   * A truncated regional code is the same product. Amazon lists the
+   * catalogue's `CU8000` as `U8000H`, so one prefix being the tail of the
+   * other, or a suffix present on only one side, must stay silent.
+   */
+  check(
+    "a truncated regional code still matches",
+    explainMatch("Samsung 50\" Crystal UHD CU8000", "50 Inch Crystal UHD TV, U8000H, 4K, Crystal Processor"),
+    null,
+  );
+
+  // --- an unrequested variant word ---------------------------------------
+  // The query's tokens were a subset of the listing's, so coverage was 1.00
+  // and the extra word — the one naming a different, dearer SKU — cost
+  // nothing.
+  check(
+    "SUPER does not answer a plain 4070",
+    explainMatch("NVIDIA GeForce RTX 4070 12GB Graphics Card", "NVIDIA GeForce RTX 4070 SUPER 12GB Graphics Card") !== null,
+    true,
+  );
+  check(
+    "Ti does not answer a plain 4060",
+    explainMatch("NVIDIA GeForce RTX 4060 8GB Graphics Card", "NVIDIA GeForce RTX 4060 Ti 8GB Graphics Card") !== null,
+    true,
+  );
+  check(
+    "DualSense Edge does not answer a plain DualSense",
+    explainMatch("Sony DualSense Wireless Controller", "Sony DualSense Edge Wireless Controller") !== null,
+    true,
+  );
+  check(
+    "a Core variant does not answer the full model",
+    explainMatch("HyperX Pulsefire Haste 2 Wireless", "HyperX Pulsefire Haste 2 Core Gaming Mouse, Wireless (2.4 GHz RF)") !== null,
+    true,
+  );
+  /**
+   * ...but Intel's `Core` is a chip name, not a variant. Distinguished by the
+   * word that follows it; without that these three reject against their own
+   * listings.
+   */
+  check(
+    "Intel's Core is not an unrequested variant",
+    explainMatch("HP 250 G10 i3-1315U 8GB 256GB", "HP 250 G10 Core i3-1315U Laptop 8GB 256GB SSD"),
+    null,
+  );
+  check(
+    "Core Ultra is not an unrequested Ultra",
+    explainMatch("ASUS ROG Strix Scar 18 Ultra 9 RTX 5090 32GB", "ASUS ROG Strix Scar 18 Core Ultra 9 275HX 32GB RTX 5090"),
+    null,
+  );
+  check(
+    "AR: an Arabic SUPER variant still rejects",
+    explainMatch("NVIDIA GeForce RTX 4070 12GB Graphics Card", "كرت شاشة NVIDIA GeForce RTX 4070 سوبر 12 جيجابايت") !== null,
+    true,
+  );
+
+  // A device names its own silicon — that is not a rival brand.
+  check(
+    "an Intel CPU inside a Lenovo laptop is not a brand conflict",
+    explainMatch("Lenovo IdeaPad 1 Celeron 8GB 256GB", "Lenovo Ideapad 1 Intel Core Celeron N4500 Laptop, 8 GB RAM, 256 GB SSD"),
+    null,
+  );
+  check(
+    "an AMD CPU inside an Acer laptop is not a brand conflict",
+    explainMatch("Acer Aspire 3 Ryzen 5 8GB 512GB", "Acer Aspire 3 AMD Ryzen 5 7520U Laptop 8GB 512GB"),
+    null,
+  );
+  check(
+    "...but AMD still conflicts with an NVIDIA query",
+    explainMatch("NVIDIA GeForce RTX 5080 16GB Graphics Card", "AMD Radeon RX 9070 XT 16GB Graphics Card") !== null,
+    true,
+  );
+
+  // --- one maker's sub-lines are alternatives ----------------------------
+  // Only the *contradiction* subset ships: both sides must name a line. A
+  // listing that names none still says nothing, which is what keeps
+  // `Apex Pro TKL Gen 3 Keyboard` <- `Apex Pro TKL Gen 3` matching.
+  check(
+    "Pura does not answer Mate",
+    explainMatch("HUAWEI Mate 70 Pro 512GB", "HUAWEI Pura 70 Pro 512GB") !== null,
+    true,
+  );
+  check(
+    "Inspiron does not answer Vostro",
+    explainMatch("Dell Vostro 3520 i5 8GB 512GB", "Dell Inspiron 15 3520 i5 8GB 512GB") !== null,
+    true,
+  );
+  check(
+    "Basilisk does not answer DeathAdder",
+    explainMatch("Razer DeathAdder V3 Pro Wireless Mouse", "Razer Basilisk V3 Pro 35K Wireless Mouse") !== null,
+    true,
+  );
+  check(
+    "a Magic Keyboard does not answer an Apple Pencil",
+    explainMatch("Apple Pencil Pro", "Apple Magic Keyboard for iPad Pro") !== null,
+    true,
+  );
+  check(
+    "AR: an Arabic rival line still rejects",
+    explainMatch("Marshall Emberton III Speaker", "مكبر صوت مارشال Stanmore III") !== null,
+    true,
+  );
+  /**
+   * The property that makes the group safe to extend: a listing naming **no**
+   * line is silent. Both of these differ only by a word a store may drop, and
+   * both must keep matching.
+   */
+  check(
+    "a listing that names no line still matches",
+    explainMatch("SteelSeries Apex Pro TKL Gen 3 Keyboard", "SteelSeries Apex Pro TKL Gen 3"),
+    null,
+  );
+  check(
+    "AR: an Arabic smartwatch listing is not a rival line",
+    explainMatch("Garmin Venu 3", "ساعة جارمن Venu 3 الذكية"),
+    null,
+  );
+
+  // --- controls: these four must reject, whatever else changes ------------
+  check("control: SE 2 does not answer Series 10", explainMatch("Apple Watch Series 10 46mm GPS", "Apple Watch SE 2 46mm GPS") !== null, true);
+  check("control: Watch FE does not answer Watch7", explainMatch("Samsung Galaxy Watch7 44mm", "Samsung Galaxy Watch FE 44mm") !== null, true);
+  check("control: Switch Lite does not answer Switch OLED", explainMatch("Nintendo Switch OLED Model", "Nintendo Switch Lite") !== null, true);
+  check("control: iPhone 15 does not answer iPhone 16", explainMatch("Apple iPhone 16 128GB", "Apple iPhone 15 128GB") !== null, true);
+  check(
+    "Attack Shark does not answer Corsair",
+    explainMatch("Corsair M75 Wireless Gaming Mouse", "Attack Shark X3 Wireless Gaming Mouse") !== null,
+    true,
+  );
+  check(
+    "AMD does not answer an NVIDIA query",
+    explainMatch("NVIDIA GeForce RTX 5080 16GB Graphics Card", "AMD Radeon RX 9070 XT 16GB Graphics Card") !== null,
+    true,
+  );
+  check(
+    "vivo does not answer Honor",
+    explainMatch("Honor 200 Pro 512GB", "vivo X200 Pro 512GB") !== null,
+    true,
+  );
+  // ...and the same rule in Arabic, which is the language amazon.sa serves.
+  // An English-only brand list has shipped green twice already.
+  check(
+    "AR: a rival brand rejects in Arabic",
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "مكنسة روبوروك كهربائية V15 لاسلكية") !== null,
+    true,
+  );
+  check(
+    "AR: the same brand in Arabic still matches",
+    explainMatch("Garmin Venu 3", "ساعة جارمن Venu 3 الذكية"),
+    null,
+  );
+  check(
+    "AR: an Arabic Belkin listing does not answer an Anker query",
+    explainMatch("Anker 20W USB-C Power Adapter", "بيلكن شاحن 20W USB-C") !== null,
+    true,
+  );
+
+  // Sub-brands canonicalise to their parent, so the *correct* PlayStation
+  // match survives while the Xbox one still rejects. A standalone
+  // `playstation` brand token would have rejected both.
+  check(
+    "an Xbox controller does not answer a Sony query",
+    explainMatch("Sony DualSense Wireless Controller", "Xbox Elite Wireless Controller Series 2") !== null,
+    true,
+  );
+  check(
+    "a PlayStation-branded listing still answers a Sony query",
+    explainMatch("Sony DualSense Wireless Controller", "Playstation 5 Dualsense Wireless Controller"),
+    null,
   );
   check(
     "M3 does not answer M4",

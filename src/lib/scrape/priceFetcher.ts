@@ -21,9 +21,13 @@ import {
   looksLikeCompatibilityItem,
   matchesToken,
   modelSuffixes,
+  standaloneLetters,
+  modelCodes,
+  COMPONENT_VENDORS,
+  toLatinQuery,
   NOISE_TOKENS,
   numberSlots,
-  productLine,
+  productLines,
   tokenVariants,
   tokenizeForMatch,
 } from "./tokenVariants";
@@ -149,10 +153,17 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Every `searchUrl` here points at the store's **English** locale, so the term
+ * goes out in English too. `toLatinQuery` runs at this boundary and nowhere
+ * earlier: the cache key upstream is derived from the catalogue name, and
+ * moving the rewrite above it would re-key every stored price.
+ */
 function buildSearchUrl(config: StoreScrapeConfig, query: string): string {
+  const outbound = toLatinQuery(query);
   return config.searchUrl
-    .replaceAll("{query}", encodeURIComponent(query))
-    .replaceAll("{querySlug}", slugify(query));
+    .replaceAll("{query}", encodeURIComponent(outbound))
+    .replaceAll("{querySlug}", slugify(outbound));
 }
 
 /** First non-empty match among candidate selectors. */
@@ -706,6 +717,71 @@ export function explainMatch(
     return `qualifier: query asks for "${absentQualifier}", listing does not have it`;
 
   /**
+   * A single letter standing as its own word is a model designator.
+   *
+   * `identityTokensOf` drops one-character tokens, which is correct for the
+   * fragments `tokenizeForMatch` manufactures when it splits `Q60D` — and
+   * catastrophic for a letter the store printed on its own. `Xbox Series X`
+   * and `Xbox Series S` reduce to the same required tokens and both score
+   * **1.00**, so cheapest-within-tier handed the X query the S console.
+   * `Cloud III` ← `Cloud III S`, `Iskur V2` ← `Iskur V2 X`, `Pulsefire Haste 2`
+   * ← `Haste 2 S` and `Attack Shark R3` ← `X3` are all the same shape, and
+   * every one of them is a cheaper product wearing the same name.
+   *
+   * Checked in both directions for the reason `MODEL_QUALIFIERS` is: a letter
+   * the listing adds means a variant nobody asked for, and a letter the query
+   * asks for that the listing lacks means the base model. Read from the
+   * identity prefix so a feature list cannot donate one.
+   */
+  const queryLetters = standaloneLetters(queryText);
+  const listingLetters = standaloneLetters(identityPrefix(candidateName));
+  const extraLetter = [...listingLetters].find((letter) => !queryLetters.has(letter));
+  if (extraLetter)
+    return `model-letter: listing says "${extraLetter}", query did not ask for it`;
+  const missingLetter = [...queryLetters].find((letter) => !listingLetters.has(letter));
+  if (missingLetter) return `model-letter: query asks for "${missingLetter}", listing does not have it`;
+
+  /**
+   * The same conflict, welded into one token.
+   *
+   * `S90D`/`S90F` and `QN900D`/`QN900C` are one letter apart, and that letter
+   * is the generation. The slot rule reads them as `s:90` and `qn:900` — equal
+   * — and the letters themselves are dropped as single characters, so nothing
+   * saw the difference. `U8N`/`E8Q` and `K85`/`X85` are the same shape with the
+   * differing letter in front.
+   *
+   * Compared **only against codes sharing the same digits**, which keeps it a
+   * contradiction rather than a requirement: a listing that states no code at
+   * all, or a code for something else entirely, still says nothing. `M331` and
+   * `B330` have different digits and are left to the model-number rule.
+   */
+  for (const wanted of modelCodes(queryText)) {
+    const sameDigits = modelCodes(identityPrefix(candidateName)).filter(
+      (code) => code.digits === wanted.digits,
+    );
+    if (sameDigits.length === 0) continue;
+    /**
+     * Both halves apply "absence is silence", each for a real listing.
+     *
+     * Amazon truncates Samsung's regional code — the catalogue's `CU8000` is
+     * listed as `U8000H` — so one prefix being the tail of the other is the
+     * same code, not a conflict. And a *missing* suffix states nothing: the
+     * query says `CU8000`, the listing adds an `H` for the model year. Two
+     * suffixes that both exist and differ is the real signal, which is exactly
+     * `S90D` against `S90F`.
+     */
+    const compatible = (code: { prefix: string; suffix: string }) =>
+      (code.prefix === wanted.prefix ||
+        code.prefix.endsWith(wanted.prefix) ||
+        wanted.prefix.endsWith(code.prefix)) &&
+      (code.suffix === wanted.suffix || code.suffix === "" || wanted.suffix === "");
+    if (!sameDigits.some(compatible)) {
+      const shown = sameDigits[0];
+      return `model-code: listing says "${shown.prefix}${shown.digits}${shown.suffix}", query wants "${wanted.prefix}${wanted.digits}${wanted.suffix}"`;
+    }
+  }
+
+  /**
    * Condition guard, checked against the **whole** title.
    *
    * Unlike accessory words, "Renewed" / "مجدد" never appears innocently in a
@@ -814,9 +890,31 @@ export function explainMatch(
    * conflict in the other. A slot the listing does not state is still silence,
    * not disagreement — absence has never been the signal here.
    */
-  const identitySlots = numberSlots(identityTokens);
+  /**
+   * Slots are read from the **whole title**, not the identity prefix.
+   *
+   * `identityPrefix` cuts at the first delimiter, and a TV's model code lives
+   * past it — sometimes in the second field, sometimes the last:
+   *
+   *   55 Inch OLED TV, **S85F**, 4K, Gaming TV, NQ4 AI Gen2 Processor   (amazon)
+   *   Samsung 55" Smart TV, 4K OLED, 120 Hz, Graphite Black, **S85F**   (jarir)
+   *
+   * Both were accepted for a `Samsung 55" OLED 4K S90D` query: the identity
+   * held no numbers at all, so the `s:90` slot found nothing to disagree with
+   * and silence was read as assent. The same shape covers `QN900D`←`QN900C`,
+   * `QN90D`←`QN1EF`, `S90D`←`S90F` and `U8N`←`E8Q` — the entire TV column.
+   * No positional rule reaches both layouts; the slot key already is the
+   * shape test, it was simply being fed a truncated string.
+   *
+   * Widening this is safe in a way that widening the *exclusion* rules is not.
+   * A slot only ever rejects when the query states the same key, so extra
+   * slots harvested from marketing copy are silent — whereas an accessory word
+   * or a stray "Pro" in a feature list rejects outright, which is exactly why
+   * those still read `identityTokens`.
+   */
+  const listingSlots = numberSlots(identityTokens);
   for (const [slot, wanted] of numberSlots(queryTokensRaw)) {
-    const offered = identitySlots.get(slot);
+    const offered = listingSlots.get(slot);
     if (offered && ![...wanted].some((number) => offered.has(number))) {
       return `generation: listing says ${slot} ${[...offered].join("/")}, query wants ${slot} ${[...wanted].join("/")}`;
     }
@@ -838,11 +936,24 @@ export function explainMatch(
    * a different product line is not a configuration, and labelling one
    * «نسخة مختلفة عن المطلوبة» claims a relationship that does not exist.
    */
-  const queryLine = productLine(queryTokensRaw, queryText);
-  if (queryLine) {
-    const candidateLine = productLine(identityTokens, identityPrefix(candidateName));
-    if (candidateLine && candidateLine !== queryLine) {
-      return `product-line: listing is "${candidateLine.split(":")[1]}", query wants "${queryLine.split(":")[1]}"`;
+  /**
+   * Compared **within a group**, never across.
+   *
+   * The old form returned the first line word found anywhere and rejected on
+   * any difference, which was survivable with two groups and wrong the moment
+   * there were more: an Arabic «ساعة جارمن Venu 3» folds `ساعة` to `watch`
+   * (Apple's group) while the query names `venu` (Garmin's), and two unrelated
+   * groups disagreeing was read as a contradiction. Every Arabic smartwatch
+   * listing would have lost its price.
+   *
+   * A group is a set of *alternatives to each other*. Only a disagreement
+   * inside one means anything.
+   */
+  const candidateLines = productLines(identityTokens, identityPrefix(candidateName));
+  for (const [group, queryWord] of productLines(queryTokensRaw, queryText)) {
+    const candidateWord = candidateLines.get(group);
+    if (candidateWord && candidateWord !== queryWord) {
+      return `product-line: listing is "${candidateWord}", query wants "${queryWord}"`;
     }
   }
 
@@ -852,9 +963,26 @@ export function explainMatch(
     tokens.flatMap((token) => tokenVariants(token)).filter((v) => BRAND_TOKENS.has(v)),
   );
   if (queryBrands.size > 0) {
+    /**
+     * A device is built by one brand and *contains* another's silicon.
+     *
+     * `Intel`, `AMD` and `NVIDIA` had to join `BRAND_TOKENS` — nothing else
+     * stopped an `AMD Radeon RX 9070 XT` answering an `NVIDIA RTX 5080` query.
+     * But they are the one kind of brand that legitimately appears inside a
+     * rival's title: `Lenovo Ideapad 1 **Intel** Core Celeron N4500 Laptop` is
+     * Lenovo's own listing, and read as a brand conflict it rejected the
+     * laptop against itself.
+     *
+     * So a component vendor only conflicts when the query is *about* one. A
+     * Lenovo query ignores the Intel inside; an NVIDIA query does not ignore
+     * an AMD card.
+     */
+    const queryHasVendor = [...queryBrands].some((brand) => COMPONENT_VENDORS.has(brand));
     const conflicting = identityTokens.find(
       (token) =>
-        BRAND_TOKENS.has(token) && !tokenVariants(token).some((v) => queryBrands.has(v)),
+        BRAND_TOKENS.has(token) &&
+        !tokenVariants(token).some((v) => queryBrands.has(v)) &&
+        (queryHasVendor || !tokenVariants(token).some((v) => COMPONENT_VENDORS.has(v))),
     );
     if (conflicting) return `brand: listing is "${conflicting}", query is another brand`;
   }
@@ -888,7 +1016,26 @@ export function explainMatch(
  */
 const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(word)));
 
+/**
+ * Words that follow Intel's `Core` and mark it as a chip name.
+ *
+ * `core` has to be a model qualifier — HyperX sells a cheaper
+ * `Pulsefire Haste 2 **Core**`, and without the qualifier rule it answered
+ * queries for the full model on two stores. But it is also half of
+ * `Intel **Core** i3-1315U` and `**Core** Ultra 9`, and as a bare qualifier it
+ * rejected `HP 250 G10` and `Lenovo IdeaPad 1` against their own listings.
+ *
+ * The two are trivially separable by what comes next: Intel's `Core` is always
+ * followed by the CPU line, the variant's never is.
+ */
+const CPU_LINE_WORDS = new Set(["i", "celeron", "pentium", "ultra", "duo", "quad", "m"]);
+
 function isChipSuffix(tokens: string[], index: number): boolean {
+  // `Core i5` / `Core Ultra 9` — the qualifier is the chip's own name, either
+  // as the `core` itself or as the word right after it.
+  if (tokens[index] === "core" && CPU_LINE_WORDS.has(tokens[index + 1] ?? "")) return true;
+  if (tokens[index - 1] === "core") return true;
+
   if (!CHIP_SUFFIXES.has(tokens[index])) return false;
   const number = tokens[index - 1];
   const letter = tokens[index - 2];

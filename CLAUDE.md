@@ -189,7 +189,7 @@ are kept out of `blob`.
 
 ### Catalogue layout
 
-663 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
+658 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
 `device()` / `accessory()` and aggregated by `products.ts` (the only file the rest of the app
 imports). Each product has a broad `category` **and** a fine-grained Arabic `type` ("لابتوب
 ألعاب" vs "لابتوب خفيف") — the type is what the badge shows.
@@ -491,9 +491,31 @@ Pro` ← `Reno12 Pro`, `LG C4 65"` ← `55"`, `EOS R50` ← `R100`, `RM850x` ←
 Three kinds of number stay out of the slots, each because it is not a
 generation: capacities (a different configuration is the relaxed pass's
 business), components (`RTX 4060` and `M4` have their own rule), and model
-years. So does a number whose predecessor is itself a number — the `46` in
-`Series 10 46mm` qualifies nothing, and it is left to the coverage score, where
-a missing case size costs points instead of rejecting outright.
+years.
+
+**What qualifies a number is decided in three steps, in this order**, and the
+order is the whole rule:
+
+1. **A unit that follows it.** `46mm` is a case size and `144 Hz` is a refresh
+   rate — both are named by the word *after* them. Keying on the word before
+   failed in opposite directions at once: `Series 10 46mm` left the case size
+   unslotted so a 42mm answered a 46mm query, while `4K OLED, 144 Hz` invented
+   an `oled:144` slot that collided with a `4K OLED` query's `oled:4` and
+   rejected a Samsung S90D against its own listing. `SLOT_UNITS` is a short
+   list, deliberately **not** `NUMERIC_UNITS`: the latter contains a bare `m`,
+   and Jarir's `MacBook Air Laptop, …, 13.6", M4` then yielded `m:6` and
+   emptied four MacBooks.
+2. **The word after it, when the word before is another number.** This replaces
+   the old "skip it entirely", which exempted every screen size and CPU model
+   number from comparison — `Surface Laptop 7 15"` ← `13.8"`, `Ryzen 7 9800X3D`
+   ← `7800X3D`.
+3. **The word before it** — the ordinary `Series 10`, `iPhone 16` case.
+
+A CPU's own model number is *not* left to the slots. `Ryzen 7 9800X3D` keys
+`9800` under the `X` that follows it, and `X3D` then donates a `3` to the same
+slot, so `{9800,3}` and `{7800,3}` agree on the 3 — "one agreeing number is not
+agreement", one level down. `extractComponents` emits `ryzenmodel9800` instead,
+where the comparison is within one family and a difference rejects outright.
 
 A chip-shaped number gets a **slot** (`a:16`), not an exemption — see below.
 
@@ -604,12 +626,169 @@ shipped, and every one produces an empty cell when it over-fires — the corpus 
 what tells those two apart before a shopper does. CHURN is noise unless it is
 large, in which case a rule is firing for a reason nobody intended.
 
-63 cases are wrong in the current snapshot and that is the honest baseline, not
-a target. **All 63 are sibling pairs the matcher still conflates; no product
-fails to match itself.** That asymmetry is deliberate — a self-reject is an
-empty cell on a product four stores sell, and those are worth fixing on sight;
-a sibling conflation is a wrong price and worth fixing too, but the remaining
-ones need catalogue-specific signal the title does not carry.
+20 cases are wrong in the current snapshot, down from 63, and that is the
+honest baseline rather than a target. **All 20 are sibling pairs the matcher
+still conflates; no product fails to match itself.** That asymmetry is
+deliberate — a self-reject is an empty cell on a product four stores sell, and
+those are worth fixing on sight; a sibling conflation is a wrong price and
+worth fixing too, but the remaining ones need catalogue-specific signal the
+title does not carry.
+
+### The corpus is not the headline — the real cells are
+
+The corpus generates its titles as `${name} Midnight Black`, so it has **no
+commas, no third-party sellers and no bundled accessories**. Two whole defect
+classes are structurally invisible to it, and both were the largest real ones:
+a TV model code sitting past the first comma, and a listing that names a rival
+brand the vocabulary had never heard of.
+
+The counterweight is the price cache itself. Every cached entry stores
+`ScrapedOffer.name` — the store's own title — so the (product × store) cells
+that hold a price are a corpus of **real** query/title pairs, readable with one
+`MGET` and no store requests at all:
+
+```bash
+# 1989 keys = 663 products x {amazon, jarir, noon}; AliExpress excluded.
+# readManyPrices(pairs) -> hit.entry.offer.name is the store's own title.
+```
+
+At the time of writing that is 128 cells, of which 35 were hand-classified as
+holding the **wrong** product. Measure both numbers on every change:
+a rule that lowers the corpus count while dropping a real cell is a regression
+even with every suite green. The wrong-match rate went 25.6% → 4.2% across this
+work while the good cells held at 92 of 93.
+
+**Negative results are not in the cache** (`NEGATIVE_TTL_MS` is 30 minutes), so
+past failures leave no trace and empty cells cannot be classified from it. A
+census of the full grid is ~93% "never fetched", which is on-demand fetching
+working as designed, not a coverage problem.
+
+### Four more conflicts, and the shapes that are not conflicts
+
+**Product type.** `search.ts` confines a phrase hit to one category; the
+matcher had no equivalent, so noon answered `NVIDIA GeForce RTX 5090 32GB
+Graphics Card` with an `ASUS ROG Strix Scar 18 Laptop … RTX 5090 Graphics` at
+17,449 SAR. Every token agreed — the laptop really does contain the card. The
+type group in `PRODUCT_LINE_GROUPS` (`card`/`laptop`/`ssd`/`hdd`/`console`/
+`vacuum`) rejects it. `tv` and `monitor` are deliberately **absent**: both are
+«شاشة», so an Arabic TV listing would conflict with a `tv` query on the
+strength of the translation alone.
+
+**No price ceiling, and that is a decision.** The sanity floor has no upper
+twin because the data says one cannot work. Across the 131 real cells the
+price/`basePrice` ratio runs median 0.90, p95 1.58, max 4.01 — and the high end
+is full of *correct* matches (`S90D` at 2.00×, `Fire HD 8 Kids` at 1.72×,
+`realme Note 60` at 4.01×, all genuine). `basePrice` is stale reference
+metadata, so any ceiling low enough to catch the 1.52× laptop rejects real
+products. The floor works because 0.002 is unambiguous; there is no symmetric
+signal upward. **Category conflict is the guard for the over-priced case.**
+
+**The letter that names the model**, in two shapes:
+
+- `standaloneLetters()` — a single letter set apart by spaces. `Xbox Series X`
+  and `Series S` reduced to identical required tokens and both scored 1.00.
+  Read from the **raw** string, not the token stream, because
+  `tokenizeForMatch` splits `Q60D` into `q`,`60`,`d` and those fragments are
+  indistinguishable from a real designator. Three exclusions, each found by
+  regression: a letter between two numbers (`7680 x 4320`), a letter fused by
+  punctuation (`M.2` → `m 2`), and an interface letter (`USB C`).
+- `modelCodes()` — letters welded to digits. `modelSuffixes` needs a word
+  boundary *before* the digits, so it fires on `16e` and never on `S90D`.
+  Compared only against codes sharing the same digits, and both parts apply
+  absence-is-silence: one prefix being the tail of the other is the same code
+  (Amazon lists `CU8000` as `U8000H`), and a suffix on only one side states
+  nothing.
+
+**Sub-lines within one brand** — `mate`/`pura`, `vostro`/`inspiron`,
+`deathadder`/`basilisk`. **Only the contradiction subset ships**: both sides
+must name a line. That is what keeps `Apex Pro TKL Gen 3 Keyboard` ←
+`Apex Pro TKL Gen 3` matching, where the only difference is a category noun a
+store is free to drop. Generic adjectives were tried and reverted —
+`mechanical` and `wireless` appear in half the peripheral titles.
+
+`productLines()` compares **within a group, never across**. The old form
+returned the first line word found anywhere and rejected on any difference,
+which was survivable with two groups and wrong at eleven: «ساعة جارمن Venu 3»
+folds `ساعة` to `watch` (Apple's group) while the query names `venu`
+(Garmin's), and every Arabic smartwatch would have lost its price.
+
+### Brands: 108 of them, and two that behave differently
+
+`BRAND_TOKENS` held 41 of the catalogue's 108 brands. An unknown brand disables
+the rule in **both** directions — an unknown query brand leaves `queryBrands`
+empty and short-circuits the block, an unknown listing brand is never found as
+conflicting — which is how `Corsair M75` accepted an `Attack Shark X3` at 1.00.
+A whole-catalogue cross-brand probe went from 17 wrong acceptances to 0.
+
+Three things that are not obvious:
+
+- **List the token, not the brand.** `8BitDo` tokenises to `8` + `bitdo`,
+  `G.SKILL` to `g` + `skill`, `Insta360` to `insta` + `360`, `De'Longhi` to
+  `de` + `longhi`. Spelled as written, none of them ever matched.
+- **Component vendors are asymmetric.** `Intel`, `AMD` and `NVIDIA` had to be
+  added — nothing else stopped an `AMD Radeon RX 9070 XT` answering an
+  `NVIDIA RTX 5080` query — but they are the one kind of brand that
+  legitimately appears inside a rival's title. `Lenovo Ideapad 1 Intel Core
+  Celeron N4500` is Lenovo's own listing. So a component vendor only conflicts
+  when the query is *about* one (`COMPONENT_VENDORS`).
+- **Sub-brands canonicalise to the parent** (`BRAND_PARENTS`: xbox→microsoft,
+  playstation→sony, alienware→dell, redmi/poco→xiaomi). A bare `playstation`
+  brand token would have rejected amazon's *correct* `Playstation 5 Dualsense
+  Wireless Controller` for a Sony query; linked through `tokenVariants` it
+  rejects the Xbox controller and keeps the DualSense.
+
+Left out on purpose, because `BRAND_TOKENS` makes a token both free on the
+coverage side and conflicting on the listing side — ruinous for a common noun:
+**Cooler Master** (`master` is `Logitech MX Master`), **Instant Pot**, **Rain
+Design**. And Arabic is skipped for **Gigabyte**, because «جيجابايت» is the
+capacity unit — mapping it would make every `128 جيجابايت` listing carry a
+Gigabyte brand token.
+
+### Outbound queries are English
+
+Every store is asked on its English locale (`amazon.sa/-/en/s`,
+`jarir.com/sa-en`, `noon.com/saudi-en`), so the search term goes out in English
+too. `/go/[store]?p=` and `/api/prices?p=` already resolve to the catalogue's
+English `name`; `toLatinQuery()` covers the raw `?q=` fallback, token by token,
+and **never drops a token** — an unknown word passes through as written,
+because an incomplete query still finds something where a truncated one
+silently changes the question.
+
+It runs at **URL construction only** (`buildSearchUrl`, `fillTemplate`), after
+the cache key is derived. `cacheKey` still hashes the catalogue name it was
+always given, so **no cached entry is orphaned by this** and there is nothing
+to re-warm. Arabic catalogue fields, Arabic site search and every Arabic path
+in the matcher are untouched — amazon.sa still answers English URLs with Arabic
+titles, and the matcher still has to handle that.
+
+Arabic *letter names* (اكس = X, اس = S, جي = G) are deliberately not mapped:
+«اس» is S or Es depending on the product, and a wrong expansion is worse than a
+passed-through token.
+
+### Knowingly unfixed
+
+- **20 corpus sibling pairs**, nearly all the "absence" half of the line-word
+  class: the query names something (`Touch ID`, `Silicone`, `WF`) and the
+  listing simply does not. Rejecting on absence is what manufactures empty
+  cells, so they stay.
+- **`AirPods 4` ← `AirPods 4 with ANC`, `Momentum 4 Wireless` ← `Momentum True
+  Wireless 4`.** `anc` and `true` were tried as model qualifiers and reverted:
+  they reject `Sony WF-1000XM5` and `AirPods Pro 2` against their own listings,
+  because "True Wireless" and "ANC" are category vocabulary for earbuds.
+- **`Hisense 43" A6N` ← `43A61N`** — one real cell, an over-rejection. noon
+  fuses the screen size onto the model, giving an `a:61` slot against the
+  query's `a:6`. Accepting it back means admitting size-fused codes generally,
+  which reopens several wrong prices. One empty cell is the cheaper error.
+- **The multi-model-code signal was evaluated and not shipped.** "A listing
+  naming three or more model codes is an accessory" sounded right and fires on
+  **6 genuine device listings and 0 accessories** in the real-cell corpus —
+  modern TV titles routinely name model + processor + generation
+  (`QN1EF, NQ4, Gen2`). The Dyson parts kit it was meant to catch is caught by
+  `attachments` in `ACCESSORY_TERMS` instead.
+- **A third-party case naming the host device is not a brand conflict.** noon's
+  `Gear4 Apple iPhone 17 Silicone Magsafe Case` says "Apple" too, because a
+  case has to name the phone it fits. Price sanity is the guard there
+  (21.78 / 249 = 0.087), not brand.
 
 ### Coverage is a score; conflicts are still hard rejects
 

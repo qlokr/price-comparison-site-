@@ -39,6 +39,12 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   fold: ["فولد"],
   flip: ["فليب"],
   lite: ["لايت"],
+  // Variant words that name a dearer SKU. `ti` keeps no Arabic form: stores
+  // write it in Latin inside an otherwise Arabic title, and «تي اي» is two
+  // tokens against a one-token key — the same limitation Huawei's `GT` has.
+  super: ["سوبر"],
+  edge: ["ايدج"],
+  core: ["كور"],
 
   // Capacity / units.
   gb: ["جيجابايت", "جيجا"],
@@ -139,6 +145,61 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   tab: ["تاب"],
   book: ["بوك"],
 
+  /**
+   * The other 67 catalogue brands.
+   *
+   * `BRAND_TOKENS` held 41 of the catalogue's 108 brands, and the conflict rule
+   * fails *in both directions* on a brand it does not know: an unknown query
+   * brand leaves `queryBrands` empty and short-circuits the whole block, and an
+   * unknown listing brand is never found as conflicting. That is how
+   * `Corsair M75` accepted an `Attack Shark X3` at a score of 1.00 and
+   * `Apple Silicone Case` accepted a `Gear4` case live on noon.
+   *
+   * Arabic on the same commit, because an English-only vocabulary has shipped
+   * green twice already (`سيريز`, `برو`) while failing in the language
+   * amazon.sa actually serves.
+   */
+  honor: ["هونر"],
+  vivo: ["فيفو"],
+  oneplus: ["ونبلس"],
+  motorola: ["موتورولا"],
+  infinix: ["انفينكس"],
+  tecno: ["تكنو"],
+  amazon: ["امازون"],
+  sennheiser: ["سينهايزر"],
+  beats: ["بيتس"],
+  marshall: ["مارشال"],
+  sonos: ["سونوس"],
+  edifier: ["ايديفاير"],
+  benq: ["بنكيو"],
+  // `shark` (Attack Shark) is already mapped further up.
+  valve: ["فالف"],
+  meta: ["ميتا"],
+  cougar: ["كوجر"],
+  garmin: ["جارمن"],
+  amazfit: ["امازفيت"],
+  fitbit: ["فيتبت"],
+  nvidia: ["نفيديا"],
+  zotac: ["زوتاك"],
+  intel: ["انتل"],
+  noctua: ["نوكتوا"],
+  western: ["ويسترن"],
+  crucial: ["كروشال"],
+  sandisk: ["سانديسك"],
+  fujifilm: ["فوجي"],
+  gopro: ["جوبرو"],
+  dyson: ["دايسون"],
+  roborock: ["روبوروك"],
+  ninja: ["نينجا"],
+  nespresso: ["نسبريسو"],
+  longhi: ["ديلونجي"],
+  breville: ["بريفيل"],
+  spigen: ["سبايجن"],
+  belkin: ["بيلكن"],
+  ugreen: ["يوجرين"],
+  satechi: ["ساتيشي"],
+  targus: ["تارجس"],
+
   // Product nouns. Stores write the category word in Arabic even when the rest
   // of the title is English ("شاحن لابتوب أنكر"), so an English catalogue name
   // like "Anker Charger" matches nothing without these.
@@ -163,8 +224,61 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   monitor: ["شاشه"],
   speaker: ["مكبر", "سماعه"],
   adapter: ["محول", "ادابتر"],
+  /**
+   * Everyday Arabic product nouns, added for `toLatinQuery`.
+   *
+   * A shopper's Arabic term has to reach an English storefront as English, and
+   * these are the words that survived the catalogue audit as both common and
+   * unambiguous. Arabic *letter names* (اكس = X, اس = S, جي = G) were the bulk
+   * of that audit and are deliberately excluded: «اس» is S or Es depending on
+   * the product, and a wrong expansion is worse than a passed-through token.
+   */
+  tv: ["تلفزيون", "تليفزيون"],
+  smart: ["ذكي", "ذكيه"],
+  device: ["جهاز"],
+  tablet: ["لوحي"],
+  controller: ["يد تحكم", "تحكم"],
+  mechanical: ["ميكانيكي"],
+  wireless: ["لاسلكي", "لاسلكيه"],
+  oled: ["اوليد"],
+  disk: ["قرص"],
+  hard: ["هارد"],
+  memory: ["ذاكره"],
+  battery: ["بطاريه"],
+  camera: ["كاميرا"],
+  fridge: ["ثلاجه"],
+  washer: ["غساله"],
+  oven: ["فرن"],
+  // Product-type words used by the type group in PRODUCT_LINE_GROUPS.
+  card: ["كرت"],
+  vacuum: ["مكنسه"],
+  console: ["كونسول"],
   watt: ["واط"],
   w: ["واط"],
+};
+
+/**
+ * Sub-brands that name their parent, and the reason they cannot be plain
+ * `BRAND_TOKENS` entries.
+ *
+ * The brand rule compares the query's brands against the listing's, so both
+ * sides have to canonicalise to the *same* word. A listing reading
+ * `Xbox Elite Wireless Controller Series 2` states no "Microsoft" at all, so
+ * `Sony DualSense` found nothing to conflict with and took the Xbox controller.
+ * Adding a bare `xbox` token would only move the failure: amazon answers
+ * `Sony DualSense Wireless Controller` with `Playstation 5 Dualsense Wireless
+ * Controller` — a **correct** match, and a standalone `playstation` brand token
+ * would reject it, trading a wrong price for an empty cell.
+ *
+ * Linked through `tokenVariants` instead, so `playstation` *is* `sony` on both
+ * sides: the correct match survives and the Xbox one still rejects.
+ */
+const BRAND_PARENTS: Record<string, string> = {
+  xbox: "microsoft",
+  playstation: "sony",
+  alienware: "dell",
+  redmi: "xiaomi",
+  poco: "xiaomi",
 };
 
 /** Built once: every token mapped to all of its known counterparts. */
@@ -189,6 +303,12 @@ const VARIANTS: Map<string, string[]> = (() => {
     }
   }
 
+  // Sub-brand → parent, both directions, so the brand rule sees one identity.
+  for (const [sub, parent] of Object.entries(BRAND_PARENTS)) {
+    link(sub, parent);
+    link(parent, sub);
+  }
+
   // The catalogue's own device-name aliases, both directions.
   for (const [english, arabic] of Object.entries(FITS_ALIASES)) {
     link(english, arabic);
@@ -207,6 +327,38 @@ const VARIANTS: Map<string, string[]> = (() => {
 
   return new Map([...map].map(([key, set]) => [key, [...set]]));
 })();
+
+/**
+ * An Arabic query rewritten in English, for **outbound store URLs only**.
+ *
+ * Every store is asked on its English locale — `amazon.sa/-/en/s`,
+ * `jarir.com/sa-en`, `noon.com/saudi-en` — so the search term should be
+ * English too; sending Arabic to an English storefront asks the question in
+ * the wrong language and gets a worse answer for it.
+ *
+ * Token by token, never phrase by phrase, and **nothing is ever dropped**. A
+ * word the vocabulary does not know passes through as written: an incomplete
+ * query still finds something, where a truncated one silently changes what was
+ * asked. Words already in Latin pass through, as do Arabic-Indic digits, which
+ * `normalize` folds to Western ones.
+ *
+ * Applied at URL construction, *after* the cache key is derived, so no cached
+ * entry is orphaned — `cacheKey` still hashes the catalogue name it was always
+ * given.
+ */
+export function toLatinQuery(query: string): string {
+  const isArabic = (value: string) => /[؀-ۿ]/.test(value);
+  return query
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const normalised = normalize(word);
+      if (!normalised) return word;
+      if (!isArabic(normalised)) return normalised;
+      return tokenVariants(word).find((variant) => !isArabic(variant)) ?? word;
+    })
+    .join(" ");
+}
 
 /**
  * A normalised token plus every equivalent form. Always includes the token
@@ -294,8 +446,59 @@ export function identityPrefix(name: string): string {
    * very product it was meant to identify. Long spec lists still fall outside.
    */
   const tokens = trimmed.split(/\s+/);
-  return (tokens.length > 20 ? tokens.slice(0, 20).join(" ") : trimmed) || name;
+  const head = (tokens.length > 20 ? tokens.slice(0, 20).join(" ") : trimmed) || name;
+
+  /**
+   * ...plus any model code from the rest of the title.
+   *
+   * The cut above is right for the *exclusion* rules — a feature list
+   * legitimately contains «بطارية» and «برو موشن» — and wrong for the rules
+   * that compare model numbers, because a TV puts its model code past the
+   * first comma and in no fixed field:
+   *
+   *   55 Inch OLED TV, **S85F**, 4K, Gaming TV, NQ4 AI Gen2 Processor  (amazon)
+   *   Samsung 55" Smart TV, 4K OLED, 120 Hz, Graphite Black, **S85F**  (jarir)
+   *
+   * With the code outside the identity there were no numbers to disagree with,
+   * so `S90D` accepted `S85F`, `QN900D` accepted `QN900C`, and `U8N` accepted
+   * `E8Q` — the whole TV column, and a class the generated corpus cannot
+   * produce because its titles have no commas.
+   *
+   * Scanning the *whole* title for slots instead was tried and reverted: it
+   * harvests `144 Hz` and `13.6"` out of marketing copy and invents slots that
+   * collide with real ones. A model code is a specific shape — letters and
+   * digits fused into one token — so only that shape is admitted, and unit
+   * suffixes (`128GB`, `144Hz`, `65W`) are excluded because they are
+   * measurements rather than names.
+   */
+  const tail = name.slice(head.length);
+  // The trailing run is generous because Samsung's full regional code is long
+  // — `QA75QN990FUXSA` — and a `{0,3}` tail could not reach the end of it, so
+  // the code never matched at all and the 8K TV kept accepting a QN990.
+  const codes = (tail.match(/\b[A-Za-z]{1,4}\d{1,5}[A-Za-z0-9]{0,12}\b/g) ?? []).filter(
+    (code) => code.length >= 3 && !UNIT_SUFFIX.test(code),
+  );
+  return codes.length > 0 ? `${head} ${codes.join(" ")}` : head;
 }
+
+/**
+ * A model code **starts with a letter**, and both halves of that matter.
+ *
+ * Anchoring the shape to a leading letter keeps `S85F`, `QN900C`, `CU7000`,
+ * `U8000H` and `E8Q` — every code the TV column needed — while dropping two
+ * things that are not names:
+ *
+ *  • `1080p` and `720p`, resolutions Amazon prints in the feature list. Read
+ *    as a model number, `1080` disagreed with a `MacBook Air 13"` query and
+ *    rejected the machine against its own listing.
+ *  • `43A61N`, noon's way of writing the 43-inch A6N. Fusing the size onto the
+ *    front produced an `a:61` slot against the query's `a:6` — the one
+ *    over-rejection the Phase 0 census found, now gone as a side effect.
+ *
+ * The trailing-unit filter covers the rest: `128GB`, `144Hz`, `65W` are
+ * measurements wearing the same shape.
+ */
+const UNIT_SUFFIX = /(gb|tb|mb|kb|hz|ghz|mhz|khz|mah|wh|nm|fps|bit|dpi|ips|ms|cm|mm|kg|ml|p|i)$/i;
 
 /**
  * Tokens that identify *which variant* a product is. A listing carrying one of
@@ -331,7 +534,7 @@ export const MODEL_QUALIFIERS: Set<string> = new Set(
   // English "MacBook" query, and took out six passing tests including the
   // Arabic laptop match. Galaxy Book is rare enough not to be worth that.
   ["pro", "max", "plus", "mini", "ultra", "air", "lite", "fold", "flip", "cellular",
-   "digital", "disc", "fe", "se", "tab"].flatMap((word) => tokenVariants(word)),
+   "digital", "disc", "fe", "se", "tab", "super", "ti", "edge", "core"].flatMap((word) => tokenVariants(word)),
 );
 
 /**
@@ -367,6 +570,56 @@ const PRODUCT_LINE_GROUPS: string[][] = [
   //
   // Consoles vs handhelds — a "PlayStation Portal" is not a PlayStation 5.
   ["playstation", "xbox", "switch", "portal"],
+  /**
+   * Product *types*, which is the category rule the matcher never had.
+   *
+   * `search.ts` confines a phrase hit to one category, so "rtx 4070" returns
+   * graphics cards rather than the laptops containing one. The matcher had no
+   * equivalent, and noon proved it: a query for
+   * `NVIDIA GeForce RTX 5090 32GB Graphics Card` took
+   * `ASUS ROG Strix Scar 18 Laptop … 24GB Nvidia GeForce RTX 5090 Graphics`
+   * at **17,449 SAR** against an 11,499 reference. Every token agreed —
+   * the listing really does contain an RTX 5090 — and the price-sanity floor
+   * could not help, because 1.52× a reference is not implausibly *cheap*.
+   *
+   * Only types that are genuinely exclusive and unlikely to collide through an
+   * Arabic synonym are listed. `tv` and `monitor` are deliberately absent:
+   * both render as «شاشة», so an Arabic TV listing would conflict with a `tv`
+   * query on the strength of the translation alone.
+   */
+  ["card", "laptop", "ssd", "hdd", "console", "vacuum"],
+
+  /**
+   * Sub-lines within one brand — the **contradiction subset** of the 41
+   * "line-word" conflations, and deliberately only that subset.
+   *
+   * The whole group is one shape: the query names a line, the listing names a
+   * *different* line of the same maker, and coverage forgives the swap because
+   * the missing word is worth exactly one token out of six. `HUAWEI Mate 70
+   * Pro` took a `Pura 70 Pro`, `Dell Vostro 3520` took an `Inspiron 15 3520`,
+   * `Marshall Emberton III` took a `Stanmore III`.
+   *
+   * What is **not** here is the far larger half of those 41, where the query
+   * names a line and the listing simply does not — `SteelSeries Apex Pro TKL
+   * Gen 3 Keyboard` against `SteelSeries Apex Pro TKL Gen 3` differs by a
+   * category noun a store is free to drop. `productLine` only fires when both
+   * sides name a line, so absence stays silent, which is the property that
+   * makes this safe to extend and unsafe to generalise.
+   *
+   * Every word is a proper noun or a device type. Generic adjectives were
+   * tried and left out: `mechanical` (MX Keys S vs MX Mechanical) and `wireless`
+   * appear in half the peripheral titles in the catalogue.
+   */
+  ["mate", "pura", "nova"],
+  ["xps", "inspiron", "vostro", "latitude", "alienware"],
+  ["emberton", "stanmore", "woburn", "acton"],
+  ["master", "anywhere", "lift", "ergo"],
+  ["deathadder", "viper", "basilisk", "naga", "cobra"],
+  ["virtuoso", "void"],
+  ["venu", "instinct", "fenix", "forerunner", "vivoactive"],
+  ["elements", "passport"],
+  ["magnifica", "dedica", "eletta"],
+  ["pencil", "keyboard", "mouse", "adapter"],
 ];
 
 /**
@@ -385,13 +638,19 @@ export const PRODUCT_LINES: Array<Set<string>> = PRODUCT_LINE_GROUPS.map(
  * accessory ("case for iPad, works with iPhone") — which the family guard
  * already rejects — or a bundle, which is not a price we can attribute anyway.
  */
-export function productLine(tokens: string[], name: string): string | null {
+export function productLines(tokens: string[], name: string): Map<number, string> {
+  const found = new Map<number, string>();
+  const tokenSet = new Set(tokens);
+  const text = normalize(name);
   for (let group = 0; group < PRODUCT_LINE_GROUPS.length; group += 1) {
     for (const word of PRODUCT_LINE_GROUPS[group]) {
-      if (matchesToken(word, new Set(tokens), normalize(name))) return `${group}:${word}`;
+      if (matchesToken(word, tokenSet, text)) {
+        found.set(group, word);
+        break;
+      }
     }
   }
-  return null;
+  return found;
 }
 
 /**
@@ -414,7 +673,61 @@ export const BRAND_TOKENS: Set<string> = new Set(
     // same marketplace search results.
     "gamesir", "redragon", "razer", "steelseries", "hyperx", "glorious",
     "pulsar", "wooting", "keychron", "elgato", "thrustmaster", "8bitdo",
+
+    /**
+     * The remaining catalogue brands. Listed as the token they actually
+     * **tokenise to**, which is not always the brand as written: `8BitDo`
+     * splits into `8` + `bitdo`, `G.SKILL` into `g` + `skill`, `Insta360` into
+     * `insta` + `360`, `De'Longhi` into `de` + `longhi`. The set is a token
+     * set, so the brand-as-spelled never matched for any of these.
+     */
+    "honor", "vivo", "oneplus", "nothing", "motorola", "infinix", "tecno",
+    "gigabyte", "amazon", "sennheiser", "beats", "marshall", "sonos", "edifier",
+    "aoc", "benq", "shark", "valve", "meta", "bitdo", "secretlab", "dxracer",
+    "cougar", "turtle", "garmin", "amazfit", "fitbit", "nvidia", "zotac", "amd",
+    "intel", "skill", "asrock", "noctua", "deepcool", "nzxt", "lian", "western",
+    "wd", "crucial", "sandisk", "xgimi", "fujifilm", "gopro", "dji", "insta",
+    "dyson", "roborock", "ninja", "kitchenaid", "nespresso", "longhi",
+    "breville", "spigen", "uag", "otterbox", "esr", "tomtoc", "belkin",
+    "whitestone", "paperlike", "ugreen", "satechi", "lamicall", "targus",
+    "xbox", "playstation", "alienware", "redmi", "poco",
   ].flatMap((brand) => tokenVariants(brand)),
+);
+
+/**
+ * Brands whose only distinctive token is an ordinary word, left out on purpose.
+ *
+ * `BRAND_TOKENS` does two things to a token: it makes the token free on the
+ * coverage side (`present()` returns true for any brand word) and it makes the
+ * token *conflicting* on the listing side. Both are wrong for a common noun.
+ *
+ *  • **Cooler Master** — `cooler` is a CPU cooler and `master` is
+ *    `Logitech MX Master`. Adding either would reject the MX Master against
+ *    every MX listing.
+ *  • **Instant Pot** — `pot` is a cooking vessel, `instant` is marketing copy.
+ *  • **Rain Design** — `design` appears in a third of peripheral titles.
+ *
+ * Arabic is skipped for two more, for the same class of reason:
+ *
+ *  • **Gigabyte** — «جيجابايت» is the Arabic *capacity unit*. Mapping the brand
+ *    to it would make every `128 جيجابايت` listing carry a Gigabyte brand token
+ *    in its identity and conflict with every non-Gigabyte query.
+ *  • **OnePlus / DJI / Secretlab** — the Arabic is two tokens («ون بلس»،
+ *    «دي جي اي») and a slot key is one, the same limitation Huawei's `GT` has.
+ *
+ * A brand left out costs a rejection that should have fired; a common noun
+ * added costs a rejection that should not have. The second is worse.
+ */
+
+/**
+ * Brands that make the parts inside other brands' products.
+ *
+ * The brand rule treats these asymmetrically — see the note at its call site
+ * in `priceFetcher.ts`. Listed separately rather than inferred, because the
+ * distinction is about what the *catalogue* is selling, not about the token.
+ */
+export const COMPONENT_VENDORS: Set<string> = new Set(
+  ["intel", "amd", "nvidia"].flatMap((brand) => tokenVariants(brand)),
 );
 
 /**
@@ -596,6 +909,22 @@ const COMPONENT_MARKERS: Record<string, string> = {
   i9: "corei9",
 };
 
+/**
+ * How many digits each component marker's number may have.
+ *
+ * `m` is Apple silicon and Apple has shipped M1 through M5 — one digit. The
+ * marker matched any run of digits, so `Logitech **M331** Silent Plus Mouse`
+ * was read as a chip: both `m` and `331` were struck out as a component, the
+ * query was left with *no numbers at all*, and the model-number rule could not
+ * fire. `B330 Silent Plus Wireless Optical Mouse` then answered it.
+ *
+ * Everything else keeps the open-ended form — `RTX 4060`, `Ryzen 7`,
+ * `Snapdragon 8` — where the number genuinely varies in length.
+ */
+function isChipNumber(marker: string, value: string): boolean {
+  return marker === "applem" ? /^\d$/.test(value) : /^\d+$/.test(value);
+}
+
 /** `["ryzen","7","rtx","4060"]` → `{ryzen7, rtx4060}`. */
 export function extractComponents(tokens: string[]): Set<string> {
   const found = new Set<string>();
@@ -605,9 +934,35 @@ export function extractComponents(tokens: string[]): Set<string> {
     // `i7` already encodes its number; the rest take the token after them.
     if (/^corei\d$/.test(marker)) {
       found.add(marker);
-    } else if (i + 1 < tokens.length && /^\d+$/.test(tokens[i + 1])) {
+    } else if (i + 1 < tokens.length && isChipNumber(marker, tokens[i + 1])) {
       found.add(`${marker}${tokens[i + 1]}`);
     }
+  }
+  // The bare `i5` form, which tokenises apart and so never reaches the table
+  // above. Emitted in the table's own shape so an i5 listing conflicts with an
+  // i7 query exactly like `ryzen5` conflicts with `ryzen7`.
+  const core = intelCoreIndex(tokens);
+  if (core !== -1) found.add(`corei${tokens[core + 1]}`);
+
+  /**
+   * The CPU's own model number — `Ryzen 7 **9800**X3D`, `i5-**14600**K`.
+   *
+   * `numberSlots` cannot separate these. Both sides key the model number under
+   * the letter that follows it, and `X3D` then donates a `3` to that same
+   * slot: `x:{9800,3}` against `x:{7800,3}` agrees on the 3 and the real
+   * conflict never gets a vote — the "one agreeing number is not agreement"
+   * failure, one level down. Intel is worse still, keying `14600` under `k`
+   * and `12400` under `f`, which are not even the same slot.
+   *
+   * A processor's model number is what names it, so it belongs with the other
+   * component conflicts, where the comparison is within one family and a
+   * stated difference rejects outright.
+   */
+  for (let i = 0; i < tokens.length; i += 1) {
+    const marker = tokens[i] === "i" ? "corei" : COMPONENT_MARKERS[tokens[i]];
+    if (marker !== "ryzen" && marker !== "corei") continue;
+    if (!/^\d$/.test(tokens[i + 1] ?? "") || !/^\d{4,5}$/.test(tokens[i + 2] ?? "")) continue;
+    found.add(`${marker}model${tokens[i + 2]}`);
   }
   return found;
 }
@@ -657,13 +1012,33 @@ export function modelSuffixes(name: string): Set<string> {
   return found;
 }
 
+/**
+ * `i5-12450H` — Intel's own shorthand, and the shape none of the above sees.
+ *
+ * `tokenizeForMatch` splits every digit/letter run, so `i5` arrives as `i` +
+ * `5` and the literal `i5` key can never match. That made the whole
+ * `i3`/`i5`/`i7`/`i9` block in `COMPONENT_MARKERS` dead code, and left
+ * `cpuFamily` returning undefined for any listing that writes the chip without
+ * the word "Core": Amazon's `IdeaPad Slim 3 15IAH8 | 15.6" FHD | i5-12450H`
+ * answered a **Ryzen** query, because the rule needs a family on both sides
+ * and only found one.
+ *
+ * `Corei7-13620H` already worked — it tokenises to `corei` + `7`, which the
+ * table does list. The bare form is the gap.
+ */
+function intelCoreIndex(tokens: string[]): number {
+  return tokens.findIndex(
+    (token, i) => token === "i" && /^[3579]$/.test(tokens[i + 1] ?? ""),
+  );
+}
+
 /** Which CPU family a name declares, if any. */
 export function cpuFamily(tokens: string[]): string | undefined {
   const set = new Set(tokens);
   for (const [family, words] of Object.entries(CPU_FAMILIES)) {
     if (words.some((word) => set.has(normalize(word)))) return family;
   }
-  return undefined;
+  return intelCoreIndex(tokens) === -1 ? undefined : "intel";
 }
 
 /** Indexes of tokens belonging to a component phrase, so identity skips them. */
@@ -673,7 +1048,7 @@ export function componentTokenIndexes(tokens: string[]): Set<number> {
     const marker = COMPONENT_MARKERS[tokens[i]];
     if (!marker) continue;
     indexes.add(i);
-    if (!/^corei\d$/.test(marker) && i + 1 < tokens.length && /^\d+$/.test(tokens[i + 1])) {
+    if (!/^corei\d$/.test(marker) && i + 1 < tokens.length && isChipNumber(marker, tokens[i + 1])) {
       indexes.add(i + 1);
     }
   }
@@ -733,6 +1108,25 @@ export const CHIP_PREFIXES = new Set(["a", "m"]);
  * land in the same slot and an Arabic title is judged by the same rule as an
  * English one.
  */
+/**
+ * Units that make a good slot key — deliberately **not** `NUMERIC_UNITS`.
+ *
+ * `NUMERIC_UNITS` exists to stop `modelSuffixes` reading `128gb` as a model
+ * variant, so it contains every unit letter including the bare `m`, `g` and
+ * `l`. Reused here it was actively harmful: Jarir writes
+ * `MacBook Air Laptop, …, 13.6", M4, 16 GB RAM`, whose `6` is followed by
+ * `m` — giving `m:6` against a query's `m:14` from `14" M4`, and rejecting
+ * four MacBooks against their own listings. Apple silicon is `COMPONENT_MARKERS`
+ * business and a screen size is not a metre.
+ *
+ * Only units that genuinely qualify a *distinguishing* number are listed:
+ * case and screen size, refresh rate, resolution class (`4K`/`8K`), power and
+ * battery capacity.
+ */
+const SLOT_UNITS = new Set([
+  "mm", "cm", "inch", "بوصه", "انش", "hz", "khz", "mhz", "ghz", "k", "w", "mah", "wh",
+]);
+
 export function numberSlots(tokens: string[]): Map<string, Set<string>> {
   const skip = capacityTokenIndexes(tokens);
   for (const index of componentTokenIndexes(tokens)) skip.add(index);
@@ -744,14 +1138,127 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
     // A year dates the product; it does not identify the model.
     if (/^(19|20)\d{2}$/.test(value)) continue;
     const previous = tokens[i - 1];
-    if (/^\d+$/.test(previous)) continue;
+    const next = tokens[i + 1];
+
+    /**
+     * What the number qualifies, in priority order.
+     *
+     * 1. **A unit that follows it.** `46mm` is a case size and `144 Hz` is a
+     *    refresh rate; both are qualified by the word *after* them, and keying
+     *    on the word before produced two opposite failures. `Series 10 46mm`
+     *    left the case size unslotted entirely, so a 42mm answered a 46mm
+     *    query — while `4K OLED, 144 Hz` invented an `oled:144` slot that
+     *    collided with the `oled:4` of a `4K OLED` query and rejected a
+     *    Samsung S90D against its own listing.
+     * 2. **The word after it, when the word before is another number.**
+     *    `Ryzen 7 9800X3D` and `Surface Laptop 7 15"` both put a number in
+     *    front of the one that identifies the model. Skipping those outright
+     *    was the old rule and it exempted every CPU model number and screen
+     *    size from comparison.
+     * 3. **The word before it** — the ordinary case, `Series 10`, `iPhone 16`.
+     *
+     * A number with nothing usable on either side qualifies nothing and is
+     * left to the coverage score, as before.
+     */
+    let qualifier: string | undefined;
+    if (next && SLOT_UNITS.has(next)) qualifier = next;
+    else if (/^\d+$/.test(previous)) qualifier = next && !/^\d+$/.test(next) ? next : undefined;
+    else qualifier = previous;
+    if (!qualifier) continue;
+
     // The smallest variant is an arbitrary but stable choice of canonical form;
     // all that matters is that both sides pick the same one.
-    const key = [...tokenVariants(previous)].sort()[0];
+    const key = [...tokenVariants(qualifier)].sort()[0];
     if (!slots.has(key)) slots.set(key, new Set());
     slots.get(key)!.add(value);
   }
   return slots;
+}
+
+/**
+ * Single letters that stand as their own word — the letter that names a model.
+ *
+ * `identityTokensOf` drops every one-character token, on the reasoning that the
+ * `A` in `A15` carries no signal. For a *fragment* of a fused code that is
+ * right; for a letter the store printed as its own word it is the entire
+ * product name. `Microsoft Xbox Series X` and `Series S` reduce to identical
+ * required tokens and both score 1.00, and the same shape gave
+ * `HyperX Cloud III` ← `Cloud III S`, `Razer Iskur V2` ← `Iskur V2 X` and
+ * `Pulsefire Haste 2` ← `Haste 2 S`.
+ *
+ * Read from the **raw** string, not the token stream, because
+ * `tokenizeForMatch` splits `Q60D` into `q`,`60`,`d` and those fragments are
+ * indistinguishable from a real standalone letter once split. Only a letter
+ * bounded by whitespace or punctuation counts, so a fused model code
+ * contributes nothing here — it is compared by its slot instead.
+ */
+/**
+ * Model codes, split into the three parts that distinguish them:
+ * `S90D` → `{prefix:"s", digits:"90", suffix:"d"}`.
+ *
+ * `modelSuffixes` cannot see these. Its regex needs a word boundary *before*
+ * the digits, so it fires on `16e` and never on `S90D` — the letters come
+ * first. That left the whole TV column comparing equal: `S90D` and `S90F`
+ * agree on the `s:90` slot, `QN900D` and `QN900C` agree on `qn:900`, and the
+ * one letter that names the generation was dropped as a single-character
+ * token.
+ *
+ * Only codes that **start with a letter** are collected, so a capacity
+ * (`128GB`), a resolution (`4K`) and noon's size-fused `43A61N` stay out — the
+ * first two are measurements and the third fuses a screen size onto the model.
+ */
+export interface ModelCode {
+  prefix: string;
+  digits: string;
+  suffix: string;
+}
+
+export function modelCodes(name: string): ModelCode[] {
+  const codes: ModelCode[] = [];
+  // Normalise per whitespace-word, then re-split: `i5-14600K` is two codes,
+  // not one, and `M.2` is none.
+  for (const word of name.split(/\s+/).flatMap((w) => normalize(w).split(/\s+/))) {
+    const match = word.match(/^([a-z]{1,4})(\d{1,5})([a-z]{0,3})$/);
+    if (match) codes.push({ prefix: match[1], digits: match[2], suffix: match[3] });
+  }
+  return codes;
+}
+
+const INTERFACE_WORDS = new Set(["usb", "type", "نوع", "hdmi", "displayport"]);
+
+export function standaloneLetters(name: string): Set<string> {
+  const found = new Set<string>();
+  /**
+   * Split on **whitespace only**, then normalise each word.
+   *
+   * Normalising first turns every punctuation run into a space, which invents
+   * standalone letters that the store never wrote: `M.2 2280` becomes `m 2`
+   * and the form factor of an SSD started reading as a model designator,
+   * rejecting Samsung's own drive against its own listing. A letter is only a
+   * designator when the store set it apart with a space.
+   */
+  const words = name.split(/\s+/).map((word) => normalize(word));
+  for (let i = 0; i < words.length; i += 1) {
+    if (!/^[a-z]$/.test(words[i])) continue;
+    /**
+     * ...unless it is separating two numbers, where it is a multiplication
+     * sign. Intel's own card is listed as `ARC B580 Challenger … 7680 x 4320
+     * Dual Fan`, and reading that `x` as a model designator rejected the
+     * product against its own listing. Both neighbours must be numeric, so the
+     * `S` in `Pulsefire Haste 2 S` — a number on one side, a word on the other
+     * — still counts.
+     */
+    if (/^\d+$/.test(words[i - 1] ?? "") && /^\d+$/.test(words[i + 1] ?? "")) continue;
+    /**
+     * ...and not an interface letter. Stores write the connector with a space
+     * — «شاحن لابتوب أنكر **USB C** بقوة 140 واط», "Type C Cable" — so the `C`
+     * looks standalone while naming a plug, not a model. It rejected Anker's
+     * own charger against its own listing.
+     */
+    if (INTERFACE_WORDS.has(words[i - 1] ?? "")) continue;
+    found.add(words[i]);
+  }
+  return found;
 }
 
 /** True when a token is part of a capacity phrase, so identity checks skip it. */
@@ -785,8 +1292,34 @@ export function capacityTokenIndexes(tokens: string[]): Set<number> {
  */
 const COMPATIBILITY_MARKERS = ["لجهاز", "متوافق", "compatible", "بديل ل", "replacement for"];
 
-/** How far into a title to look — accessories declare themselves up front. */
-const COMPATIBILITY_TOKEN_WINDOW = 10;
+/**
+ * How far into a title to look.
+ *
+ * Was a flat 10 tokens, which is where `64GB Red Dual Drive Type C OTG USB
+ * Memory Stick **compatible with** Amazon Fire HD 10` got through — the marker
+ * is the twelfth token. The identity prefix is the better boundary and already
+ * means "the product, not the marketing copy": it stops at the first delimiter
+ * or 20 tokens, so a device description that mentions compatibility in a
+ * feature list is still out of scope, while an accessory that declares itself
+ * anywhere in its own name is caught.
+ */
+const COMPATIBILITY_TOKEN_WINDOW = 20;
+
+/**
+ * A bare `for`, and why it is only trusted at the very start of a title.
+ *
+ * Amazon's accessory house style leads with it — `for AirPods Pro 2 Case
+ * (USB-C/Lightning)`, `for Airpods Pro Case Cover 2nd/1st Generation` — and
+ * those rows carry every token of the device they wrap.
+ *
+ * Anywhere later it is the opposite signal. Jarir titles genuine products
+ * `Sony DualSense Edge Controller, Wireless, **for** PlayStation 5` and
+ * `SteelSeries Apex Pro TKL Wireless Gen 3 Gaming Keyboard, …, **for** PC`;
+ * treating that as compatibility would reject two real cached cells and every
+ * console peripheral in the catalogue. So the window is the first three
+ * tokens, where "for" can only mean the title is naming someone else's product.
+ */
+const LEADING_FOR_WINDOW = 3;
 
 /**
  * True when the title presents itself as an accessory for something else.
@@ -794,7 +1327,9 @@ const COMPATIBILITY_TOKEN_WINDOW = 10;
  * happens to mention compatibility further down is not caught.
  */
 export function looksLikeCompatibilityItem(name: string): boolean {
-  const opening = tokenizeForMatch(name).slice(0, COMPATIBILITY_TOKEN_WINDOW).join(" ");
+  const tokens = tokenizeForMatch(identityPrefix(name)).slice(0, COMPATIBILITY_TOKEN_WINDOW);
+  if (tokens.slice(0, LEADING_FOR_WINDOW).includes("for")) return true;
+  const opening = tokens.join(" ");
   return COMPATIBILITY_MARKERS.some((marker) => opening.includes(normalize(marker)));
 }
 
