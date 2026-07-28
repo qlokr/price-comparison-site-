@@ -29,6 +29,7 @@ import {
   toLatinQuery,
   NOISE_TOKENS,
   numberSlots,
+  wordSlots,
   productLines,
   tokenVariants,
   tokenizeForMatch,
@@ -963,6 +964,30 @@ export function explainMatch(
     const offered = listingSlots.get(slot);
     if (offered && ![...wanted].some((number) => offered.has(number))) {
       return `generation: listing says ${slot} ${[...offered].join("/")}, query wants ${slot} ${[...wanted].join("/")}`;
+    }
+  }
+
+  /**
+   * The same comparison, on words — `wordSlots` derives its heads from the
+   * catalogue, so it reaches the line names no hand-written table can hold.
+   *
+   * `HyperX Cloud Jet` answered a `HyperX Cloud III` query at a perfect score
+   * because the only distinguishing word, `jet`, names a product the catalogue
+   * does not stock. `cloud` is a head — HyperX headphones diverge after it —
+   * so `cloud:iii` against `cloud:jet` is an ordinary contradiction, on a value
+   * nothing had to know in advance.
+   *
+   * Read from `identityTokens` and not the whole title, unlike the number
+   * slots above. A number keyed by its unit stays a number wherever it appears,
+   * but a *word* slot harvested from marketing copy is just the next word in a
+   * sentence — and a store that writes «… Headset — Cloud Storage Included»
+   * would state a value for `cloud` that names nothing.
+   */
+  const listingHeads = wordSlots(identityTokens);
+  for (const [head, wanted] of wordSlots(queryTokensRaw)) {
+    const offered = listingHeads.get(head);
+    if (offered && ![...wanted].some((value) => offered.has(value))) {
+      return `head-slot: listing says ${head} ${[...offered].join("/")}, query wants ${head} ${[...wanted].join("/")}`;
     }
   }
 

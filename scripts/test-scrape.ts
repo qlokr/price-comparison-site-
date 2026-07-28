@@ -2029,6 +2029,51 @@ for (const name of [
   check(`self-match: ${name}`, isPlausibleMatch(name, name), true);
 }
 
+// --- head slots: the line word the catalogue derives, not a list ------------
+/**
+ * `HyperX Cloud Jet` answered a `HyperX Cloud III Wireless` query at a perfect
+ * score, and no vocabulary edit could have stopped it: the distinguishing word
+ * is `jet`, which names a model the catalogue does not stock and therefore
+ * appears in no list anyone could write. `wordSlots` derives `cloud` as a head
+ * from the catalogue itself — HyperX gaming products diverge after it — so the
+ * value that follows is compared without either side having to be known.
+ *
+ * The Arabic rows are the point of the exercise, not decoration. Twice in this
+ * project an English-only vocabulary shipped with every English test green
+ * while amazon.sa — the one store that actually answers in Arabic — went on
+ * matching the wrong product. `cloud: ["كلاود"]` is what makes the head fire on
+ * «هايبر اكس كلاود جيت», and without it this rule is silent in Arabic.
+ */
+for (const [query, listing] of [
+  ["HyperX Cloud III Wireless Headset", "HyperX Cloud Jet Gaming Headset, Bluetooth/Wireless, USB (Charging), Black"],
+  ["HyperX Cloud III Wireless Headset", "HYPERX Cloud Flight 2 – Wireless Gaming Headset, Customizable RGB Lighting"],
+  ["HyperX Cloud III Wireless Headset", "سماعة هايبر اكس كلاود جيت للالعاب لاسلكي"],
+  ["HyperX Alloy Rise 75 Mechanical Keyboard", "HyperX Alloy Origins Core TKL Gaming Keyboard"],
+] as const) {
+  check(`head-slot: "${listing}" must not answer "${query}"`, isPlausibleMatch(query, listing), false);
+}
+
+/**
+ * The other half, and the one a new rejection rule breaks first.
+ *
+ * A store pads a title with category nouns, and reading one as a line value is
+ * how this rule manufactures empty cells: `PlayStation 5 Slim **Console**
+ * Blu-ray Edition` rejected three genuine consoles in the first cut, because no
+ * catalogue *name* contains "console" so the word read as an unknown model.
+ * A value now has to be one the catalogue gives that head, or a word absent
+ * from every table here — `console` is in `TRANSLITERATIONS`, `jet` is not.
+ */
+for (const [query, listing] of [
+  ["HyperX Cloud III Wireless Headset", "Cloud III Wireless – Gaming headset for PC, PS5, PS4, 2.4GHz Wireless, Black"],
+  ["HyperX Cloud III Wireless Headset", "سماعة هايبر اكس كلاود III لاسلكي للالعاب"],
+  ["Sony PlayStation 5 Slim Disc Edition", "Sony PlayStation 5 Slim Console Blu-ray Edition, 1 TB, White"],
+  ["Sony PlayStation 5 Slim Digital Edition", "Sony PlayStation 5 Slim Console (International Version) Digital Edition"],
+  ["Sony DualSense Wireless Controller", "Sony DualSense Wireless Controller For PlayStation 5 - White"],
+  ["HyperX Alloy Rise 75 Mechanical Keyboard", "HyperX Alloy Rise 75% Mechanical Switches Gaming Keyboard, Wired, Black"],
+] as const) {
+  check(`head-slot silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
+}
+
 console.log(`
 ${pass} passed, ${fail} failed`);
 

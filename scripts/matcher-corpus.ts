@@ -30,7 +30,7 @@
 import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
-import { tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { derivedHeadStats, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import type { Product } from "../src/lib/types.ts";
 
 /**
@@ -111,7 +111,11 @@ const diffArgs = process.argv.indexOf("--diff");
 if (diffArgs === -1) {
   const rows = snapshot();
   const wrong = rows.filter((r) => r.got !== r.expect);
+  const heads = derivedHeadStats();
   console.log(`# cases=${rows.length} wrong=${wrong.length}`);
+  // The head vocabulary is derived from the catalogue, so it moves when the
+  // catalogue does. `unlisted` is the point: heads no hand-written table holds.
+  console.log(`# heads=${heads.heads} families=${heads.families} unlisted=${heads.unlisted}`);
   for (const r of rows) console.log([r.key, r.expect, r.got, r.rule].join("\t"));
 } else {
   const before = parse(process.argv[diffArgs + 1]);

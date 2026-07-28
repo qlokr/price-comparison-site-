@@ -1,4 +1,5 @@
-import { FITS_ALIASES, SYNONYMS, normalize } from "../search";
+import { PRODUCTS } from "../products";
+import { ACCESSORY_TERMS, FITS_ALIASES, SYNONYMS, normalize } from "../search";
 
 /**
  * Arabic ↔ English equivalents for matching a catalogue name against a store
@@ -255,6 +256,21 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   console: ["كونسول"],
   watt: ["واط"],
   w: ["واط"],
+  /**
+   * Product-line words that `DISCRIMINATING_HEADS` derives from the catalogue.
+   *
+   * The derivation reads English catalogue names, so a head only ever fires on
+   * an Arabic title if the word is bridged here — and amazon.sa is the store
+   * that actually answers in Arabic. `cloud` is the pair the head rule was
+   * built for («سماعة هايبر اكس كلاود» is how amazon writes it); the rest are
+   * heads whose Arabic form a store prints as one token. A missing pair costs
+   * a rejection that should have fired, never a wrong one, but the English
+   * tests will not tell you — so the Arabic case is asserted alongside.
+   */
+  cloud: ["كلاود"],
+  alloy: ["الوي"],
+  surface: ["سيرفس"],
+  // `switch` is already listed above, with the console vocabulary.
 };
 
 /**
@@ -1188,11 +1204,196 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
 
     // The smallest variant is an arbitrary but stable choice of canonical form;
     // all that matters is that both sides pick the same one.
-    const key = [...tokenVariants(qualifier)].sort()[0];
+    const key = canonicalToken(qualifier);
     if (!slots.has(key)) slots.set(key, new Set());
     slots.get(key)!.add(value);
   }
   return slots;
+}
+
+/**
+ * The smallest variant, as a stable canonical form. Arbitrary — all that
+ * matters is that both sides of a comparison pick the same one.
+ */
+function canonicalToken(token: string): string {
+  return [...tokenVariants(token)].sort()[0];
+}
+
+/**
+ * The same idea as `numberSlots`, applied to words instead of digits — and
+ * with the vocabulary **derived from the catalogue** rather than hand-listed.
+ *
+ * `HyperX Cloud III` was answered by `HyperX Cloud Jet Wireless Gaming Headset`
+ * at a perfect score. Every rule stayed silent for the same reason: the word
+ * that distinguishes the two is `jet`, which appears in no product, in no
+ * vocabulary table, and in no list anyone could have written — because it names
+ * a model the catalogue does not stock. A flat set of "line words" cannot
+ * contain a word nobody has seen, so no amount of curation reaches this.
+ *
+ * Keying by the **head** does. Within one brand+category family, a token that
+ * two products share and then diverge after is naming a line: HyperX headphones
+ * give `Cloud III` and `Cloud Stinger 2`, so `cloud` is a head and whatever
+ * follows it is that product's value for it. `cloud:iii` against `cloud:jet` is
+ * then an ordinary slot contradiction, and it works on a value the catalogue has
+ * never contained. The rule completes itself as products are added.
+ *
+ * Three filters, each of which cost a real cell when it was missing:
+ *
+ *  • **A brand is not a head.** Families are keyed by brand, so the brand token
+ *    is constant inside one and *always* looks like it discriminates. It is a
+ *    derivation artefact: `samsung:galaxy` against amazon's
+ *    `Samsung Smartphone Galaxy S25` would read `samsung:smartphone` and reject
+ *    the phone against its own listing. Same for `MODEL_QUALIFIERS`, which
+ *    already reject in both directions and would be counted twice here.
+ *
+ *  • **A head must be specific**, measured as the number of families the token
+ *    appears in anywhere in the catalogue. A line word is brand-specific by
+ *    nature — `cloud` is in 1 family, `alloy` 1, `osmo` 1 — while `wireless` is
+ *    in 29 and `gaming` in 17. That is the same signal CLAUDE.md records for
+ *    sub-lines ("generic adjectives were tried and reverted"), except counted
+ *    rather than judged, so it stays true as the catalogue grows.
+ *
+ * A **value** is then read only in the two cases where it means something, and
+ * this is the half that keeps the rule from manufacturing empty cells:
+ *
+ *  • a value the catalogue already gives this head — `cloud:iii`, `slim:dig` —
+ *    where agreement and contradiction are both real;
+ *  • a word **nothing in this project has ever heard of** — absent from every
+ *    product name *and* from every vocabulary table — which is the whole point:
+ *    `jet` and `flight` name lines nobody has stocked, and they are exactly
+ *    what no hand-written list can hold.
+ *
+ * Everything in between is store padding and stays silent. `PlayStation 5 Slim
+ * **Console** Blu-ray Edition` puts a category noun where a line word goes, and
+ * reading it as one rejected three genuine consoles. Testing product names
+ * alone was not enough to stop it: no catalogue *name* contains "console", so
+ * the word read as unseen. It is in `TRANSLITERATIONS` — every common noun a
+ * store prints has had to be listed somewhere by now — and that is the test
+ * that separates a padding noun from a model nobody stocks.
+ *
+ * Absence is still silence, as everywhere else: `wordSlots` is compared by the
+ * same loop `numberSlots` is, so a head the listing states no value for never
+ * rejects. Numbers are left alone — `Cloud 2` yields a *number* slot, so it can
+ * never be read as contradicting `Cloud III` on a roman/arabic spelling.
+ */
+const HEAD_SPREAD_LIMIT = Number(process.env.MATCH_HEAD_SPREAD_LIMIT ?? 3);
+
+const { DISCRIMINATING_HEADS, TOKEN_SPREAD, HEAD_FAMILIES } = (() => {
+  const spread = new Map<string, Set<string>>();
+  const names: Array<{ family: string; tokens: string[] }> = [];
+
+  for (const product of PRODUCTS) {
+    const family = `${product.brand}|${product.category}`;
+    const tokens = tokenizeForMatch(product.name).map(canonicalToken);
+    names.push({ family, tokens });
+    for (const token of tokens) {
+      let seen = spread.get(token);
+      if (!seen) spread.set(token, (seen = new Set()));
+      seen.add(family);
+    }
+  }
+
+  const specific = (token: string) => (spread.get(token)?.size ?? 0) <= HEAD_SPREAD_LIMIT;
+  /**
+   * The spread test is for **heads only**. Applied to values it removed the
+   * pair the rule exists for: `iii` is a generation numeral shared by
+   * `Cloud III`, `PowerLine III` and `QuietComfort` across four families, so it
+   * failed as "generic", `cloud` was left with one value, and stopped
+   * discriminating. A value is judged by which head it follows, not by how
+   * common it is.
+   */
+  const valueShaped = (token: string) =>
+    token.length >= 2 && !/^\d+$/.test(token) && !NOISE_TOKENS.has(token);
+  const headShaped = (token: string) =>
+    token.length >= 3 &&
+    !/^\d+$/.test(token) &&
+    specific(token) &&
+    !BRAND_TOKENS.has(token) &&
+    !MODEL_QUALIFIERS.has(token) &&
+    !NOISE_TOKENS.has(token);
+
+  // family -> head -> the values products in that family give it.
+  const byFamily = new Map<string, Map<string, Set<string>>>();
+  for (const { family, tokens } of names) {
+    for (let i = 0; i < tokens.length - 1; i += 1) {
+      if (!headShaped(tokens[i]) || !valueShaped(tokens[i + 1])) continue;
+      let heads = byFamily.get(family);
+      if (!heads) byFamily.set(family, (heads = new Map()));
+      let values = heads.get(tokens[i]);
+      if (!values) heads.set(tokens[i], (values = new Set()));
+      values.add(tokens[i + 1]);
+    }
+  }
+
+  // head -> every value the catalogue gives it, across all families.
+  const derived = new Map<string, Set<string>>();
+  const families = new Set<string>();
+  for (const [family, heads] of byFamily) {
+    for (const [head, values] of heads) {
+      // Two products sharing a head but agreeing after it have not
+      // distinguished anything — the head has to *separate* them.
+      if (values.size < 2) continue;
+      families.add(family);
+      let known = derived.get(head);
+      if (!known) derived.set(head, (known = new Set()));
+      for (const value of values) known.add(value);
+    }
+  }
+
+  const counts = new Map<string, number>();
+  for (const [token, seen] of spread) counts.set(token, seen.size);
+  return { DISCRIMINATING_HEADS: derived, TOKEN_SPREAD: counts, HEAD_FAMILIES: families };
+})();
+
+/**
+ * A word absent from every product name and every vocabulary table here.
+ *
+ * `tokenVariants` returning more than the token itself means the word is in
+ * `TRANSLITERATIONS` / `SYNONYMS` / `FITS_ALIASES`, i.e. someone has already
+ * had to name it — which a model line nobody stocks never is.
+ */
+function isUnknownWord(token: string): boolean {
+  return (
+    !TOKEN_SPREAD.has(token) &&
+    tokenVariants(token).length === 1 &&
+    !ACCESSORY_TERMS.has(token) &&
+    !MODEL_QUALIFIERS.has(token) &&
+    !BRAND_TOKENS.has(token) &&
+    !NOISE_TOKENS.has(token) &&
+    !CONDITION_TERMS.has(token) &&
+    !EDITION_QUALIFIERS.has(token)
+  );
+}
+
+export function wordSlots(tokens: string[]): Map<string, Set<string>> {
+  const slots = new Map<string, Set<string>>();
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    const head = canonicalToken(tokens[i]);
+    const known = DISCRIMINATING_HEADS.get(head);
+    if (!known) continue;
+    const value = canonicalToken(tokens[i + 1]);
+    if (/^\d+$/.test(value) || value.length < 2) continue;
+    // A value the catalogue gives this head, or a word nothing here has ever
+    // heard of. Anything else is a noun the store padded the title with.
+    if (!known.has(value) && !isUnknownWord(value)) continue;
+    if (!slots.has(head)) slots.set(head, new Set());
+    slots.get(head)!.add(value);
+  }
+  return slots;
+}
+
+/**
+ * What the derivation found, for the corpus header. The third number is the
+ * point: heads absent from every hand-written table are the curation that was
+ * missing, and could not have been written by hand.
+ */
+export function derivedHeadStats(): { heads: number; families: number; unlisted: number } {
+  const listed = new Set([...MODEL_QUALIFIERS, ...BRAND_TOKENS, ...NOISE_TOKENS, ...CONDITION_TERMS]);
+  return {
+    heads: DISCRIMINATING_HEADS.size,
+    families: HEAD_FAMILIES.size,
+    unlisted: [...DISCRIMINATING_HEADS.keys()].filter((head) => !listed.has(head)).length,
+  };
 }
 
 /**
