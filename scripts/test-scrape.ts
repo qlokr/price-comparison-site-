@@ -2074,6 +2074,44 @@ for (const [query, listing] of [
   check(`head-slot silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
 }
 
+// --- connectivity: the first conflict read from a structured field ----------
+/**
+ * A wired keyboard and its wireless namesake share every word in the title, so
+ * no title-derived rule can separate them and no vocabulary addition would
+ * help — the catalogue *name* does not say which one it is. `specs.connectivity`
+ * does, on 427 of 658 products, and was being used for nothing.
+ *
+ * The query has to be the catalogue name verbatim: that is the lookup key, and
+ * it is what every real path already sends. The Arabic rows matter for the
+ * usual reason, plus one specific to this rule — «سلكي» is a *substring* of
+ * «لاسلكي», so a substring test reads every Arabic wireless listing as wired.
+ * Token matching is what makes the two separable.
+ */
+for (const [query, listing] of [
+  ["SteelSeries Apex Pro TKL Gen 3", "SteelSeries Apex Pro TKL Wireless Gen 3 Gaming Keyboard, Bluetooth, Black"],
+  ["HyperX Alloy Rise 75 Mechanical Keyboard", "HyperX Alloy Rise 75 Wireless 75% Hot Swappable Mechanical Gaming Keyboard"],
+  ["SteelSeries Apex Pro TKL Gen 3", "لوحة مفاتيح ستيل سيريز ابيكس برو تي كي ال لاسلكية للالعاب"],
+] as const) {
+  check(`connectivity: "${listing}" must not answer "${query}"`, isPlausibleMatch(query, listing), false);
+}
+
+/**
+ * And the silences. A listing that states no axis, or states both, must not
+ * lose its price — Jarir's real title goes on to say
+ * `Bluetooth/Wireless (2.4 GHz)/Wired`, which commits to nothing.
+ */
+for (const [query, listing] of [
+  ["SteelSeries Apex Pro TKL Gen 3", "SteelSeries Apex Pro TKL Gen 3 Mechanical Gaming Keyboard, OmniPoint 3.0, White"],
+  ["SteelSeries Apex Pro TKL Gen 3", "SteelSeries Apex Pro TKL Gen 3 Bluetooth/Wireless (2.4 GHz)/Wired Keyboard"],
+  ["HyperX Pulsefire Haste 2 Wireless", "HyperX Pulsefire Haste 2 Wireless Gaming Mouse, Ultra-light 61g"],
+  ["HyperX Pulsefire Haste 2 Wireless", "ماوس هايبر اكس بلسفاير هيست 2 لاسلكي للالعاب"],
+  // One word short of the catalogue name, so the lookup misses and there is no
+  // product to read specs from. The same listing the row above rejects.
+  ["Apex Pro TKL Gen 3", "SteelSeries Apex Pro TKL Wireless Gen 3 Gaming Keyboard, Bluetooth, Black"],
+] as const) {
+  check(`connectivity silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
+}
+
 console.log(`
 ${pass} passed, ${fail} failed`);
 

@@ -30,6 +30,8 @@ import {
   NOISE_TOKENS,
   numberSlots,
   wordSlots,
+  catalogueProduct,
+  connectivityAxis,
   productLines,
   tokenVariants,
   tokenizeForMatch,
@@ -988,6 +990,42 @@ export function explainMatch(
     const offered = listingHeads.get(head);
     if (offered && ![...wanted].some((value) => offered.has(value))) {
       return `head-slot: listing says ${head} ${[...offered].join("/")}, query wants ${head} ${[...wanted].join("/")}`;
+    }
+  }
+
+  /**
+   * The first conflict read from a **structured** field rather than the name.
+   *
+   * `specs.connectivity` sits on 427 of 658 products and was used for nothing.
+   * A wired keyboard and its wireless namesake share every word in the title —
+   * Jarir answered `SteelSeries Apex Pro TKL Gen 3` with `Apex Pro TKL
+   * **Wireless** Gen 3` at 1,399 against a real 899 — so no title-derived rule
+   * could ever separate them, and no vocabulary addition would have helped: the
+   * catalogue name simply does not say which one it is. The data already did.
+   *
+   * Measured before wiring rather than assumed: across the 160 real cached
+   * cells both sides state the axis on 22, and the three that contradict are
+   * all three hand-classified as holding the wrong product. Every other spec
+   * field was audited and left alone — `battery` and `camera` appear in no
+   * listing identity at all, and `ram`/`storage`/`cpu`/`gpu` are already in the
+   * name where the capacity and component rules read them.
+   *
+   * `specs.cpu` is the one that looks usable and must not be used. The
+   * catalogue keeps Apple silicon there precisely so an Apple *query* carries
+   * no `a` slot and a listing's `(A17 Pro)` finds nothing to contradict;
+   * feeding it in here is the same edit as putting the chip in the name, which
+   * is the one change that turns `numberSlots` back into a rejection machine.
+   *
+   * Read from the identity prefix, like the exclusion rules: Jarir's full title
+   * goes on to say `Bluetooth/Wireless (2.4 GHz)/Wired`, which states both and
+   * would be silent.
+   */
+  const catalogueConnectivity = catalogueProduct(queryText)?.specs.connectivity;
+  if (catalogueConnectivity) {
+    const wanted = connectivityAxis(catalogueConnectivity);
+    const offered = connectivityAxis(identityPrefix(candidateName));
+    if (wanted && offered && wanted !== offered) {
+      return `connectivity: listing is ${offered}, query is ${wanted}`;
     }
   }
 

@@ -1,3 +1,4 @@
+import type { Product } from "../types";
 import { PRODUCTS } from "../products";
 import { ACCESSORY_TERMS, FITS_ALIASES, SYNONYMS, normalize } from "../search";
 
@@ -1380,6 +1381,58 @@ export function wordSlots(tokens: string[]): Map<string, Set<string>> {
     slots.get(head)!.add(value);
   }
   return slots;
+}
+
+/**
+ * The catalogue product a query names, when the query *is* a catalogue name.
+ *
+ * Every path that matters asks the store with `product.name` — `/api/prices`
+ * resolves `?p=` to it, the cache is keyed on it, and the corpus generates from
+ * it — so the structured fields the catalogue already holds are one lookup
+ * away, and `scoreMatch`'s four string arguments do not have to become five
+ * through eight call sites that already drop two of them. A raw `?q=` search
+ * finds nothing here and every spec rule stays silent, which is correct: there
+ * is no product to read specs from.
+ */
+const BY_CATALOGUE_NAME = new Map(PRODUCTS.map((product) => [normalize(product.name), product]));
+
+export function catalogueProduct(queryText: string): Product | undefined {
+  return BY_CATALOGUE_NAME.get(normalize(queryText));
+}
+
+/**
+ * Wired or wireless, when a text commits to one and not the other.
+ *
+ * `specs.connectivity` is populated on 427 of 658 products and was being used
+ * for nothing. It is free-text and mostly unusable — 180 distinct values, no
+ * controlled vocabulary — but it carries one axis cleanly, and that axis is a
+ * real conflict: a wired keyboard and its wireless namesake are different SKUs
+ * at very different prices. Jarir answered `SteelSeries Apex Pro TKL Gen 3`
+ * (catalogue: `USB-C سلكي`) with `Apex Pro TKL **Wireless** Gen 3` at 1,399
+ * against a real 899, and every title-only rule was silent because the title is
+ * otherwise a perfect match.
+ *
+ * Tokens, not substrings: «سلكي» is a substring of «لاسلكي», so a plain
+ * `includes` reads every Arabic *wireless* listing as wired. They are separate
+ * tokens once normalised, and `ة → ه` folding makes «سلكية» agree with «سلكي».
+ *
+ * Deliberately **not** variant-expanded. `SYNONYMS` maps «سلكي» to both `wired`
+ * and `usb`, and a wireless mouse whose title mentions its USB receiver would
+ * then read as wired.
+ */
+const WIRED_TOKENS = new Set(["wired", "سلكي", "سلكيه"]);
+const WIRELESS_TOKENS = new Set(["wireless", "لاسلكي", "لاسلكيه", "bluetooth", "بلوتوث"]);
+
+export function connectivityAxis(text: string): "wired" | "wireless" | undefined {
+  let wired = false;
+  let wireless = false;
+  for (const token of tokenizeForMatch(text)) {
+    if (WIRED_TOKENS.has(token)) wired = true;
+    if (WIRELESS_TOKENS.has(token)) wireless = true;
+  }
+  // A text that claims both — "Bluetooth/Wireless (2.4 GHz)/Wired" — states no
+  // axis to contradict. Silence, as everywhere else.
+  return wireless && !wired ? "wireless" : wired && !wireless ? "wired" : undefined;
 }
 
 /**
