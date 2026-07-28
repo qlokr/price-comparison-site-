@@ -24,6 +24,8 @@ import {
   standaloneLetters,
   modelCodes,
   COMPONENT_VENDORS,
+  BRAND_PARENTS,
+  EDITION_QUALIFIERS,
   toLatinQuery,
   NOISE_TOKENS,
   numberSlots,
@@ -534,8 +536,9 @@ export function scoreMatch(
   queryText: string,
   candidateName: string,
   requireCapacity = true,
+  baseModel?: string,
 ): MatchResult {
-  const reject = explainMatch(queryText, candidateName, requireCapacity);
+  const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel);
   if (reject) return { reject, score: 0, missing: [] };
 
   const { covered, required, missing } = coverage(queryText, candidateName);
@@ -567,9 +570,36 @@ export function explainMatch(
   queryText: string,
   candidateName: string,
   requireCapacity = true,
+  baseModel?: string,
 ): string | null {
   const candidate = normalize(candidateName);
   if (!candidate) return "empty name";
+
+  /**
+   * The one token that must actually appear.
+   *
+   * Coverage is a score, and that leniency is deliberate — a store drops the
+   * brand, spells `Wi-Fi` differently, omits the category noun. But it applies
+   * to *every* token equally, including the one that names the product, and
+   * that is how `Sony PlayStation 5 Pro 2TB` accepted
+   * `2TB Portable External NVME SSD … for … PS5, xBOX, Laptop` at 827.99 SAR:
+   * the capacity matched, `Pro` came from "Macbook/Pro/Air", the brand was
+   * free, and the single missing token was `playstation`.
+   *
+   * So exactly one token per product is promoted from score to requirement —
+   * `Product.baseModel`, chosen deliberately in the catalogue rather than
+   * derived here. Capacity, qualifiers and generation stay *conflict* rules:
+   * this is not "every keyword must be present", which measurably manufactures
+   * empty cells. `matchesToken` accepts any registered alias or Arabic form,
+   * so «بلايستيشن» satisfies `playstation`.
+   *
+   * 46 products carry no requirement — a name that is a brand plus a number
+   * (`Xiaomi 15`) has no such token, and inventing one would reject its own
+   * listings.
+   */
+  if (baseModel && !matchesToken(baseModel, new Set(tokenizeForMatch(candidateName)), candidate)) {
+    return `base-model: listing does not name "${baseModel}"`;
+  }
 
   // Token presence is checked against the whole title (generous: capacity and
   // colour often trail the identity), but the two *exclusion* rules below read
@@ -679,7 +709,7 @@ export function explainMatch(
     if (accessoryWord) return `accessory-word: listing says "${accessoryWord}"`;
     // Catches accessories that never name their own type — a privacy filter
     // "…لجهاز ماك بوك" otherwise satisfies a MacBook query at SAR 135.
-    if (looksLikeCompatibilityItem(candidateName))
+    if (looksLikeCompatibilityItem(candidateName, queryTokensRaw))
       return "compatibility: listing is an accessory *for* a device";
   }
 
@@ -690,9 +720,25 @@ export function explainMatch(
   const queryQualifiers = new Set(
     tokens.flatMap((token) => tokenVariants(token)).filter((v) => MODEL_QUALIFIERS.has(v)),
   );
+  /**
+   * Edition words reject in the **absent** direction only.
+   *
+   * `digital` / `disc` were added because a query for the PS5 Slim Disc
+   * Edition matched a `Disc Drive for PlayStation 5 Digital Edition Slim`
+   * add-on. That case is caught by the *absent* rule below — the query says
+   * `disc`, the listing does not — and it needs nothing from this direction.
+   *
+   * Read as an *extra* qualifier they do real damage, because a store names
+   * the edition even where there is only one. There is no disc PS5 Pro, yet
+   * Jarir writes `PlayStation 5 Pro **(DIG)** 8-core Zen 2, 2 TB` and the
+   * catalogue name does not, so the genuine console at 3,799 SAR was rejected
+   * against a query for itself. An edition word only distinguishes when the
+   * query names one; when it does, the absent rule already has it covered.
+   */
   const extraQualifier = identityTokens.some(
     (token, index) =>
       MODEL_QUALIFIERS.has(token) &&
+      !EDITION_QUALIFIERS.has(token) &&
       !isChipSuffix(identityTokens, index) &&
       !tokenVariants(token).some((variant) => queryQualifiers.has(variant)),
   );
@@ -960,7 +1006,10 @@ export function explainMatch(
   // Brand conflict. The brand token itself is not required (listings drop it),
   // but a *different* brand in the identity is disqualifying.
   const queryBrands = new Set(
-    tokens.flatMap((token) => tokenVariants(token)).filter((v) => BRAND_TOKENS.has(v)),
+    tokens
+      .flatMap((token) => tokenVariants(token))
+      .filter((v) => BRAND_TOKENS.has(v))
+      .map((v) => BRAND_PARENTS[v] ?? v),
   );
   if (queryBrands.size > 0) {
     /**
@@ -978,10 +1027,12 @@ export function explainMatch(
      * an AMD card.
      */
     const queryHasVendor = [...queryBrands].some((brand) => COMPONENT_VENDORS.has(brand));
+    /** `playstation` and `sony` are one brand; compare the parent. */
+    const parents = (token: string) => tokenVariants(token).map((v) => BRAND_PARENTS[v] ?? v);
     const conflicting = identityTokens.find(
       (token) =>
         BRAND_TOKENS.has(token) &&
-        !tokenVariants(token).some((v) => queryBrands.has(v)) &&
+        !parents(token).some((v) => queryBrands.has(v)) &&
         (queryHasVendor || !tokenVariants(token).some((v) => COMPONENT_VENDORS.has(v))),
     );
     if (conflicting) return `brand: listing is "${conflicting}", query is another brand`;
@@ -1028,7 +1079,19 @@ const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(wor
  * The two are trivially separable by what comes next: Intel's `Core` is always
  * followed by the CPU line, the variant's never is.
  */
-const CPU_LINE_WORDS = new Set(["i", "celeron", "pentium", "ultra", "duo", "quad", "m"]);
+const CPU_LINE_WORDS = new Set([
+  "i", "celeron", "pentium", "ultra", "duo", "quad", "m",
+  /**
+   * ...and the architectures a *core count* is followed by.
+   *
+   * Jarir describes the console as `PlayStation 5 Pro (DIG) **8-core Zen 2**`,
+   * and reading that `core` as HyperX's `Core` variant rejected the real PS5
+   * Pro at 3,799 SAR. The number in front cannot separate them — `Pulsefire
+   * Haste 2 **Core**` has one too — but the word after can: an architecture
+   * or a processing unit means a count, anything else means a variant.
+   */
+  "zen", "cortex", "kryo", "oryon", "arm", "cpu", "gpu",
+]);
 
 function isChipSuffix(tokens: string[], index: number): boolean {
   // `Core i5` / `Core Ultra 9` — the qualifier is the chip's own name, either
@@ -1081,8 +1144,16 @@ function coverage(
 
   /** True when the listing satisfies this query token. */
   const present = (token: string): boolean => {
-    // Brand tokens are satisfied by the conflict check in `explainMatch`.
-    if (tokenVariants(token).some((variant) => BRAND_TOKENS.has(variant))) return true;
+    /**
+     * Brand tokens are satisfied by the conflict check in `explainMatch` — but
+     * a **sub-brand is not a brand here**, it is the product's name.
+     * `playstation`, `xbox`, `alienware`, `redmi` and `poco` all sit in
+     * `BRAND_TOKENS` so the conflict rule can see them, and letting that make
+     * them free scored a portable SSD **1.00** against `PlayStation 5 Pro 2TB`
+     * — the one word that would have caught it was the one being waived.
+     */
+    if (!BRAND_PARENTS[token] && tokenVariants(token).some((variant) => BRAND_TOKENS.has(variant)))
+      return true;
     // Numbers may come from anywhere in the title; a *conflicting* number in
     // the identity is a separate rule. Arabic-Indic digits are folded by
     // `normalize()`, so "١٦" and "16" are already the same token.
@@ -1140,12 +1211,52 @@ function priceSanityFloorRatio(): number {
 export function explainPriceSanity(
   price: number,
   referencePrice: number | undefined,
+  category?: string,
 ): string | null {
   if (!referencePrice || referencePrice <= 0) return null;
   const ratio = price / referencePrice;
-  if (ratio >= priceSanityFloorRatio()) return null;
-  return `price-sanity: ${price} is ${ratio.toFixed(3)}× the ${referencePrice} reference (floor ${priceSanityFloorRatio()})`;
+  const floor = CATEGORY_PRICE_FLOOR[category ?? ""] ?? priceSanityFloorRatio();
+  if (ratio >= floor) return null;
+  return `price-sanity: ${price} is ${ratio.toFixed(3)}× the ${referencePrice} reference (floor ${floor})`;
 }
+
+/**
+ * Per-category floors for the categories where a cheap row is never the product.
+ *
+ * The global 0.25 is set by the worst case it has to survive — a genuine 60%-off
+ * sale lands at 0.40 — and it must stay there, because correct matches reach
+ * 2.00x and 4.01x on the upside and a lower universal floor would start
+ * rejecting real bargains. But 0.25 is far too permissive for a console: Amazon
+ * answered `Sony PlayStation 5 Pro 2TB` with a portable SSD at **827.99** against
+ * a 3,299 reference, a ratio of **0.25098** — the guard ran, received its
+ * reference, and lost by 0.00098.
+ *
+ * Each value is **0.75 x the lowest ratio any *genuine* match reached in that
+ * category** across the cached cells, so there is a 25% margin under the worst
+ * real observation rather than a number chosen by feel:
+ *
+ *   gaming      n=12   lowest genuine 0.615 (HyperX Cloud III)      -> 0.46
+ *   tv          n=8    lowest genuine 0.605 (Hisense 55" U7N)       -> 0.45
+ *   laptops     n=13   lowest genuine 0.957 (MacBook Air M4)        -> 0.50 (capped)
+ *   components  n=2    lowest genuine 1.450 (Intel Arc B580)        -> 0.40 (see below)
+ *
+ * `laptops` is capped at 0.50 rather than the derived 0.72: thirteen samples
+ * that never went below 0.95 do not prove a clearance laptop cannot, and the
+ * cap costs nothing against the parts listings this is aimed at. `components`
+ * has only two samples, too thin to derive from, so it takes a conservative
+ * 0.40 — still far under every genuine observation and well over a bracket or
+ * a fan.
+ *
+ * Categories not listed keep the global floor. Wrong matches are excluded from
+ * the derivation: `tablets` reads a 0.245 minimum, and that row is a USB stick
+ * answering a Fire HD, not a tablet at a quarter price.
+ */
+const CATEGORY_PRICE_FLOOR: Record<string, number> = {
+  gaming: 0.46,
+  tv: 0.45,
+  laptops: 0.5,
+  components: 0.4,
+};
 
 /**
  * Picks the offer to show: **best match first, cheapest only among equals.**
@@ -1352,6 +1463,9 @@ export function parseSearchHtml(
   query: string,
   /** Catalogue price for this product, when known — see `explainPriceSanity`. */
   referencePrice?: number,
+  /** The product's one required token — see `explainMatch`. */
+  baseModel?: string,
+  category?: string,
 ): ScrapedOffer | null {
   const $ = cheerio.load(html);
   const items = $(config.selectors.item);
@@ -1367,8 +1481,8 @@ export function parseSearchHtml(
   // store's first page happens to list the 512GB — the product is plainly there,
   // and an empty cell is a worse answer than a labelled approximate one.
   return (
-    findOffer($, candidates, config, query, true, referencePrice) ??
-    findOffer($, candidates, config, query, false, referencePrice)
+    findOffer($, candidates, config, query, true, referencePrice, baseModel, category) ??
+    findOffer($, candidates, config, query, false, referencePrice, baseModel, category)
   );
 }
 
@@ -1466,6 +1580,8 @@ export function parseSearchJson(
   config: StoreScrapeConfig,
   query: string,
   referencePrice?: number,
+  baseModel?: string,
+  category?: string,
 ): ScrapedOffer | null {
   return pickFromCandidates(
     config.jsonSearch?.extract(payload) ?? [],
@@ -1487,6 +1603,8 @@ export function pickFromCandidates(
   config: StoreScrapeConfig,
   query: string,
   referencePrice?: number,
+  baseModel?: string,
+  category?: string,
 ): ScrapedOffer | null {
   if (rows.length === 0) return null;
 
@@ -1494,7 +1612,7 @@ export function pickFromCandidates(
     row: RawCandidate,
     requireCapacity: boolean,
   ): { offer: ScrapedOffer; score: number } | null => {
-    const match = scoreMatch(query, row.name, requireCapacity);
+    const match = scoreMatch(query, row.name, requireCapacity, baseModel);
     if (match.reject) return null;
 
     const price = typeof row.price === "number" ? row.price : parsePrice(row.price);
@@ -1510,7 +1628,7 @@ export function pickFromCandidates(
 
     // Against the SAR price the shopper would pay, and after any discount has
     // already been resolved into `price` — a genuine sale must survive this.
-    const implausible = explainPriceSanity(sarPrice, referencePrice);
+    const implausible = explainPriceSanity(sarPrice, referencePrice, category);
     if (implausible) {
       console.warn(
         "[scrape] price-sanity rejected",
@@ -1580,6 +1698,8 @@ function findOffer(
   query: string,
   requireCapacity: boolean,
   referencePrice?: number,
+  baseModel?: string,
+  category?: string,
 ): ScrapedOffer | null {
   // Collected rather than returned on first hit: a store lists every colour and
   // seller separately, so the first row is rarely the best match. See
@@ -1591,7 +1711,7 @@ function findOffer(
 
     const name = pickName($item, config.selectors.name);
     if (!name) continue;
-    const match = scoreMatch(query, name, requireCapacity);
+    const match = scoreMatch(query, name, requireCapacity, baseModel);
     if (match.reject) continue;
 
     const href = pickAttr($item, config.selectors.link, ["href"]);
@@ -1639,7 +1759,7 @@ function findOffer(
     // A price far below the catalogue reference means a different item, not a
     // cheaper one — see `explainPriceSanity`. Checked against the discounted
     // price, so a real sale passes.
-    const implausible = explainPriceSanity(sarPrice, referencePrice);
+    const implausible = explainPriceSanity(sarPrice, referencePrice, category);
     if (implausible) {
       console.warn(
         "[scrape] price-sanity rejected",
@@ -1743,6 +1863,10 @@ interface FetchOptions {
    * that needs no reference at all.
    */
   referencePrice?: number;
+  /** The product's one required token, from `Product.baseModel`. */
+  baseModel?: string;
+  /** Catalogue category, for the per-category price floor. */
+  category?: string;
   /**
    * Aborts when the caller that wanted this price has gone away.
    *
@@ -2153,7 +2277,7 @@ async function fetchFromStore(
         throw new Error("PARSE: search API did not return JSON");
       }
 
-      const jsonOffer = parseSearchJson(payload, config, query, options.referencePrice);
+      const jsonOffer = parseSearchJson(payload, config, query, options.referencePrice, options.baseModel, options.category);
       recordSuccess(storeId);
       await writePrice(storeId, query, jsonOffer);
 
@@ -2175,7 +2299,7 @@ async function fetchFromStore(
     if (config.extractFromHtml) {
       const rows = config.extractFromHtml(html);
       if (rows.length > 0) {
-        const embedded = pickFromCandidates(rows, config, query, options.referencePrice);
+        const embedded = pickFromCandidates(rows, config, query, options.referencePrice, options.baseModel, options.category);
         recordSuccess(storeId);
         await writePrice(storeId, query, embedded);
         return embedded
@@ -2219,7 +2343,7 @@ async function fetchFromStore(
       ? config.extractProductFromHtml
         ? buildOfferFromProductJson(html, config, bySku, query)
         : parseProductPage(html, config, bySku)
-      : parseSearchHtml(html, config, query, options.referencePrice);
+      : parseSearchHtml(html, config, query, options.referencePrice, options.baseModel, options.category);
     recordSuccess(storeId);
 
     if (!offer) {
@@ -2294,6 +2418,10 @@ export async function fetchPricesFromStores(
     skus?: Partial<Record<StoreId, string>>;
     /** Catalogue `basePrice`, passed to the price-sanity guard. Never shown. */
     referencePrice?: number;
+    /** The product's one required token — see `explainMatch`. */
+    baseModel?: string;
+    /** Catalogue category, for the per-category price floor. */
+    category?: string;
     /** Aborts when the caller has gone away. Never counted as a store failure. */
     signal?: AbortSignal;
     /**
@@ -2336,6 +2464,8 @@ export async function fetchPricesFromStores(
         force: options.force,
         externalId: options.skus?.[storeId],
         referencePrice: options.referencePrice,
+        baseModel: options.baseModel,
+        category: options.category,
         signal: options.signal,
         deadline,
       });

@@ -13,11 +13,11 @@
  */
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
-import { explainMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
+import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { conditionMarker, cpuFamily, extractComponents, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { conditionMarker, cpuFamily, extractComponents, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, withOffers } from "../src/lib/pricing.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
 
@@ -1118,6 +1118,97 @@ check(
     explainMatch("Garmin Venu 3", "ساعة جارمن Venu 3 الذكية"),
     null,
   );
+
+  // --- the PS5 Pro sweep --------------------------------------------------
+  // Amazon answered `Sony PlayStation 5 Pro 2TB` with a portable SSD at 827.99
+  // SAR. Every guard ran and none fired: capacity agreed (both 2TB), `Pro`
+  // came from "Macbook/Pro/Air", the brand was free, and the sanity floor lost
+  // by 0.00098. Four separate rules had to change.
+  const ps5SsdRow =
+    "2TB Portable External NVME SSD,up to 1050MB/s Extreme Transmission Speed USBC 3.2 Gen2 " +
+    "Solid State Drive for Type-c Smartphone,PS5,xBOX, Laptop,Macbook/Pro/Air and more";
+  check(
+    "the 827.99 SSD does not answer a PS5 Pro query",
+    explainMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, false, "playstation"),
+    'base-model: listing does not name "playstation"',
+  );
+  check(
+    "...and the category floor catches it independently",
+    explainPriceSanity(827.99, 3299, "gaming") !== null,
+    true,
+  );
+  check(
+    "...while the global floor does not — 0.25098 clears 0.25",
+    explainPriceSanity(827.99, 3299),
+    null,
+  );
+  /**
+   * The genuine console, which three separate changes had to stop rejecting:
+   * `(DIG)` as an unrequested edition, `8-core` as an unrequested variant, and
+   * the required token it does satisfy.
+   */
+  check(
+    "the real PS5 Pro on Jarir is accepted",
+    explainMatch(
+      "Sony PlayStation 5 Pro 2TB",
+      "Sony PlayStation 5 Pro (DIG) 8-core Zen 2, 2 TB, 16 GB GDDR6, White",
+      false,
+      "playstation",
+    ),
+    null,
+  );
+  check(
+    "AR: the Arabic PS5 Pro is accepted",
+    explainMatch("Sony PlayStation 5 Pro 2TB", "جهاز بلايستيشن 5 برو 2 تيرابايت من سوني", false, "playstation"),
+    null,
+  );
+  check(
+    "an 8-core count is not HyperX's Core variant",
+    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro 8-core Zen 2, 2 TB", false),
+    null,
+  );
+  check(
+    "...but the Core variant still rejects",
+    explainMatch("HyperX Pulsefire Haste 2 Wireless", "HyperX Pulsefire Haste 2 Core Gaming Mouse, Wireless") !== null,
+    true,
+  );
+  // Edition words reject only in the absent direction now.
+  check(
+    "an edition word the query never asked for is not a conflict",
+    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro (DIG) 2 TB", false),
+    null,
+  );
+  check(
+    "...but a query naming an edition still requires it",
+    explainMatch("Sony PlayStation 5 Slim Disc Edition", "Sony PlayStation 5 Slim (DIG) 825 GB SSD, White") !== null,
+    true,
+  );
+  /**
+   * The add-on drive that the edition rule used to catch by accident. It is an
+   * accessory, and that is what now catches it: which side of `for` the
+   * queried product falls on.
+   */
+  check(
+    "a disc drive *for* a console is not the console",
+    explainMatch("Sony PlayStation 5 Slim Disc Edition", "Sony Disc Drive for PlayStation 5 Digital Edition Slim, White") !== null,
+    true,
+  );
+  check(
+    "...while a controller *for* a console still matches",
+    explainMatch("Sony DualSense Wireless Controller", "Sony DualSense Wireless Controller For PlayStation 5 - White"),
+    null,
+  );
+  // A sub-brand names the product, so it must never ride the brand free pass.
+  check(
+    "playstation is not auto-satisfied as a brand",
+    scoreMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, false).missing.includes("playstation"),
+    true,
+  );
+  // Group F: a Latin term goes out verbatim, `+` and all.
+  check("outbound keeps a model-naming +", toLatinQuery("Samsung Galaxy S25+ 256GB"), "Samsung Galaxy S25+ 256GB");
+  check("outbound keeps a hyphenated model", toLatinQuery("Sony WF-1000XM5 Earbuds"), "Sony WF-1000XM5 Earbuds");
+  check("AR: outbound still transliterates", toLatinQuery("ايفون 16 برو"), "iphone 16 pro");
+  check("AR: an unknown Arabic token passes through verbatim", toLatinQuery("ايفون زخرفة"), "iphone زخرفة");
 
   // --- controls: these four must reject, whatever else changes ------------
   check("control: SE 2 does not answer Series 10", explainMatch("Apple Watch Series 10 46mm GPS", "Apple Watch SE 2 46mm GPS") !== null, true);

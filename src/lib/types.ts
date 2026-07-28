@@ -86,6 +86,23 @@ export interface Product {
   basePrice: number;
   specs: Specs;
   /** Extra search terms (Arabic + English) that should match this product. */
+  /**
+   * The one token that names this product, required to appear in a store's
+   * title before the row can match — `playstation`, `iphone`, `macbook`.
+   *
+   * Coverage is a score, so a listing can miss several query tokens and still
+   * pass; that is deliberate and it is why `Sony PlayStation 5 Pro 2TB` took a
+   * **portable SSD** at 827.99 SAR, on the strength of "2TB", "Pro" and a free
+   * brand. One token is exempt from that leniency: the product's own name.
+   *
+   * Explicit per product rather than derived, so adding a catalogue entry is a
+   * decision rather than an accident of tokenisation. Empty means **no
+   * requirement** — right for the 46 products whose name is a brand plus a
+   * number (`Xiaomi 15`, `Honor 200`) and for panel words like `ULED` that
+   * describe a screen rather than a model. Any registered alias or Arabic form
+   * satisfies it, so «بلايستيشن» counts.
+   */
+  baseModel?: string;
   keywords: string[];
   /** Manufacturer model number, when it is a thing people search for. */
   model?: string;
@@ -104,7 +121,21 @@ export interface Product {
  * does not carry the product rather than silently dropping the column.
  */
 export type StoreOffer =
-  | { storeId: StoreId; available: false }
+  | {
+      storeId: StoreId;
+      available: false;
+      /**
+       * True when the store **was** asked and returned nothing usable, as
+       * opposed to never having been asked.
+       *
+       * Both render as an empty cell, and collapsing them was a trust problem:
+       * three stores correctly reporting "we do not carry this" read as three
+       * failures, while the one store showing a price was the one that was
+       * wrong. The cache already knows the difference — a miss is stored with
+       * its own short TTL — and `toOffer` was throwing it away.
+       */
+      checked?: boolean;
+    }
   | {
       storeId: StoreId;
       available: true;

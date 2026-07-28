@@ -270,10 +270,18 @@ const TRANSLITERATIONS: Record<string, string[]> = {
  * Controller` — a **correct** match, and a standalone `playstation` brand token
  * would reject it, trading a wrong price for an empty cell.
  *
- * Linked through `tokenVariants` instead, so `playstation` *is* `sony` on both
- * sides: the correct match survives and the Xbox one still rejects.
+ * Canonicalised **inside the brand rule only** (`brandOf`), not linked into
+ * the global `tokenVariants` map. Linking it globally had two side effects
+ * neither of which was intended:
+ *
+ *  • `coverage()` auto-satisfies any token whose variants include a brand, so
+ *    `playstation` — the word that names the product — became free. A query
+ *    for `PlayStation 5 Pro 2TB` scored **1.00** against a portable SSD that
+ *    never says "PlayStation", up from 0.75.
+ *  • `PRODUCT_LINES` groups are built through `tokenVariants` too, so `sony`
+ *    leaked into the console line group and `dell` into its own laptop group.
  */
-const BRAND_PARENTS: Record<string, string> = {
+export const BRAND_PARENTS: Record<string, string> = {
   xbox: "microsoft",
   playstation: "sony",
   alienware: "dell",
@@ -301,12 +309,6 @@ const VARIANTS: Map<string, string[]> = (() => {
       // (بلس ↔ بلاس), or "plus" would match only one of them.
       for (const other of arabicForms) link(arabic, other);
     }
-  }
-
-  // Sub-brand → parent, both directions, so the brand rule sees one identity.
-  for (const [sub, parent] of Object.entries(BRAND_PARENTS)) {
-    link(sub, parent);
-    link(parent, sub);
   }
 
   // The catalogue's own device-name aliases, both directions.
@@ -352,9 +354,19 @@ export function toLatinQuery(query: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .map((word) => {
-      const normalised = normalize(word);
-      if (!normalised) return word;
-      if (!isArabic(normalised)) return normalised;
+      /**
+       * A Latin word goes out **verbatim**, never normalised.
+       *
+       * The first cut returned `normalize(word)` here, and `normalize` maps
+       * every non-alphanumeric run to a space — which quietly deleted the one
+       * mark that names a model. `Samsung Galaxy S25+ 256GB` went out as
+       * `samsung galaxy s25 256gb`, so the store answered with the S25 and the
+       * matcher then correctly rejected every row for a missing `plus`: a
+       * guaranteed empty cell on 16 catalogue products, `S25+`, `Tab S10+`,
+       * `Tab A9+`, `Pro+`, `60HE+` and `Max+` among them. Sending the store
+       * exactly what the catalogue says is both simpler and right.
+       */
+      if (!isArabic(word)) return word;
       return tokenVariants(word).find((variant) => !isArabic(variant)) ?? word;
     })
     .join(" ");
@@ -728,6 +740,14 @@ export const BRAND_TOKENS: Set<string> = new Set(
  */
 export const COMPONENT_VENDORS: Set<string> = new Set(
   ["intel", "amd", "nvidia"].flatMap((brand) => tokenVariants(brand)),
+);
+
+/**
+ * Words naming a console edition, which only distinguish when the query names
+ * one. See the note at the `extraQualifier` check in `priceFetcher.ts`.
+ */
+export const EDITION_QUALIFIERS: Set<string> = new Set(
+  ["digital", "disc"].flatMap((word) => tokenVariants(word)),
 );
 
 /**
@@ -1326,9 +1346,54 @@ const LEADING_FOR_WINDOW = 3;
  * Only the opening of the title is examined, so a long device description that
  * happens to mention compatibility further down is not caught.
  */
-export function looksLikeCompatibilityItem(name: string): boolean {
-  const tokens = tokenizeForMatch(identityPrefix(name)).slice(0, COMPATIBILITY_TOKEN_WINDOW);
-  if (tokens.slice(0, LEADING_FOR_WINDOW).includes("for")) return true;
+export function looksLikeCompatibilityItem(name: string, queryTokens?: string[]): boolean {
+  /**
+   * The **head field only** — everything before the first delimiter.
+   *
+   * `identityPrefix` now appends model codes harvested from the tail, and a
+   * marker must not be read out of that. More importantly this is what makes a
+   * bare `for` usable at any position rather than only the first three tokens:
+   *
+   *   Sony Disc Drive **for** PlayStation 5 Digital Edition Slim   → accessory
+   *   Sony DualSense Edge Controller, Wireless, **for** PlayStation 5 → product
+   *
+   * Both name a console after `for`. What separates them is which side of the
+   * comma it falls on: the head is what the thing *is*, the fields after it
+   * are attributes. Jarir writes every genuine peripheral in the second shape,
+   * so position-within-the-head is the signal, not position-in-the-title.
+   */
+  const head = name.split(/[:：,،؛|]|\s[-–—]\s/)[0];
+  const tokens = tokenizeForMatch(head).slice(0, COMPATIBILITY_TOKEN_WINDOW);
+
+  /**
+   * A bare `for` splits the title into "what this is" and "what it fits", and
+   * which side the *queried* product lands on is the whole answer:
+   *
+   *   Sony **Disc Drive** for | PlayStation 5 Digital Edition Slim  → accessory
+   *   Sony **DualSense Wireless Controller** For | PlayStation 5    → product
+   *
+   * Both name a console after `for`, so no rule reading the title alone can
+   * separate them — position, window and marker lists were all tried and all
+   * reject the DualSense, which is a real cached cell. The query is what
+   * distinguishes them: ask whether the words identifying it sit before the
+   * `for` (this *is* the product) or after it (this is something for it).
+   *
+   * Brand and one-or-two-character tokens are ignored on both sides — a brand
+   * is printed by accessory and product alike, and short tokens are noise.
+   */
+  const forIndex = tokens.indexOf("for");
+  if (forIndex !== -1) {
+    if (!queryTokens) return forIndex < LEADING_FOR_WINDOW;
+    const before = new Set(tokens.slice(0, forIndex));
+    const after = new Set(tokens.slice(forIndex + 1));
+    const distinctive = queryTokens.filter(
+      (token) => token.length > 2 && !BRAND_TOKENS.has(token),
+    );
+    const namedAfter = distinctive.filter((t) => after.has(t) && !before.has(t)).length;
+    const namedBefore = distinctive.filter((t) => before.has(t)).length;
+    if (namedAfter > namedBefore) return true;
+  }
+
   const opening = tokens.join(" ");
   return COMPATIBILITY_MARKERS.some((marker) => opening.includes(normalize(marker)));
 }

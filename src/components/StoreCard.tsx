@@ -71,11 +71,16 @@ export function StoreCard({ offer, query, productId, isCheapest, mounted }: Stor
     return (
       <div className="flex h-full flex-col rounded-2xl border border-dashed bg-[var(--surface-muted)] p-3.5 opacity-80">
         <StoreBadge name={store.nameAr} color={store.color} onColor={store.onColor} initials={store.initials} muted />
-        {/* No price means "we have not fetched one", not "the store lacks it".
-            Saying the latter would be an invented fact of a different kind. */}
+        {/* Two different facts, and saying the wrong one costs trust either
+            way: "not fetched yet" on a store that genuinely does not stock the
+            product reads as our failure, and "not carried" on a store nobody
+            has asked would be an invented fact. `checked` is the cache telling
+            us which it is. */}
         <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
           <span className="text-sm font-semibold text-muted">لا يوجد سعر</span>
-          <span className="mt-1 text-xs text-muted">لم يتم جلب السعر بعد</span>
+          <span className="mt-1 text-xs text-muted">
+            {offer.checked ? "غير متوفر في هذا المتجر" : "لم يتم جلب السعر بعد"}
+          </span>
         </div>
         <a
           href={buildGoHref({ storeId: offer.storeId, query, productId })}

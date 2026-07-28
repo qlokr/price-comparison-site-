@@ -1,0 +1,63 @@
+# Hand-classified ground truth for the real-cell corpus (cell-census.ts).
+#
+# One line per cached (product, store) cell that was inspected by hand:
+#   <product-id>	<store>	<wrong|right|variant>	<why>
+#
+# wrong    — the price belongs to a different SKU than the catalogue product.
+# right    — same SKU (colour, region, bundle-free wording differences allowed).
+# variant  — a different *configuration* of the same product; honest only while
+#            the UI labels it («سعة مختلفة»), so it is not counted as wrong.
+#
+# Cells not listed here were judged `right`. Re-classify by hand when the cache
+# grows; never let the matcher's own verdict stand in for this file, or the
+# measurement calibrates on the defect it is meant to detect.
+#
+# Snapshot: 160 cells, 2026-07-28.
+asus-vivobook-16-ryzen5	jarir	wrong	Vivobook 14" answering a Vivobook 16 query
+acer-aspire-5-i5	amazon	wrong	Aspire 14" Intel Ultra 5-226V vs Aspire 5 i5-1335U 15.6"
+asus-tuf-gaming-vg27aq	amazon	wrong	VG27AQL5A (210Hz) is not VG27AQ (170Hz)
+asus-tuf-gaming-vg27aq	jarir	wrong	VG27AQL5A
+asus-tuf-gaming-vg27aq	noon	wrong	VG27AQA1A (VA panel)
+asus-rog-strix-xg27acs	jarir	wrong	XG27WCMS (280Hz WQHD) is not XG27ACS
+logitech-m331-silent	amazon	wrong	B330 is the business-channel SKU, not M331
+attack-shark-k85	amazon	wrong	X85 is not K85
+attack-shark-k85	noon	wrong	X85 is not K85
+steelseries-apex-pro-tkl	amazon	right	Apex Pro TKL Gen 3 — catalogue name is Gen 3
+steelseries-apex-pro-tkl	jarir	wrong	Apex Pro TKL *Wireless* Gen 3; catalogue is USB-C wired
+steelseries-apex-pro-tkl-gen3	jarir	wrong	Apex Pro TKL *Wireless* Gen 3; catalogue is USB-C wired
+hyperx-alloy-rise-75	noon	wrong	Alloy Rise 75 *Wireless*; catalogue is USB-C wired
+hyperx-alloy-rise-75	jarir	right	Alloy Rise 75%, Wired — same SKU, discounted
+hyperx-alloy-rise-75	amazon	right	Alloy Rise 75 wired; the 1288.62 is an inflated marketplace price
+razer-iskur-v2	jarir	wrong	Iskur V2 X is the cheaper model
+hyperx-cloud-iii-wireless	jarir	wrong	Cloud Jet is a different sub-line
+hyperx-cloud-iii-wireless	noon	wrong	Cloud Flight 2 is a different sub-line
+samsung-qn900d-75	amazon	wrong	QN900C (2023)
+samsung-qn900d-75	jarir	wrong	QN1EF, and 4K not 8K
+samsung-qn900d-75	noon	wrong	QA75QN990F (2025 flagship)
+samsung-qn90d-75	amazon	wrong	QN1EF
+samsung-qn90d-75	jarir	wrong	QN1EF
+samsung-qn90d-65	amazon	wrong	QN1EF
+samsung-qn90d-65	jarir	wrong	QN1EF
+samsung-qn90d-65	noon	wrong	QA65QN1EF
+samsung-s90d-65-oled	amazon	wrong	S90F (2025)
+samsung-s90d-65-oled	jarir	right	S90D stated in the title
+samsung-s90d-65-oled	noon	wrong	QA65S85F
+samsung-s90d-55-oled	amazon	wrong	S85F
+samsung-s90d-55-oled	jarir	wrong	S85F
+samsung-s90d-55-oled	noon	wrong	Model Year 2026 panel, not S90D
+samsung-q60d-55	amazon	wrong	55E7Q — not a Samsung model code
+samsung-q60d-55	jarir	wrong	Haier H6F — wrong brand entirely
+samsung-q60d-55	noon	wrong	QA55QEF1A (2025)
+samsung-cu8000-50	amazon	right	UA50U8000H — Amazon truncates the CU8000 regional code
+samsung-cu8000-50	noon	right	UA50U8000H
+hisense-u8n-65	jarir	wrong	E8Q is not U8N
+hisense-u8n-65	noon	wrong	65U7N is not 65U8N
+hisense-u7n-55	noon	wrong	55Q7N is not 55U7N
+hisense-a6n-43	noon	right	43A61N is the A6N; the matcher over-rejects it (known)
+benq-gw2790-27	jarir	right	BenQ GW2790 stated in the title; the matcher over-rejects it
+lg-s90tr-soundbar	amazon	wrong	7.1.4ch / 740W is the S95TR, not the 7.1.3ch S90TR
+canon-eos-r6-ii-body	jarir	wrong	body-only query answered with a 24-105mm kit
+iphone-16-256	amazon	variant	128 GB unit, labelled
+iphone-16e-128	amazon	variant	256 GB unit, labelled
+iphone-16-pro-max-512	noon	variant	256GB unit, labelled
+ipad-pro-13-m4-256	jarir	variant	1 TB unit, labelled

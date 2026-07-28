@@ -17,8 +17,9 @@ export function device(
   specs: Specs,
   keywords: string[] = [],
   model?: string,
+  baseModel = "",
 ): Product {
-  return { id, name, nameAr, brand, category, type, family: "device", basePrice, specs, keywords, model };
+  return { id, name, nameAr, brand, category, type, family: "device", basePrice, specs, keywords, model, baseModel };
 }
 
 /**
@@ -36,6 +37,7 @@ export function accessory(
   specs: Specs,
   keywords: string[] = [],
   fits: string[] = [],
+  baseModel = "",
 ): Product {
   return {
     id,
@@ -49,5 +51,6 @@ export function accessory(
     specs,
     keywords,
     fits,
+    baseModel,
   };
 }

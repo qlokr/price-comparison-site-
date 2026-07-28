@@ -76,6 +76,10 @@ export async function GET(request: NextRequest) {
    * so it falls back to `selectBest`'s reference-free outlier guard.
    */
   let referencePrice: number | undefined;
+  /** The product's one required token — see `explainMatch`. `?q=` has none. */
+  let baseModel: string | undefined;
+  /** Catalogue category, for the per-category price floor. */
+  let category: string | undefined;
 
   if (!query && !productId) {
     return NextResponse.json(
@@ -96,6 +100,8 @@ export async function GET(request: NextRequest) {
     }
     query = product.product.name;
     referencePrice = product.product.basePrice;
+    baseModel = product.product.baseModel;
+    category = product.product.category;
     // Known SKUs switch each store to the exact product-page path.
     skus = STORE_SKUS[productId] ?? {};
   }
@@ -189,6 +195,8 @@ export async function GET(request: NextRequest) {
             force,
             skus,
             referencePrice,
+            baseModel,
+            category,
             signal: abort.signal,
             onResult: (result) => send({ type: "result", result }),
           });

@@ -626,8 +626,8 @@ shipped, and every one produces an empty cell when it over-fires — the corpus 
 what tells those two apart before a shopper does. CHURN is noise unless it is
 large, in which case a rule is firing for a reason nobody intended.
 
-20 cases are wrong in the current snapshot, down from 63, and that is the
-honest baseline rather than a target. **All 20 are sibling pairs the matcher
+12 cases are wrong in the current snapshot, down from 63, and that is the
+honest baseline rather than a target. **All 12 are sibling pairs the matcher
 still conflates; no product fails to match itself.** That asymmetry is
 deliberate — a self-reject is an empty cell on a product four stores sell, and
 those are worth fixing on sight; a sibling conflation is a wrong price and
@@ -764,6 +764,84 @@ titles, and the matcher still has to handle that.
 Arabic *letter names* (اكس = X, اس = S, جي = G) are deliberately not mapped:
 «اس» is S or Es depending on the product, and a wrong expansion is worse than a
 passed-through token.
+
+### One token is a requirement, not a score
+
+`Product.baseModel` is the single token that must appear in a store's title —
+`playstation`, `iphone`, `macbook` — and it is the answer to a failure the
+score could not catch. Amazon sold `Sony PlayStation 5 Pro 2TB` a **portable
+SSD** at 827.99 SAR: the capacity agreed (both 2TB), `Pro` came from
+"Macbook/**Pro**/Air", the brand was free, and the one absent token was the one
+naming the product. Coverage 0.75, comfortably over `SEARCH_MIN_SCORE`.
+
+Deliberately **not** "every query token must be present" — that was measured
+and manufactures empty cells, and Amazon states the brand in a separate field
+rather than the title. Exactly one token is promoted; capacity, qualifiers and
+generation stay conflict rules.
+
+Explicit per product rather than derived, because derivation gets it wrong in
+ways only a human notices: `ULED` is a panel technology, not a model, and
+`Xiaomi 15` has no such token at all. **46 of 658 carry no requirement** and
+that is correct — a name that is a brand plus a number cannot have one, and
+inventing one rejects the product's own listings. Any alias or Arabic form
+satisfies it, so «بلايستيشن» counts. Cost measured before shipping: **0
+self-match failures, 0 covered cells lost**, corpus 20 → 12.
+
+### The floor is per category above a certain price
+
+The global 0.25 stays — correct matches reach 2.00× and 4.01×, so a lower
+universal floor starts rejecting real bargains, and there can be no ceiling for
+the same reason. But 0.25 is far too permissive for a console: the SSD above
+came to **0.25098**, clearing by 0.00098.
+
+`CATEGORY_PRICE_FLOOR` derives each value as **0.75 × the lowest ratio a
+*genuine* match reached in that category**, so there is a stated margin under
+the worst real observation rather than a number picked by feel. Exclude wrong
+matches from that derivation or it calibrates on the defect — `tablets` reads a
+0.245 minimum, and that row is a USB stick answering a Fire HD.
+
+### `for` splits a title, and the query says which half matters
+
+`Sony **Disc Drive** for PlayStation 5 Digital Edition` and `Sony **DualSense
+Wireless Controller** For PlayStation 5` are the same shape, and one is an
+accessory. Position, window size and marker lists were all tried; every one of
+them rejects the DualSense, which is a real cached cell. What separates them is
+the *query*: are the words identifying it before the `for` (this is the
+product) or after it (this is something for it). `looksLikeCompatibilityItem`
+takes the query tokens for exactly this.
+
+The edition words moved with it. `digital`/`disc` reject only in the **absent**
+direction now — a query naming an edition still requires it — because a store
+names the edition even where only one exists. There is no disc PS5 Pro, yet
+Jarir writes `PlayStation 5 Pro (DIG)`, and reading that as an unrequested
+qualifier rejected the genuine console at 3,799 SAR.
+
+### Two regressions this file should have predicted
+
+**A sub-brand is not a brand.** `BRAND_PARENTS` was linked into the global
+`tokenVariants` map so the brand rule could see `playstation` as `sony`. Two
+things followed that nobody intended: `coverage()` auto-satisfies any token
+whose variants include a brand, so `playstation` became **free** and the SSD's
+score went 0.75 → 1.00; and `PRODUCT_LINES` groups are built through
+`tokenVariants` too, so `sony` leaked into the console line group. The parent
+mapping is now applied **inside the brand rule only** (`brandOf`), and
+`BRAND_PARENTS` keys are excluded from the coverage free pass.
+
+**`toLatinQuery` normalised Latin words.** `normalize` maps every
+non-alphanumeric run to a space, which deleted the one mark that names a model:
+`Samsung Galaxy S25+ 256GB` went out as `samsung galaxy s25 256gb`, the store
+answered with the S25, and the matcher correctly rejected every row for a
+missing `plus` — a guaranteed empty cell on **16 products**. A Latin word now
+goes out verbatim; only Arabic is rewritten.
+
+### noon extracts 15 rows from a 50-row page
+
+`extractNoonProducts` keys names off the `ld+json` `ItemList`, and noon puts
+only ~15 products there while rendering 50 `data-qa="plp-product-box"` blocks.
+Everything past the structured data is invisible, so **noon can never return
+more than ~15 candidates per search** however many it displays. Found while
+reconciling a browser view against the scraper; not fixed here, because reading
+titles from the DOM changes what noon can match and wants measuring on its own.
 
 ### Knowingly unfixed
 

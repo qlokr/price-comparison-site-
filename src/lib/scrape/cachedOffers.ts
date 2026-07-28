@@ -56,7 +56,9 @@ function readBudgetMs(): number {
 
 function toOffer(product: Product, storeId: (typeof STORE_IDS)[number], hit: CacheLookup | null): StoreOffer {
   const offer = hit?.entry.offer;
-  if (!offer) return { storeId, available: false };
+  // A cache entry with no offer means the store was asked and had nothing;
+  // no entry at all means nobody has looked yet.
+  if (!offer) return { storeId, available: false, checked: hit != null };
 
   return {
     storeId,

@@ -69,8 +69,16 @@ interface Row {
 
 function snapshot(): Row[] {
   const rows: Row[] = [];
-  const push = (key: string, expect: Row["expect"], query: string, listing: string) => {
-    const result = scoreMatch(query, listing);
+  const push = (
+    key: string,
+    expect: Row["expect"],
+    query: string,
+    listing: string,
+    baseModel?: string,
+  ) => {
+    // The required token is part of the verdict, so the corpus must pass it or
+    // it would snapshot a matcher the app never runs.
+    const result = scoreMatch(query, listing, true, baseModel);
     rows.push({
       key,
       expect,
@@ -82,9 +90,9 @@ function snapshot(): Row[] {
   };
 
   for (const product of PRODUCTS) {
-    push(`${product.id}|self`, "accept", product.name, `${product.name} ${STORE_SUFFIX}`);
+    push(`${product.id}|self`, "accept", product.name, `${product.name} ${STORE_SUFFIX}`, product.baseModel);
     const peer = sibling(product, PRODUCTS);
-    if (peer) push(`${product.id}|sibling:${peer.id}`, "reject", product.name, peer.name);
+    if (peer) push(`${product.id}|sibling:${peer.id}`, "reject", product.name, peer.name, product.baseModel);
   }
   return rows;
 }
