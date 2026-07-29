@@ -23,7 +23,7 @@
 import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { readManyPrices } from "../src/lib/scrape/priceCache.ts";
-import { scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
 
 /**
  * Hand-classified ground truth, so "wrong-match rate" is measured against a
@@ -62,7 +62,19 @@ for (const [index, hit] of hits.entries()) {
   const { storeId, query } = pairs[index];
   const product = byProduct.get(query)!;
   const offer = hit.entry.offer;
-  const result = scoreMatch(query, offer.name, offer.exactVariant !== false, product.baseModel);
+  /**
+   * The pass the *category* now permits, not the one this entry was cached
+   * under. A components cell stored with `exactVariant: false` could no longer
+   * be produced — `capacityPasses` withholds the relaxed pass there — so
+   * re-matching it as relaxed would report a cell the pipeline cannot create.
+   */
+  const relaxable = capacityPasses(product.category).includes(false);
+  const result = scoreMatch(
+    query,
+    offer.name,
+    relaxable ? offer.exactVariant !== false : true,
+    product.baseModel,
+  );
   const verdict = truth.get(`${product.id}|${storeId}`) ?? "right";
   const bucket = (result.reject ? "held" : "shown") + verdict[0].toUpperCase() + verdict.slice(1);
   tally[bucket as keyof typeof tally] += 1;

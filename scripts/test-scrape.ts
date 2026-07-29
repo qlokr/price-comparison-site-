@@ -296,6 +296,47 @@ check(
   null,
 );
 
+/**
+ * …and on a graphics card the memory size **is** the model, so there is no
+ * second pass to fall back to.
+ *
+ * noon's `Palit GeForce RTX 5060 Ti Dual 8GB` reached the UI at 2,150 against a
+ * 16GB query, labelled «سعة مختلفة: 8GB» — a label that reads like a colour
+ * choice for what is a different card at a different price. CLAUDE.md already
+ * requires that an RTX 4070 listing never answer an RTX 4060 query; VRAM
+ * carries the same weight, so `capacityPasses` withholds the relaxed pass for
+ * `components` and the exact-pass capacity conflict stands.
+ *
+ * `storage` keeps both passes on purpose: all four cached SSD cells state the
+ * capacity they were asked for, so there is no observed defect, and a drive
+ * whose page lists the 2TB is the MacBook case again.
+ */
+const gpu8gb = amz("Palit GeForce RTX 5060 Ti Dual 8GB GDDR7 Graphics Card, Blackwell, 4608 CUDA Cores", "2,150");
+check(
+  "a components query gets no relaxed capacity pass",
+  parseSearchHtml(gpu8gb, A, "NVIDIA GeForce RTX 5060 Ti 16GB Graphics Card", 2199, "geforce", "components"),
+  null,
+);
+check(
+  "…and the same row still answers its own capacity",
+  parseSearchHtml(gpu8gb, A, "NVIDIA GeForce RTX 5060 Ti 8GB Graphics Card", 1899, "geforce", "components")?.price,
+  2150,
+);
+check(
+  "storage keeps the relaxed pass",
+  parseSearchHtml(
+    amz("Kingston NV3 2TB M.2 2280 NVMe Internal SSD, Up to 6000MB/s Read", "899"),
+    A,
+    "Kingston NV3 1TB NVMe SSD",
+    249,
+    // No `baseModel`: `NV3` tokenises to `nv` + `3`, so there is no single token
+    // to require — the same reason 48 catalogue products carry none.
+    undefined,
+    "storage",
+  )?.exactVariant,
+  false,
+);
+
 // --- compatibility-marker guard --------------------------------------------
 // Real amazon.sa rows for "MacBook Air 13 M3". The page is *entirely*
 // accessories — Amazon.sa no longer stocks that laptop — so every one of these

@@ -1787,6 +1787,32 @@ export function pickFromCandidates(
   return explainSelection(rows, config, query, referencePrice, baseModel, category).chosen;
 }
 
+/**
+ * Which capacity passes a category gets.
+ *
+ * The relaxed pass exists because a 256GB MacBook Air got *no price at all*
+ * when the store's page happened to list the 512GB — the product is plainly
+ * there, and a labelled approximation beats an empty cell. That reasoning holds
+ * wherever capacity is a secondary attribute of a named model.
+ *
+ * It inverts for a graphics card, where the memory size **is** the model.
+ * `RTX 5060 Ti 16GB` and `RTX 5060 Ti 8GB` are separate SKUs with different
+ * performance and a different price, and noon's `Palit RTX 5060 Ti Dual 8GB` at
+ * 2,150 reached the UI labelled «سعة مختلفة: 8GB» against a 16GB query — a
+ * label that reads like a colour choice for something that is a different card.
+ * Rejecting on the exact pass is the honest answer, and CLAUDE.md's own rule
+ * applies: an RTX 4070 listing must never answer an RTX 4060 query, and VRAM
+ * carries the same weight.
+ *
+ * `storage` is deliberately **not** listed, on evidence rather than taste: all
+ * four cached SSD cells state the queried capacity, so there is no observed
+ * defect to fix, and a drive whose page lists the 2TB is the MacBook case again.
+ * Add it if a wrong cell ever shows up, not before.
+ */
+export function capacityPasses(category?: string): boolean[] {
+  return category === "components" ? [true] : [true, false];
+}
+
 /** One row's fate, whether it survived to compete or not. */
 export interface CandidateVerdict {
   name: string;
@@ -1933,7 +1959,7 @@ export function explainSelection(
 
   // Exact configuration first, then the same model in another one. Within each
   // pass `selectBest` ranks by match quality and breaks ties on price.
-  for (const requireCapacity of [true, false]) {
+  for (const requireCapacity of capacityPasses(category)) {
     const built = rows.map((row) => build(row, requireCapacity));
     const scored = built.flatMap(({ entry }) => (entry ? [entry] : []));
 
