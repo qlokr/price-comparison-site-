@@ -310,7 +310,16 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
       url:
         "https://ac.cnstrc.com/search/{query}?key=key_KcSYfmQTEwRpBnd9" +
         "&i=price-compare-sa&s=1&c=ciojs-client-2.60.0" +
-        "&num_results_per_page=12&section=Products",
+        // 50, not 12. The third cap of this shape found in this codebase, after
+        // noon's hard-coded 16 and amazon's `items.slice(0, 12)`, and the same
+        // failure: Jarir returned 12 rows for `HyperX Cloud III Wireless
+        // Headset` and every one was a different HyperX model, so the cell read
+        // as "store does not carry it" when the window was simply too narrow to
+        // say. 12 rows is 42 KB of JSON; 50 is still a fraction of the 1.2 MB
+        // amazon serves, and each extra row costs one `scoreMatch` over pure
+        // functions. Matches noon's page size so the three stores are compared
+        // over the same depth.
+        "&num_results_per_page=50&section=Products",
       extract: (payload) => {
         const results = (payload as { response?: { results?: unknown[] } })?.response?.results;
         if (!Array.isArray(results)) return [];

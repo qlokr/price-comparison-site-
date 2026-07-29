@@ -583,6 +583,71 @@ CHURN=0 — a change worth five wrong rows on one real noon page, completely
 invisible. This is the clearest example yet of why the real cells are the
 headline.
 
+### A letter that is really half a brand name
+
+Jarir sells the wheel as `Logitech **G** Driving Force G29 Racing Wheel`.
+`standaloneLetters` read that lone `g` as a model designator the query never
+asked for — the catalogue spells the model `G29`, fused, so it carries no
+standalone letter of its own and *any* letter the store prints is extra. A real
+product at 1,099 SAR, reported as «لم يُعثر على المنتج».
+
+**628 of 657 catalogue names have no standalone letter**, so this rejected
+against every store that prints a lettered sub-brand, not one product. A
+standalone letter is now ignored when the word immediately before it is a brand
+token — the `isBrandPhrase` shape, one position wide. `Xbox Series X`,
+`Cloud III S` and `Iskur V2 X` all keep their letters, and all three are pinned.
+
+A deliberate audit of all 108 brands found only three whose own name contains a
+lone letter or a qualifier: `8BitDo`, `G.SKILL` and `Western Digital`. None is
+reachable — `digital` would be a model qualifier, but every WD catalogue name
+is written `WD Blue SN580`, so the brand word never enters a query.
+
+### Roman numerals are a generation
+
+One live amazon.sa page answered `Sony Alpha a7 IV Body` with **four** separate
+`Alpha a7 III` rows. `iii` is an ordinary token: its absence cost 0.20 of
+coverage and no rule called it a conflict. `modelSuffixes` needs digits,
+`numberSlots` needs digits, and the head-slot rule only reaches pairs whose head
+the catalogue derives — `cloud:iii` works, `a7:iv` does not.
+
+`romanGenerations()` compares `ii`/`iii`/`iv`/`vi`… as a conflict field. Fires
+only when the **query** states one, so a store spelling the generation as a
+digit, or omitting it, stays silent. **Multi-character numerals only**: `i`, `v`
+and `x` alone are designators far more often than numbers (`Xbox Series X`,
+`Iskur V2 X`, `Core i5`) and `standaloneLetters` owns those.
+
+Nothing here is language-specific, and that is the point — a numeral is Latin in
+an Arabic title too, so this needed no vocabulary entry. An Arabic listing
+writing «مارك 4» states no numeral and is silent, which is the correct outcome
+rather than a fifth patch to `TRANSLITERATIONS`.
+
+### The third candidate cap, and the one that must stay
+
+Jarir's search asked for `num_results_per_page=**12**`, the same shape as noon's
+hard-coded 16. `HyperX Cloud III Wireless Headset` returned 12 rows, all of them
+other HyperX models, and the cell read as "Jarir does not carry it". At 50 rows
+Jarir returns **13**, and row 13 is the product at 399 SAR. It sat one row past
+the window. The wired Cloud III at 349 is row 3, so the connectivity rule is
+what keeps the cheaper wrong row from winning now that the window is wide
+enough.
+
+**Amazon's `items.slice(0, 12)` is the third instance and it stays.** Measured
+on a 48-row capture: the cap currently hides exactly one accepted row, and that
+row is `Alpha a7R IV` — a *wrong* match at 1.00. Raising it would import a wrong
+price. The cap is compensating for a real hole: `modelSuffixes` needs a word
+boundary before the digits, so it fires on `7R` and never on `a7R`. Fix the hole
+first; the cap is safe to raise after.
+
+### Price sanity has no reference on the raw `?q=` path
+
+`explainPriceSanity` needs `basePrice`, which only the `?p=` path supplies. That
+gap is **API-only**: `PriceSection.tsx` builds every request as
+`{ p: product.id, stream: "1" }`, so no user-reachable path omits it. It matters
+because price sanity is what stops the newly-admitted `Logitech G Driving Force
+G29 **Shifter**` at 249 SAR — 0.166× the reference — from taking the badge from
+the real 1,099 wheel. The accessory word that would also catch it sits after the
+first comma, outside the identity prefix.
+
 ### A qualifier that is really half a brand name
 
 OnePlus is «ون بلس» in Arabic. Two tokens, and the second **is** `plus`, so

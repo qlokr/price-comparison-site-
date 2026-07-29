@@ -738,6 +738,74 @@ check(
     true,
   );
 
+  /**
+   * A lone letter that is half a brand name, not a model designator.
+   *
+   * Jarir sells the wheel as `Logitech G Driving Force G29 …`. The query spells
+   * the model `G29`, fused, so it has no standalone letter of its own and the
+   * listing's `g` read as one the shopper never asked for — a real product at
+   * 1,099 SAR with no price. 628 of 657 catalogue names carry no standalone
+   * letter, so this fired against every store that prints a lettered sub-brand.
+   */
+  check(
+    "«Logitech G» is a brand, not a model letter",
+    isPlausibleMatch(
+      "Logitech G29 Driving Force Racing Wheel",
+      "Logitech G Driving Force G29 Racing Wheel + Pedals, Wired, for PC/PlayStation 5/PlayStation 4, Black",
+    ),
+    true,
+  );
+  // ...and the three shapes where a lone letter really is the model. Widening
+  // the exemption past "directly after the brand" breaks all of these.
+  check(
+    "Xbox Series X still refuses the Series S",
+    isPlausibleMatch("Microsoft Xbox Series X 1TB", "Microsoft Xbox Series S 512GB Console White"),
+    false,
+  );
+  check(
+    "Cloud III still refuses the Cloud III S",
+    isPlausibleMatch(
+      "HyperX Cloud III Wireless Headset",
+      "HyperX Cloud III S Wireless Gaming Headset, Bluetooth/Wireless, USB",
+    ),
+    false,
+  );
+
+  /**
+   * Roman numerals are a generation, and nothing compared them.
+   *
+   * One live amazon.sa page answered `Sony Alpha a7 IV Body` with four separate
+   * `Alpha a7 III` rows: `iii` is an ordinary token, so its absence cost 0.20 of
+   * coverage and no rule called it a conflict.
+   */
+  check(
+    "an a7 III cannot answer an a7 IV query",
+    isPlausibleMatch("Sony Alpha a7 IV Body", "Alpha a7 III Mirrorless Digital Camera (Body Only)"),
+    false,
+  );
+  check(
+    "the real a7 IV still matches",
+    isPlausibleMatch(
+      "Sony Alpha a7 IV Body",
+      "Alpha 7 IV Full-frame Mirrorless Interchangeable Lens Camera Body Only Black",
+    ),
+    true,
+  );
+  // Absence is silence: a store spelling the generation as a digit states no
+  // numeral, and must not be rejected for it. This is also the reason the rule
+  // needs no Arabic vocabulary — a numeral is Latin in every title.
+  check(
+    "a listing stating no numeral is not rejected for it",
+    isPlausibleMatch("Sony Alpha a7 IV Body", "Sony Alpha a7 Camera Body Black"),
+    true,
+  );
+  // Single letters stay out: they are designators far more often than numbers.
+  check(
+    "Series X is not roman ten",
+    isPlausibleMatch("Microsoft Xbox Series X 1TB", "Microsoft Xbox Series X 1TB Console Black"),
+    true,
+  );
+
   // Suffix conflicts, both directions.
   check(
     "base model rejected for an e query",

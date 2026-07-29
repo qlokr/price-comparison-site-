@@ -1575,6 +1575,31 @@ export function modelCodes(name: string): ModelCode[] {
 
 const INTERFACE_WORDS = new Set(["usb", "type", "نوع", "hdmi", "displayport"]);
 
+/**
+ * Generation numerals, which nothing compared until now.
+ *
+ * `Sony Alpha a7 IV Body` accepted `Alpha a7 III Mirrorless Digital Camera
+ * (Body Only)` — four such rows on one live amazon.sa page — because `iv` and
+ * `iii` are ordinary tokens: a missing one costs 0.20 of coverage and no rule
+ * calls it a conflict. `modelSuffixes` never sees them (it needs digits),
+ * `numberSlots` never sees them (they are not digits either), and the head-slot
+ * rule only reaches the pairs whose head the catalogue happens to derive —
+ * `cloud:iii` works, `a7:iv` does not.
+ *
+ * **Multi-character numerals only.** `i`, `v` and `x` alone are model
+ * designators far more often than they are numbers — `Xbox Series X`,
+ * `Iskur V2 X`, `Core i5` — and `standaloneLetters` already owns that job.
+ * Nothing here is language-specific: a numeral is Latin in every store's
+ * Arabic title too, and an Arabic listing writing «مارك 4» simply states no
+ * numeral and stays silent, which is the correct outcome rather than a
+ * vocabulary entry.
+ */
+const ROMAN_GENERATIONS = new Set(["ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii"]);
+
+export function romanGenerations(tokens: string[]): Set<string> {
+  return new Set(tokens.filter((token) => ROMAN_GENERATIONS.has(token)));
+}
+
 export function standaloneLetters(name: string): Set<string> {
   const found = new Set<string>();
   /**
@@ -1605,6 +1630,25 @@ export function standaloneLetters(name: string): Set<string> {
      * own charger against its own listing.
      */
     if (INTERFACE_WORDS.has(words[i - 1] ?? "")) continue;
+    /**
+     * ...and not the letter half of a brand name. Logitech's gaming line is
+     * written **`Logitech G`** by the store that sells it: Jarir lists the wheel
+     * as `Logitech G Driving Force G29 Racing Wheel + Pedals`, and that lone `g`
+     * read as a designator the query never asked for — the query spells the
+     * model `G29`, fused, so it has no standalone letter of its own and *any*
+     * letter is extra. A real product at 1,099 SAR, rejected.
+     *
+     * 628 of 657 catalogue names carry no standalone letter, so this rejects
+     * against every store that prints a lettered sub-brand, not just this one.
+     * Same shape as `isBrandPhrase` for «ون بلس» and `isChipSuffix` for `A17
+     * Pro`: a token that is a genuine designator everywhere except directly
+     * after the brand that owns it.
+     *
+     * Narrow on purpose — only the word *immediately* before. `Xbox Series X`
+     * keeps its `X` (preceded by `series`), `Cloud III S` keeps its `S`, and
+     * `Razer Iskur V2 X` keeps both.
+     */
+    if (BRAND_TOKENS.has(words[i - 1] ?? "")) continue;
     found.add(words[i]);
   }
   return found;

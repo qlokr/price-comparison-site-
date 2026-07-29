@@ -30,6 +30,7 @@ import {
   networkTokenIndexes,
   NOISE_TOKENS,
   numberSlots,
+  romanGenerations,
   wordSlots,
   catalogueProduct,
   connectivityAxis,
@@ -981,6 +982,27 @@ export function explainMatch(
     const offered = listingSlots.get(slot);
     if (offered && ![...wanted].some((number) => offered.has(number))) {
       return `generation: listing says ${slot} ${[...offered].join("/")}, query wants ${slot} ${[...wanted].join("/")}`;
+    }
+  }
+
+  /**
+   * The same comparison, on numerals the digit rules cannot see.
+   *
+   * `Sony Alpha a7 IV Body` accepted four separate `Alpha a7 III` rows on one
+   * live page: `iii` is just a token, so its absence cost coverage 0.20 and
+   * nothing called it a conflict. The head-slot rule catches `cloud:iii` only
+   * because the catalogue happens to derive `cloud` as a head; `a7` is not one.
+   *
+   * Fires only when the **query** states a numeral — absence stays silence, so
+   * a store spelling the generation as a digit, or omitting it, says nothing.
+   * Several on one side is an accessory listing every model it fits, so any
+   * overlap is agreement.
+   */
+  const queryNumerals = romanGenerations(tokens);
+  if (queryNumerals.size > 0) {
+    const listingNumerals = romanGenerations(identityTokens);
+    if (listingNumerals.size > 0 && ![...queryNumerals].some((n) => listingNumerals.has(n))) {
+      return `generation-numeral: listing says ${[...listingNumerals].join("/")}, query wants ${[...queryNumerals].join("/")}`;
     }
   }
 
