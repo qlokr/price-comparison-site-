@@ -63,8 +63,39 @@ export function isComparableOffer(offer: {
   inStock?: boolean;
   exactVariant?: boolean;
   condition?: "refurbished";
+  confidence?: "high" | "medium" | "low";
 }): boolean {
-  return offer.inStock !== false && offer.exactVariant !== false && offer.condition === undefined;
+  return (
+    offer.inStock !== false &&
+    offer.exactVariant !== false &&
+    offer.condition === undefined &&
+    /**
+     * Only a `high`-confidence row may take the badge or enter the delta.
+     *
+     * Same argument as the variant rule above, one field over: «السعر الأرخص» is
+     * a claim that this is the cheapest price *for this product*, and a row we
+     * have labelled «تطابق محتمل» has not established that it is this product.
+     * A `medium` row is still displayed — it is a real price and probably the
+     * right one — it simply cannot be the headline.
+     *
+     * `undefined` counts as high so nothing regresses for an offer built before
+     * the field existed; `cachedOffers` recomputes it for cached entries, so in
+     * practice only a freshly built offer can reach here without one.
+     */
+    (offer.confidence ?? "high") === "high"
+  );
+}
+
+/**
+ * Whether a price may be shown at all.
+ *
+ * `low` confidence means the listing never confirmed the product line, so the
+ * number cannot be attributed to what the shopper asked for. The card renders
+ * «لم نتمكن من تأكيد المنتج» and a link to the store's own search instead —
+ * withholding beats guessing, and offering the search keeps the shopper moving.
+ */
+export function isShowableOffer(offer: { confidence?: "high" | "medium" | "low" }): boolean {
+  return (offer.confidence ?? "high") !== "low";
 }
 
 export function withOffers(product: Product, offers: StoreOffer[] = emptyOffers()): ProductWithOffers {

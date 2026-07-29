@@ -1,6 +1,6 @@
 import { PriceBlock } from "./PriceBlock";
 import { formatDelivery, formatPrice, formatRelativeTime, formatReviews } from "@/lib/format";
-import { isComparableOffer } from "@/lib/pricing";
+import { isComparableOffer, isShowableOffer } from "@/lib/pricing";
 import { buildGoHref } from "@/lib/links";
 import { getStore } from "@/lib/stores";
 import type { StoreOffer } from "@/lib/types";
@@ -39,16 +39,22 @@ export function OfferNotes({
   variantCapacity,
   condition,
   inStock,
+  confidence,
 }: {
   exactVariant?: boolean;
   variantCapacity?: string;
   condition?: "refurbished";
   inStock?: boolean;
+  confidence?: "high" | "medium" | "low";
 }) {
   const note = "mt-2 rounded-lg bg-amber-100 px-2 py-1 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
 
   return (
     <>
+      {/* The store's title left one identity field unstated — most often the
+          brand, which amazon puts in a separate field. The price is real and
+          probably right, so it is shown; it just cannot be the headline. */}
+      {confidence === "medium" && <p className={note}>تطابق محتمل</p>}
       {condition === "refurbished" && (
         <p className={note}>مجدد — ليس جهازاً جديداً</p>
       )}
@@ -64,12 +70,58 @@ export function OfferNotes({
 }
 
 /**
+ * A price we found but cannot attribute, and the reason it is not a blank cell.
+ *
+ * «لم نتمكن من تأكيد المنتج» and «غير متوفر» are different facts and must not
+ * look alike: one says the store has nothing, the other says the store has
+ * something we are not confident is the right thing. A shopper should never have
+ * to wonder whether we looked. So this card states that we did, withholds the
+ * number, and hands over the store's **own search** for the product — the one
+ * action that resolves the doubt.
+ *
+ * The link deliberately omits `productId`, so `/go/<store>` resolves to a search
+ * rather than to a product page we are not sure about.
+ */
+export function UnconfirmedCard({
+  storeId,
+  query,
+}: {
+  storeId: StoreOffer["storeId"];
+  query: string;
+}) {
+  const store = getStore(storeId);
+  return (
+    <div className="flex h-full flex-col rounded-2xl border border-amber-300/70 bg-amber-50/60 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+      <StoreBadge name={store.nameAr} color={store.color} onColor={store.onColor} initials={store.initials} />
+      <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
+        <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+          لم نتمكن من تأكيد المنتج
+        </span>
+        <span className="mt-1 text-xs text-muted">النتيجة لا تطابق المواصفات بثقة كافية</span>
+      </div>
+      <a
+        href={buildGoHref({ storeId, query })}
+        target="_blank"
+        rel="nofollow sponsored noopener"
+        className="mt-3 block rounded-xl border border-amber-400/70 px-3 py-2.5 text-center text-xs font-bold transition hover:bg-amber-100/70 dark:hover:bg-amber-500/20"
+      >
+        ابحث في {store.nameAr}
+      </a>
+    </div>
+  );
+}
+
+/**
  * One store's column in the comparison. Rendered for all four stores on every
  * product: a store that does not carry the item shows "غير متوفر" rather than
  * disappearing, so the shopper can see the gap is real and not missing data.
  */
 export function StoreCard({ offer, query, productId, isCheapest, cheapestTotal, mounted }: StoreCardProps) {
   const store = getStore(offer.storeId);
+
+  if (offer.available && !isShowableOffer(offer)) {
+    return <UnconfirmedCard storeId={offer.storeId} query={query} />;
+  }
 
   if (!offer.available) {
     return (
@@ -163,6 +215,7 @@ export function StoreCard({ offer, query, productId, isCheapest, cheapestTotal, 
         variantCapacity={offer.variantCapacity}
         condition={offer.condition}
         inStock={offer.inStock}
+        confidence={offer.confidence}
       />
 
       <a

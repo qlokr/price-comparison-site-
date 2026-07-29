@@ -18,7 +18,7 @@ import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
 import { conditionMarker, cpuFamily, extractComponents, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
-import { isComparableOffer, withOffers } from "../src/lib/pricing.ts";
+import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
 
 let pass = 0;
@@ -2614,6 +2614,67 @@ for (const [query, listing] of [
 ] as const) {
   check(`connectivity silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
 }
+
+// --- confidence, and the right to withhold ----------------------------------
+/**
+ * Confidence counts identity fields the listing **positively stated**, which is
+ * a different question from how much of the query's wording it echoed. A long
+ * marketing title inflates a coverage score without confirming anything.
+ *
+ * The two calibrations that mattered, both found by measuring against the 84
+ * real cached cells rather than by reasoning:
+ *
+ *  • **Amazon states the brand in a separate field.** `Galaxy S25 Cell Phone,
+ *    128GB AI Smartphone` names no Samsung, so asking the title for the brand
+ *    marked most of one store unconfirmed — 13 of 43 badge-eligible rows, every
+ *    one a correct match. A line word the catalogue only uses under one brand
+ *    (`galaxy`, `airpods`, `ornata`) answers it instead.
+ *  • **`n/a` is not `unstated`.** `numberSlots` skips component tokens, so an
+ *    `RTX 4070` or an `M4` never reaches a slot and `code` was permanently
+ *    unstated for every graphics card and every Apple-silicon laptop. Nine
+ *    correct cells were withheld on that basis alone.
+ */
+for (const [query, listing, want] of [
+  // Brand from the line word, generation confirmed → high.
+  ["Samsung Galaxy S25 128GB", "Galaxy S25 Cell Phone, 128GB AI Smartphone, Unlocked Android, Navy", "high"],
+  // Component agreement counts as a code. The real cached amazon title, which
+  // names no brand — an `MSI`-branded row is *rejected* here, because the query
+  // is about a component vendor and `COMPONENT_VENDORS` makes that a conflict.
+  // Quoted in full deliberately. Cutting it at "…TORX Fan 4.0" drops the
+  // trailing "Graphics Card" and the row then fails `no-identity` — the third
+  // time in this task that a truncated title invented a defect.
+  [
+    "NVIDIA GeForce RTX 4070 12GB Graphics Card",
+    "Gaming GeForce RTX 4070 12GB GDRR6X 192-Bit HDMI/DP Nvlink TORX Fan 4.0 Ada Lovelace Architecture Graphics Card (RTX 4070 Ventus 3X 12G OC)",
+    "medium",
+  ],
+  // Arabic title, brand and generation both stated.
+  ["Samsung Galaxy S25 128GB", "سامسونج جالكسي S25 ثنائي الشريحة 128 جيجابايت", "high"],
+  // A product whose identity is words only states no code — `n/a`, not missing.
+  ["Bose Ultra Open Earbuds", "Bose Ultra Open Earbuds, Bluetooth, USB-C, Built-in Microphone, Black", "high"],
+] as const) {
+  check(
+    `confidence ${want}: "${listing.slice(0, 40)}"`,
+    scoreMatch(query, listing, true).confidence,
+    want,
+  );
+}
+
+/**
+ * The badge and the delta are computed over `high` only, and a `low` row shows
+ * no price at all. `isComparableOffer` is the single predicate both grids use —
+ * two copies is how they end up disagreeing about which card is green.
+ */
+check("a medium offer cannot take the cheapest badge", isComparableOffer({ confidence: "medium" }), false);
+check("a low offer cannot take the cheapest badge", isComparableOffer({ confidence: "low" }), false);
+check("a high offer can", isComparableOffer({ confidence: "high" }), true);
+check(
+  "an offer cached before the field existed still competes",
+  isComparableOffer({}),
+  true,
+);
+check("a low offer is not shown at all", isShowableOffer({ confidence: "low" }), false);
+check("a medium offer is shown", isShowableOffer({ confidence: "medium" }), true);
 
 console.log(`
 ${pass} passed, ${fail} failed`);

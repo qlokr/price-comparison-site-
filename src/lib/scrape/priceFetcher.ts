@@ -25,6 +25,7 @@ import {
   modelCodes,
   COMPONENT_VENDORS,
   BRAND_PARENTS,
+  BRAND_EXCLUSIVE_TOKENS,
   EDITION_QUALIFIERS,
   toLatinQuery,
   networkTokenIndexes,
@@ -517,6 +518,171 @@ function minScore(): number {
   return Number.isFinite(parsed) && parsed > 0 && parsed <= 1 ? parsed : 0.65;
 }
 
+/**
+ * How much of the product's identity the listing **positively stated**.
+ *
+ * Not derived from the coverage score, and that distinction is the whole point.
+ * A score says how much of the query's wording the title echoed, which a long
+ * marketing title can inflate without confirming anything. Confidence counts
+ * fields the listing actually asserted and that agreed:
+ *
+ *  • `high`   — brand, family and a model code or generation all confirmed.
+ *  • `medium` — family confirmed, one of the other two unstated by the listing.
+ *  • `low`    — less than that. The price is withheld and the UI says so.
+ *
+ * "Unstated" is the common case rather than an edge one: amazon routinely drops
+ * the brand from the title (`Galaxy S25 Cell Phone, 128GB…` names no Samsung)
+ * and puts it in a separate field, which is exactly why brand matching is soft
+ * in `explainMatch`. So a missing brand must not be read as a wrong product —
+ * it costs the badge, not the price.
+ */
+export type MatchConfidence = "high" | "medium" | "low";
+
+/**
+ * Which identity fields the listing confirmed.
+ *
+ * Only called on candidates that already passed every conflict rule, so an
+ * *agreeing* field is the only thing being counted — a conflicting one has
+ * already rejected the row.
+ */
+function confidenceOf(
+  queryTokens: string[],
+  candidateTokens: string[],
+  identityTokens: string[],
+  /** The identity tokens `coverage` kept — the family fallback. See below. */
+  discriminating: string[],
+  baseModel?: string,
+): { confidence: MatchConfidence; confirmed: string[]; unstated: string[] } {
+  const candidateSet = new Set(candidateTokens);
+  const candidateText = candidateTokens.join(" ");
+
+  const brandsOf = (tokens: string[]) =>
+    new Set(
+      tokens
+        .flatMap((token) => tokenVariants(token))
+        .filter((v) => BRAND_TOKENS.has(v))
+        .map((v) => BRAND_PARENTS[v] ?? v),
+    );
+  const queryBrands = brandsOf(queryTokens);
+  const listingBrands = brandsOf(identityTokens);
+
+  /**
+   * The family is the product line — `baseModel` where the catalogue names one,
+   * and otherwise the line words `productLines` derives. It is the one field
+   * that must be confirmed at every level above `low`: a listing that does not
+   * say which product line it belongs to has told us nothing we can price.
+   */
+  /**
+   * Three sources, in descending strength, and the third is not optional.
+   *
+   * 48 products carry no `baseModel` and most of those name no `PRODUCT_LINES`
+   * word either — `Xiaomi 15 256GB` is a brand and a number. With only the first
+   * two sources their family was *never* confirmed, which made every one of them
+   * `low` and would have withheld **every price for 48 products**. None of them
+   * happen to be in the cached cells, so the real-cell measurement showed
+   * nothing; four assertions caught it.
+   *
+   * Falling back to the discriminating tokens is not a loosening: `no-identity`
+   * has already rejected any row carrying none of them, so this asks for the
+   * strongest signal such a product has to offer.
+   */
+  const familyTokens = baseModel
+    ? [baseModel]
+    : [
+        ...productLines(queryTokens, queryTokens.join(" ")).values(),
+        ...discriminating,
+      ];
+  const family =
+    familyTokens.length === 0
+      ? "unstated"
+      : familyTokens.some((token) => matchesToken(token, candidateSet, candidateText))
+        ? "confirmed"
+        : "unstated";
+
+  /**
+   * The brand, or the line word that can only belong to one.
+   *
+   * Amazon puts the brand in a separate field, so `Galaxy S25 Cell Phone,
+   * 128GB AI Smartphone` states no Samsung and `AirPods Max Wireless Over-Ear
+   * Headphones` no Apple. Reading that as unconfirmed marked **most of Amazon**
+   * as unconfirmed — measured on the real cells, 13 of the 43 badge-eligible
+   * rows were lost that way and every one was a correct match. A line word that
+   * the catalogue only ever uses under one brand confirms the maker just as
+   * firmly as the brand word does.
+   */
+  const brandFromLine = [...candidateSet].some(
+    (token) =>
+      BRAND_EXCLUSIVE_TOKENS.has(token) &&
+      [...queryBrands].some((b) => BRAND_EXCLUSIVE_TOKENS.get(token) === b),
+  );
+  const brand =
+    queryBrands.size === 0
+      ? "n/a"
+      : [...listingBrands].some((b) => queryBrands.has(b)) || brandFromLine
+        ? "confirmed"
+        : "unstated";
+
+  /**
+   * A generation, letter code, welded code, component or numeral that agreed.
+   *
+   * Components have to count. `numberSlots` skips component tokens by design, so
+   * an `RTX 4070` or an `M4` never reaches a slot — which made `code`
+   * permanently unstated for **every graphics card and every Apple-silicon
+   * laptop**, and withheld nine correct cells on that basis alone. Agreeing on
+   * the silicon is as strong a confirmation as agreeing on a generation.
+   */
+  const listingSlots = numberSlots(candidateTokens);
+  const listingCodes = letterCodes(candidateTokens);
+  const listingWelded = modelCodes(candidateTokens.join(" "));
+  const listingComponents = extractComponents(candidateTokens);
+  const listingRoman = romanGenerations(candidateTokens);
+  const queryWelded = modelCodes(queryTokens.join(" "));
+  const queryComponents = extractComponents(queryTokens);
+  const queryRoman = romanGenerations(queryTokens);
+
+  const statesCode =
+    numberSlots(queryTokens).size > 0 ||
+    letterCodes(queryTokens).size > 0 ||
+    queryWelded.length > 0 ||
+    queryComponents.size > 0 ||
+    queryRoman.size > 0;
+  const codeAgrees =
+    [...numberSlots(queryTokens)].some(([slot, wanted]) =>
+      [...wanted].some((n) => listingSlots.get(slot)?.has(n)),
+    ) ||
+    [...letterCodes(queryTokens)].some(([head, wanted]) =>
+      [...wanted].some((c) => listingCodes.get(head)?.has(c)),
+    ) ||
+    queryWelded.some((q) => listingWelded.some((l) => l.digits === q.digits)) ||
+    [...queryComponents].some((c) => listingComponents.has(c)) ||
+    [...queryRoman].some((r) => listingRoman.has(r));
+
+  /**
+   * `n/a` is not `unstated`, and the difference is the whole calibration.
+   *
+   * A product whose identity is words only — `Bose Ultra Open Earbuds`,
+   * `Secretlab Titan Evo` — names no code for a listing to confirm, so counting
+   * that as a missing field punishes the *catalogue* for how the product is
+   * named rather than the listing for what it left out. This is the same
+   * "absence is silence" rule the conflict guards follow, and the same reason
+   * 48 products correctly carry no `baseModel`.
+   */
+  const code = !statesCode ? "n/a" : codeAgrees ? "confirmed" : "unstated";
+
+  const fields = { brand, family, code };
+  const confirmed = Object.entries(fields)
+    .filter(([, state]) => state === "confirmed")
+    .map(([name]) => name);
+  const unstated = Object.entries(fields)
+    .filter(([, state]) => state === "unstated")
+    .map(([name]) => name);
+
+  if (family !== "confirmed") return { confidence: "low", confirmed, unstated };
+  if (unstated.length === 0) return { confidence: "high", confirmed, unstated };
+  if (unstated.length === 1) return { confidence: "medium", confirmed, unstated };
+  return { confidence: "low", confirmed, unstated };
+}
+
 export interface MatchResult {
   /** Named rule that rejected this candidate, or null when it is usable. */
   reject: string | null;
@@ -524,6 +690,10 @@ export interface MatchResult {
   score: number;
   /** Tokens the listing did not carry — the useful half of a low score. */
   missing: string[];
+  /** How much of the identity the listing positively stated. */
+  confidence: MatchConfidence;
+  /** Identity fields the listing left unstated — why it is not `high`. */
+  unstated: string[];
 }
 
 /**
@@ -547,7 +717,7 @@ export function scoreMatch(
   baseModel?: string,
 ): MatchResult {
   const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel);
-  if (reject) return { reject, score: 0, missing: [] };
+  if (reject) return { reject, score: 0, missing: [], confidence: "low", unstated: [] };
 
   const { covered, required, missing, discriminating } = coverage(queryText, candidateName);
   const score = required === 0 ? 0 : covered / required;
@@ -581,6 +751,8 @@ export function scoreMatch(
       reject: `no-identity: listing carries none of ${discriminating.join(", ")}`,
       score,
       missing,
+      confidence: "low",
+      unstated: [],
     };
   }
 
@@ -589,10 +761,25 @@ export function scoreMatch(
       reject: `low-score: ${score.toFixed(2)} < ${minScore()} (missing ${missing.join(", ")})`,
       score,
       missing,
+      confidence: "low",
+      unstated: [],
     };
   }
 
-  return { reject: null, score, missing };
+  // Tokenised exactly as `explainMatch` does — raw, not through
+  // `toLatinQuery`, which belongs at URL construction and would give the
+  // confidence fields a different view of the query than the conflict rules had.
+  const queryTokens = tokenizeForMatch(queryText);
+  const candidateTokens = tokenizeForMatch(candidateName);
+  const { confidence, unstated } = confidenceOf(
+    queryTokens,
+    candidateTokens,
+    tokenizeForMatch(identityPrefix(candidateName)),
+    discriminating,
+    baseModel,
+  );
+
+  return { reject: null, score, missing, confidence, unstated };
 }
 
 /**
@@ -2045,6 +2232,7 @@ export function explainSelection(
         inStock: row.inStock ?? true,
         exactVariant: requireCapacity,
         ...variantFields(row.name, requireCapacity),
+        confidence: match.confidence,
         scrapedAt: Date.now(),
         provenance: {
           rawText: row.provenanceHints?.rawText ?? String(row.price),
@@ -2195,6 +2383,28 @@ export function htmlCandidateRows(
   return rows;
 }
 
+/**
+ * A cached offer with its confidence filled in, for entries written before the
+ * field existed.
+ *
+ * `cachedOffers.toOffer` does the same recompute on the server-rendered grid, and
+ * the two paths have to agree: one grid treating an old entry as `high` while the
+ * other recomputes it as `low` is precisely the "two grids disagree about the
+ * same offer" failure this codebase has already paid for twice. Pure function
+ * over two strings, no cache read.
+ */
+function withConfidence(offer: ScrapedOffer, query: string): ScrapedOffer {
+  if (offer.confidence) return offer;
+  // The query *is* the catalogue name on every path that has a product, so the
+  // required token can be looked up rather than threaded through nine call
+  // sites — several of which (`fallbackToCache`) never carried it.
+  const baseModel = catalogueProduct(query)?.baseModel;
+  return {
+    ...offer,
+    confidence: scoreMatch(query, offer.name, offer.exactVariant !== false, baseModel).confidence,
+  };
+}
+
 async function fallbackToCache(
   storeId: StoreId,
   query: string,
@@ -2205,7 +2415,7 @@ async function fallbackToCache(
   if (cached?.entry.offer) {
     return {
       storeId,
-      offer: cached.entry.offer,
+      offer: withConfidence(cached.entry.offer, query),
       source: cached.stale ? "stale-cache" : "cache",
       ageMs: cached.ageMs,
       reason,
@@ -2356,7 +2566,12 @@ async function routeStorePrice(
   // cheapest request is the one we do not make.
   const cached = options.force ? null : await readPrice(storeId, query);
   if (cached && !cached.stale) {
-    return { storeId, offer: cached.entry.offer, source: "cache", ageMs: cached.ageMs };
+    return {
+      storeId,
+      offer: cached.entry.offer && withConfidence(cached.entry.offer, query),
+      source: "cache",
+      ageMs: cached.ageMs,
+    };
   }
 
   /**
@@ -2415,7 +2630,12 @@ async function routeStorePrice(
    */
   if (cached?.revalidate) {
     void flightFor(storeId, query, options).catch(() => {});
-    return { storeId, offer: cached.entry.offer, source: "stale-cache", ageMs: cached.ageMs };
+    return {
+      storeId,
+      offer: cached.entry.offer && withConfidence(cached.entry.offer, query),
+      source: "stale-cache",
+      ageMs: cached.ageMs,
+    };
   }
 
   return flightFor(storeId, query, options);
@@ -2489,7 +2709,12 @@ function flightFor(
       readBack: async () => {
         const hit = await readPrice(storeId, query);
         if (!hit || hit.stale) return null;
-        return { storeId, offer: hit.entry.offer, source: "cache" as const, ageMs: hit.ageMs };
+        return {
+          storeId,
+          offer: hit.entry.offer && withConfidence(hit.entry.offer, query),
+          source: "cache" as const,
+          ageMs: hit.ageMs,
+        };
       },
     },
   ).finally(release);

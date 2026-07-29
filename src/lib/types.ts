@@ -165,6 +165,19 @@ export type StoreOffer =
       /** `"refurbished"` for a graded unit; absent means new. Never in the cheapest set. */
       condition?: "refurbished";
       /**
+       * How firmly the store's title confirmed this is the product.
+       *
+       * `"high"` shows normally and may take «السعر الأرخص». `"medium"` shows the
+       * price under «تطابق محتمل» and is barred from the badge and the delta.
+       * `"low"` withholds the price entirely — the card says «لم نتمكن من تأكيد
+       * المنتج» and offers the store's own search instead, because a number we
+       * cannot attribute to the right product is worse than no number.
+       *
+       * Absent on offers cached before this existed, and treated as `"high"` so
+       * behaviour does not regress while the cache turns over.
+       */
+      confidence?: "high" | "medium" | "low";
+      /**
        * When this price was fetched, epoch ms.
        *
        * Carried so the server-rendered grid can show «سعر مخزن · منذ 21 ساعة» on

@@ -38,6 +38,8 @@ interface LiveResult {
     wasPrice?: number;
     inStock: boolean;
     exactVariant: boolean;
+    /** Confidence from the matcher — decides the badge and the withhold. */
+    confidence?: "high" | "medium" | "low";
     variantCapacity?: string;
     condition?: "refurbished";
   } | null;
@@ -400,6 +402,7 @@ export function PriceSection({
                     ageMs: result.ageMs,
                     stale: result.source === "stale-cache",
                     exactVariant: result.offer.exactVariant !== false,
+                    confidence: result.offer.confidence,
                     variantCapacity: result.offer.variantCapacity,
                     condition: result.offer.condition,
                   }

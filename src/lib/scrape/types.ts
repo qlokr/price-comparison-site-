@@ -1,4 +1,5 @@
 import type { StoreId } from "../types";
+import type { MatchConfidence } from "./priceFetcher";
 
 /**
  * Where a price came from and what was discarded to get it.
@@ -74,6 +75,13 @@ export interface ScrapedOffer {
    * outright and never become an offer. Absent means new.
    */
   condition?: "refurbished";
+  /**
+   * How many identity fields the listing positively confirmed — see
+   * `confidenceOf`. Optional so an offer cached before this existed stays
+   * usable; `cachedOffers` recomputes it from the stored title in that case, so
+   * a rule change takes effect immediately instead of after the 12h TTL.
+   */
+  confidence?: MatchConfidence;
   scrapedAt: number;
   /** How this price was chosen. Diagnostics only — never rendered. */
   provenance?: PriceProvenance;

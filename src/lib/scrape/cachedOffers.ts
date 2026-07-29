@@ -1,5 +1,6 @@
 import "server-only";
 
+import { scoreMatch } from "./priceFetcher";
 import { readManyPrices } from "./priceCache";
 import { skuFor } from "../data/store-skus";
 import { STORE_IDS } from "../stores";
@@ -85,6 +86,17 @@ function toOffer(product: Product, storeId: (typeof STORE_IDS)[number], hit: Cac
     // What differs, not merely that something does.
     variantCapacity: offer.variantCapacity,
     condition: offer.condition,
+    /**
+     * Recomputed from the stored title when the entry predates the field.
+     *
+     * The alternative — treating an absent value as `"high"` — would let every
+     * entry already in Redis keep the badge for up to `PRICE_CACHE_TTL_HOURS`,
+     * so a confidence rule would take half a day to mean anything. This is a
+     * pure function over two strings the page has already loaded, no extra cache
+     * read, and it makes a rule change visible on the next render.
+     */
+    confidence:
+      offer.confidence ?? scoreMatch(product.name, offer.name, true, product.baseModel).confidence,
     /**
      * The age, carried from the entry this function already read.
      *

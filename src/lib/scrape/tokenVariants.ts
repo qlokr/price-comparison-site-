@@ -930,6 +930,56 @@ export function allowRefurbished(): boolean {
  * to reject — that is `MODEL_QUALIFIERS`' job, and it is listed there instead.
  */
 /**
+ * Name tokens that only ever appear under one brand in the catalogue.
+ *
+ * Amazon states the brand in a separate field, not the title: `Galaxy S25 Cell
+ * Phone, 128GB AI Smartphone` names no Samsung, `AirPods Max Wireless Over-Ear
+ * Headphones` names no Apple, `Cloud III Wireless` names no HyperX. That is
+ * exactly why brand matching is *soft* in `explainMatch` — and it means a
+ * confidence rule that asks the title to state the brand would mark most of one
+ * whole store as unconfirmed, on the store that is often the cheapest.
+ *
+ * A line word answers it instead. `airpods` belongs to Apple and nobody else,
+ * `galaxy` to Samsung, `ornata` to Razer — so a listing that confirms the line
+ * has confirmed the maker just as firmly as one that prints the brand. Derived
+ * from the catalogue rather than listed, so it stays true as products are added,
+ * and restricted to tokens seen under exactly one brand: `pro`, `wireless` and
+ * `gaming` are shared by dozens and name nothing.
+ */
+export const BRAND_EXCLUSIVE_TOKENS: Map<string, string> = (() => {
+  const usage = new Map<string, Map<string, number>>();
+  for (const product of PRODUCTS) {
+    const brand = normalize(product.brand);
+    for (const token of new Set(tokenizeForMatch(product.name).map(canonicalToken))) {
+      let counts = usage.get(token);
+      if (!counts) usage.set(token, (counts = new Map()));
+      counts.set(brand, (counts.get(brand) ?? 0) + 1);
+    }
+  }
+
+  const exclusive = new Map<string, string>();
+  for (const [token, counts] of usage) {
+    // A single letter or a bare number is never evidence of a maker, however
+    // exclusive the catalogue happens to make it look.
+    if (token.length < 3 || /^\d+$/.test(token)) continue;
+
+    /**
+     * **Dominance, not strict exclusivity.** `galaxy` names 52 Samsung products
+     * and one colour — `Microsoft Xbox Series X 2TB **Galaxy** Black` — and
+     * under a strict rule that single mention disqualified the most
+     * brand-specific word Samsung has. A colour, a finish or a marketing
+     * adjective borrowed by one other product must not erase the signal, while
+     * a genuinely shared word (`evo` across MSI, Secretlab, Lian Li, Samsung and
+     * LG; `titan` across MSI and Secretlab) still has to fail.
+     */
+    const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    const [brand, top] = [...counts.entries()].reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (top / total >= 0.9) exclusive.set(token, brand);
+  }
+  return exclusive;
+})();
+
+/**
  * Words that name the *class* of thing, not the instance.
  *
  * Used by `coverage`'s `discriminating` set only, never to change a score — a

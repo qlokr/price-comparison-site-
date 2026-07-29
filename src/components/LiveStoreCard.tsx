@@ -1,8 +1,8 @@
 "use client";
 
 import { PriceBlock } from "./PriceBlock";
-import { OfferNotes } from "./StoreCard";
-import { isComparableOffer } from "@/lib/pricing";
+import { OfferNotes, UnconfirmedCard } from "./StoreCard";
+import { isComparableOffer, isShowableOffer } from "@/lib/pricing";
 import { formatRelativeTime } from "@/lib/format";
 import { buildGoHref } from "@/lib/links";
 import { getStore } from "@/lib/stores";
@@ -33,6 +33,12 @@ export interface LiveOfferView {
   variantCapacity?: string;
   /** `"refurbished"` for a graded unit; absent means new. */
   condition?: "refurbished";
+  /**
+   * How firmly the store's title confirmed the product. Declared here because
+   * the last field the live grid failed to declare (`wasPrice`) died silently at
+   * this type boundary and the two grids rendered the same offer two ways.
+   */
+  confidence?: "high" | "medium" | "low";
 }
 
 export interface LiveStoreCardProps {
@@ -96,6 +102,12 @@ export function LiveStoreCard({
   mounted,
 }: LiveStoreCardProps) {
   const store = getStore(storeId);
+
+  // Same rule as the server grid, from the same predicate: a price we cannot
+  // attribute to the product is withheld, and the card says we looked.
+  if (offer && !isShowableOffer(offer)) {
+    return <UnconfirmedCard storeId={storeId} query={query} />;
+  }
 
   const badge = (
     <div className="flex min-w-0 items-center gap-2">
@@ -172,6 +184,7 @@ export function LiveStoreCard({
       )}
 
       <OfferNotes
+        confidence={offer.confidence}
         exactVariant={offer.exactVariant}
         variantCapacity={offer.variantCapacity}
         condition={offer.condition}
