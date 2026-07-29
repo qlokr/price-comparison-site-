@@ -71,6 +71,30 @@ export interface RawCandidate {
   externalId?: string;
   imageUrl?: string;
   inStock?: boolean;
+  /**
+   * Currency the row was quoted in, when the extractor could tell.
+   *
+   * An HTML row's price arrives already parsed to a number (Amazon splits the
+   * halalas into a second element, so the text alone is not the price), which
+   * loses the `detectCurrency` signal the string carried. Stating it here keeps
+   * a USD row convertible without re-parsing.
+   */
+  currency?: "SAR" | "USD";
+  /**
+   * Diagnostics carried from HTML extraction, so the markup path and the JSON
+   * path can share one offer builder instead of keeping two in sync.
+   *
+   * Populated only by `htmlCandidateRows`; a JSON store gets one price per
+   * field and has no struck sibling to skip.
+   */
+  provenanceHints?: {
+    selectorUsed: string;
+    struckRejected: string[];
+    /** Every price-shaped number on the row — the savings-triple warning. */
+    priceNumbers: number[];
+    /** Raw price text before `parsePrice`, for the provenance record. */
+    rawText: string;
+  };
 }
 
 /**

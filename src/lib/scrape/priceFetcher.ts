@@ -1314,6 +1314,17 @@ function coverage(
 const SCORE_TIER_EPSILON = 0.001;
 
 /**
+ * How many markup rows are read off a search page.
+ *
+ * 12 is Amazon's measured safe ceiling, not a general one: on a 48-row capture
+ * the cap hides exactly one accepted row and that row is a *wrong* match
+ * (`Alpha a7R IV` at 1.00, which `modelSuffixes` misses because it needs a word
+ * boundary before the digits and `a7R` gives it none). Raising it imports a
+ * wrong price until that hole is closed — see CLAUDE.md.
+ */
+const HTML_CANDIDATE_LIMIT = 12;
+
+/**
  * Fraction of the reference price below which a listing cannot be the product.
  *
  * AliExpress answered `Apple MacBook Air 13" M3 8GB 256GB` — a ~4,000 SAR
@@ -1414,8 +1425,12 @@ const CATEGORY_PRICE_FLOOR: Record<string, number> = {
  * In-stock still beats cheaper-but-unavailable; an unavailable bargain is not
  * a price anyone can pay.
  */
-function selectBest(scored: Array<{ offer: ScrapedOffer; score: number }>): ScrapedOffer | null {
-  if (scored.length === 0) return null;
+function selectBest(scored: Array<{ offer: ScrapedOffer; score: number }>): {
+  offer: ScrapedOffer | null;
+  /** Lowest score still inside the tier that competed — the tier boundary. */
+  tierFloor: number | null;
+} {
+  if (scored.length === 0) return { offer: null, tierFloor: null };
 
   const buyable = scored.filter(({ offer }) => offer.inStock);
   const pool = buyable.length > 0 ? buyable : scored;
@@ -1467,9 +1482,12 @@ function selectBest(scored: Array<{ offer: ScrapedOffer; score: number }>): Scra
     if (kept.length > 0) tier = kept;
   }
 
-  return tier.reduce((cheapest, entry) =>
-    entry.offer.price < cheapest.offer.price ? entry : cheapest,
-  ).offer;
+  return {
+    offer: tier.reduce((cheapest, entry) =>
+      entry.offer.price < cheapest.offer.price ? entry : cheapest,
+    ).offer,
+    tierFloor: best - SCORE_TIER_EPSILON,
+  };
 }
 
 function absoluteUrl(href: string | undefined, origin: string): string | undefined {
@@ -1606,23 +1624,12 @@ export function parseSearchHtml(
   baseModel?: string,
   category?: string,
 ): ScrapedOffer | null {
-  const $ = cheerio.load(html);
-  const items = $(config.selectors.item);
-  if (items.length === 0) return null;
+  const rows = htmlCandidateRows(html, config);
+  if (rows.length === 0) return null;
 
-  // Only the first handful matter: stores put the best matches first, and
-  // scanning deeper mostly finds sponsored and "related" rows.
-  const candidates = items.slice(0, 12).toArray();
-
-  // Two passes. The first demands the exact configuration the catalogue names;
-  // the second accepts the same model in a different one. Without the fallback,
-  // a catalogue entry for a 256GB MacBook Air returns *no price at all* when the
-  // store's first page happens to list the 512GB — the product is plainly there,
-  // and an empty cell is a worse answer than a labelled approximate one.
-  return (
-    findOffer($, candidates, config, query, true, referencePrice, baseModel, category) ??
-    findOffer($, candidates, config, query, false, referencePrice, baseModel, category)
-  );
+  // The two-pass exact-then-relaxed capacity search lives in
+  // `pickFromCandidates`, shared with every JSON store.
+  return pickFromCandidates(rows, config, query, referencePrice, baseModel, category);
 }
 
 /**
@@ -1760,25 +1767,91 @@ export function pickFromCandidates(
   baseModel?: string,
   category?: string,
 ): ScrapedOffer | null {
-  if (rows.length === 0) return null;
+  return explainSelection(rows, config, query, referencePrice, baseModel, category).chosen;
+}
+
+/** One row's fate, whether it survived to compete or not. */
+export interface CandidateVerdict {
+  name: string;
+  /** SAR price, or null when the row carried no usable one. */
+  price: number | null;
+  /** Named rule that dropped it; null when it competed. */
+  reject: string | null;
+  /** Coverage share, 0 when rejected before scoring. */
+  score: number;
+  inStock: boolean;
+}
+
+/**
+ * Why this row and not that one.
+ *
+ * `explainMatch` answers "why was this row rejected" and `explainPriceSanity`
+ * answers "why was this price refused", but neither could answer the third
+ * question a wrong price raises: **what else was on the page, and what did it
+ * cost?** Selection is where a cheaper correct row is passed over, and the old
+ * code discarded every loser before anything could look at it.
+ */
+export interface SelectionTrace {
+  /** Which capacity pass produced the winner. */
+  pass: "exact" | "relaxed" | "none";
+  /** Every row, in page order, from the pass that produced the winner. */
+  verdicts: CandidateVerdict[];
+  /** Lowest score still inside the winning tier, or null when nothing won. */
+  tierFloor: number | null;
+  chosen: ScrapedOffer | null;
+}
+
+export function explainSelection(
+  rows: RawCandidate[],
+  config: StoreScrapeConfig,
+  query: string,
+  referencePrice?: number,
+  baseModel?: string,
+  category?: string,
+): SelectionTrace {
+  const empty: SelectionTrace = { pass: "none", verdicts: [], tierFloor: null, chosen: null };
+  if (rows.length === 0) return empty;
 
   const build = (
     row: RawCandidate,
     requireCapacity: boolean,
-  ): { offer: ScrapedOffer; score: number } | null => {
+  ): { entry: { offer: ScrapedOffer; score: number } | null; verdict: CandidateVerdict } => {
+    const held = (reject: string, price: number | null, score = 0): {
+      entry: null;
+      verdict: CandidateVerdict;
+    } => ({
+      entry: null,
+      verdict: { name: row.name, price, reject, score, inStock: row.inStock ?? true },
+    });
+
     const match = scoreMatch(query, row.name, requireCapacity, baseModel);
-    if (match.reject) return null;
+    if (match.reject) return held(match.reject, null, match.score);
 
     const price = typeof row.price === "number" ? row.price : parsePrice(row.price);
-    if (price === null || price <= 0) return null;
+    if (price === null || price <= 0) return held("unparseable-price", null, match.score);
 
     const sourceCurrency =
-      typeof row.price === "string" ? (detectCurrency(row.price) ?? config.currency) : config.currency;
+      row.currency ??
+      (typeof row.price === "string"
+        ? (detectCurrency(row.price) ?? config.currency)
+        : config.currency);
 
     const rawWas = typeof row.wasPrice === "number" ? row.wasPrice : parsePrice(row.wasPrice);
     const wasPrice = rawWas !== null && rawWas !== undefined && rawWas > price ? rawWas : undefined;
     const sarPrice =
       sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
+
+    // Last line of defence, and the one that would have named the 123.77 bug on
+    // the day it shipped: a price that is the smaller addend of a discount
+    // triple. Only markup rows carry the sibling numbers to check against.
+    if (row.provenanceHints) {
+      warnIfSavingsShaped(
+        config.storeId,
+        price,
+        row.provenanceHints.priceNumbers,
+        row.provenanceHints.rawText,
+      );
+    }
 
     // Against the SAR price the shopper would pay, and after any discount has
     // already been resolved into `price` — a genuine sale must survive this.
@@ -1788,11 +1861,10 @@ export function pickFromCandidates(
         "[scrape] price-sanity rejected",
         JSON.stringify({ store: config.storeId, reason: implausible, name: row.name.slice(0, 90) }),
       );
-      return null;
+      return held(implausible, sarPrice, match.score);
     }
 
-    return {
-      offer: {
+    const offer: ScrapedOffer = {
         storeId: config.storeId,
         name: row.name,
         price: sarPrice,
@@ -1813,60 +1885,88 @@ export function pickFromCandidates(
         ...variantFields(row.name, requireCapacity),
         scrapedAt: Date.now(),
         provenance: {
-          rawText: String(row.price),
+          rawText: row.provenanceHints?.rawText ?? String(row.price),
           parsedValue: sarPrice,
           // JSON and embedded-JSON rows come from a named field, not a
           // selector; the extractor is the thing that would have to change.
-          selectorUsed: config.jsonSearch ? "json:extract" : "html:extractFromHtml",
+          selectorUsed:
+            row.provenanceHints?.selectorUsed ??
+            (config.jsonSearch ? "json:extract" : "html:extractFromHtml"),
           sourcePage: "search",
           priceType: wasPrice !== undefined ? "sale" : "regular",
           // A structured row gives one price per field, so there is no struck
           // sibling to skip — the extractor already separated them.
-          strikethroughRejected: [],
+          strikethroughRejected: row.provenanceHints?.struckRejected ?? [],
           referencePrice,
           sanityRatio: referencePrice ? sarPrice / referencePrice : undefined,
         },
+    };
+
+    return {
+      entry: { offer, score: match.score },
+      verdict: {
+        name: row.name,
+        price: sarPrice,
+        reject: null,
+        score: match.score,
+        inStock: offer.inStock,
       },
-      score: match.score,
     };
   };
 
   // Exact configuration first, then the same model in another one. Within each
   // pass `selectBest` ranks by match quality and breaks ties on price.
   for (const requireCapacity of [true, false]) {
-    const scored = rows
-      .map((row) => build(row, requireCapacity))
-      .filter((entry): entry is { offer: ScrapedOffer; score: number } => entry !== null);
+    const built = rows.map((row) => build(row, requireCapacity));
+    const scored = built.flatMap(({ entry }) => (entry ? [entry] : []));
 
     const best = selectBest(scored);
-    if (best) return best;
+    if (best.offer) {
+      return {
+        pass: requireCapacity ? "exact" : "relaxed",
+        verdicts: built.map(({ verdict }) => verdict),
+        tierFloor: best.tierFloor,
+        chosen: best.offer,
+      };
+    }
   }
 
-  return null;
+  // Nothing won on either pass, so the exact pass is the informative one: the
+  // relaxed pass differs only in whether capacity conflicts were forgiven.
+  return {
+    ...empty,
+    verdicts: rows.map((row) => build(row, true).verdict),
+  };
 }
 
-function findOffer(
-  $: cheerio.CheerioAPI,
-  candidates: AnyNode[],
+/**
+ * Every row on a search page, extracted but **not** matched.
+ *
+ * Split out of the old `findOffer`, which extracted and selected in one loop.
+ * Two reasons, and the second is why it happened now:
+ *
+ *  • The markup path now feeds the same `pickFromCandidates` the JSON stores
+ *    use. That loop carried its own copy of the offer builder, the price-sanity
+ *    call and the discount resolution, and "both paths must agree" was a
+ *    comment rather than a fact.
+ *  • **A cheaper correct row being passed over is unmeasurable while extraction
+ *    and selection are the same loop.** The old code never gave a price to a
+ *    row it had already rejected, and never looked at a row past the winner, so
+ *    "what else was on the page, and what did it cost" had no answer.
+ */
+export function htmlCandidateRows(
+  html: string,
   config: StoreScrapeConfig,
-  query: string,
-  requireCapacity: boolean,
-  referencePrice?: number,
-  baseModel?: string,
-  category?: string,
-): ScrapedOffer | null {
-  // Collected rather than returned on first hit: a store lists every colour and
-  // seller separately, so the first row is rarely the best match. See
-  // `selectBest` for the ranking — both paths must agree.
-  const matches: Array<{ offer: ScrapedOffer; score: number }> = [];
+  limit = HTML_CANDIDATE_LIMIT,
+): RawCandidate[] {
+  const $ = cheerio.load(html);
+  const rows: RawCandidate[] = [];
 
-  for (const element of candidates) {
+  for (const element of $(config.selectors.item).slice(0, limit).toArray()) {
     const $item = $(element) as unknown as cheerio.Cheerio<never>;
 
     const name = pickName($item, config.selectors.name);
     if (!name) continue;
-    const match = scoreMatch(query, name, requireCapacity, baseModel);
-    if (match.reject) continue;
 
     const href = pickAttr($item, config.selectors.link, ["href"]);
 
@@ -1884,9 +1984,6 @@ function findOffer(
       ? undefined
       : pickPrice($, $item, config.selectors.price, config.storeId);
     const priceText = structured?.rawText ?? selected?.text ?? findPriceByShape($, $item);
-    const selectorUsed = structured
-      ? "structured:pdp_npi"
-      : (selected?.selectorUsed ?? "shape:findPriceByShape");
     if (!priceText) continue;
 
     let price = structured?.price ?? parsePrice(priceText);
@@ -1902,80 +1999,38 @@ function findOffer(
       if (fraction !== null && fraction < 100) price += fraction / 100;
     }
 
-    // Last line of defence, and the one that would have named this bug on the
-    // day it shipped: a price that is the smaller addend of a discount triple.
-    warnIfSavingsShaped(config.storeId, price, collectPriceNumbers($, $item), priceText);
-
-    const sourceCurrency = structured?.currency ?? detectCurrency(priceText) ?? config.currency;
-    const sarPrice =
-      sourceCurrency === "USD" ? Math.round(price * sarPerUsd() * 100) / 100 : price;
-
-    // A price far below the catalogue reference means a different item, not a
-    // cheaper one — see `explainPriceSanity`. Checked against the discounted
-    // price, so a real sale passes.
-    const implausible = explainPriceSanity(sarPrice, referencePrice, category);
-    if (implausible) {
-      console.warn(
-        "[scrape] price-sanity rejected",
-        JSON.stringify({ store: config.storeId, reason: implausible, name: name.slice(0, 90) }),
-      );
-      continue;
-    }
-
     // Struck-through original, when the store shows one. The structured pair
     // already carries it, and is preferred for the same reason as the price.
     const wasRaw = structured?.wasPrice ?? parsePrice(pick($item, config.selectors.wasPrice));
-    const wasSar =
-      wasRaw !== null && wasRaw !== undefined && wasRaw > price
-        ? sourceCurrency === "USD"
-          ? Math.round(wasRaw * sarPerUsd() * 100) / 100
-          : wasRaw
-        : undefined;
-
-    const url = absoluteUrl(href, config.origin) ?? buildSearchUrl(config, query);
-
+    const url = absoluteUrl(href, config.origin);
     const outOfStockText = pick($item, config.selectors.outOfStock);
-    const inStock = !/out of stock|غير متوفر|نفد|unavailable/i.test(outOfStockText ?? "");
 
-    matches.push({
-      offer: {
-        storeId: config.storeId,
-        name,
-        price: sarPrice,
-        wasPrice: wasSar,
-        currency: "SAR",
-        sourcePrice: price,
-        sourceCurrency,
-        url,
-        // Only ever a real id parsed from a real URL. A fabricated SKU sends
-        // users to a hard 404 — see CLAUDE.md.
-        externalId: config.extractId?.(url),
-        imageUrl: absoluteUrl(
-          pickAttr($item, config.selectors.image, ["src", "data-src", "data-srcset"]),
-          config.origin,
-        ),
-        inStock,
-        // False when the store's listing is the same model in a different
-        // configuration — the UI says so rather than implying an exact price.
-        exactVariant: requireCapacity,
-        ...variantFields(name, requireCapacity),
-        scrapedAt: Date.now(),
-        provenance: {
-          rawText: priceText,
-          parsedValue: sarPrice,
-          selectorUsed,
-          sourcePage: "search",
-          priceType: wasSar !== undefined ? "sale" : "regular",
-          strikethroughRejected: selected?.struckRejected ?? [],
-          referencePrice,
-          sanityRatio: referencePrice ? sarPrice / referencePrice : undefined,
-        },
+    rows.push({
+      name,
+      price,
+      wasPrice: wasRaw ?? undefined,
+      url,
+      // Only ever a real id parsed from a real URL. A fabricated SKU sends
+      // users to a hard 404 — see CLAUDE.md.
+      externalId: url ? config.extractId?.(url) : undefined,
+      imageUrl: absoluteUrl(
+        pickAttr($item, config.selectors.image, ["src", "data-src", "data-srcset"]),
+        config.origin,
+      ),
+      inStock: !/out of stock|غير متوفر|نفد|unavailable/i.test(outOfStockText ?? ""),
+      currency: structured?.currency ?? detectCurrency(priceText) ?? config.currency,
+      provenanceHints: {
+        selectorUsed: structured
+          ? "structured:pdp_npi"
+          : (selected?.selectorUsed ?? "shape:findPriceByShape"),
+        struckRejected: selected?.struckRejected ?? [],
+        priceNumbers: collectPriceNumbers($, $item),
+        rawText: priceText,
       },
-      score: match.score,
     });
   }
 
-  return selectBest(matches);
+  return rows;
 }
 
 async function fallbackToCache(
