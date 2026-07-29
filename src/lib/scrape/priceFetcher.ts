@@ -29,6 +29,7 @@ import {
   toLatinQuery,
   networkTokenIndexes,
   NOISE_TOKENS,
+  CATEGORY_NOUNS,
   SLOT_UNITS,
   numberSlots,
   letterCodes,
@@ -1317,12 +1318,69 @@ function identityTokensOf(
 }
 
 /** How much of the query's identity the listing echoes. */
+/**
+ * The subset of a query's identity tokens that says *which* product it is.
+ *
+ * Four kinds are set aside, and each is owned by another rule:
+ *
+ *  • **A brand** is free on coverage because the brand conflict rule owns it.
+ *  • **A model qualifier** (`Pro`, `Plus`, `FE`) is checked in both directions
+ *    by the qualifier rule, so a store sharing the word proves nothing.
+ *  • **A measurement** — a number with a unit after it — is a size or a rate the
+ *    store may state about anything. `present()` satisfies a bare number from
+ *    anywhere in the title, so `Dell P2422H 24" FHD` had its screen size
+ *    satisfied by the `24` inside `Galaxy S24, 128GB, Gray`.
+ *  • **A category noun** names the class. `Intel Core i5-14600K Processor` had
+ *    its required `processor` satisfied by a phone listing that mentions one.
+ *
+ * The last guard is the important one: **if setting those aside would leave
+ * nothing, they are all kept.** A name that is *only* a brand and a category
+ * noun still has to be matchable, and an empty identity set would make
+ * `no-identity` reject every row for it — which is how a guard like this
+ * manufactures empty cells instead of preventing wrong prices.
+ */
+function discriminatingTokens(tokens: string[], measurements: Set<string>): string[] {
+  const isBrand = (token: string) =>
+    !BRAND_PARENTS[token] && tokenVariants(token).some((v) => BRAND_TOKENS.has(v));
+
+  const strict = tokens.filter(
+    (token) =>
+      !measurements.has(token) &&
+      !isBrand(token) &&
+      !tokenVariants(token).some((v) => MODEL_QUALIFIERS.has(v)) &&
+      !NOISE_TOKENS.has(token) &&
+      !CATEGORY_NOUNS.has(token),
+  );
+  if (strict.length > 0) return strict;
+
+  return tokens.filter((token) => !measurements.has(token) && !isBrand(token));
+}
+
 function coverage(
   queryText: string,
   candidateName: string,
 ): { covered: number; required: number; missing: string[]; discriminating: string[] } {
   const candidate = normalize(candidateName);
-  const candidateSet = new Set(tokenizeForMatch(candidateName));
+  const candidateTokens = tokenizeForMatch(candidateName);
+  /**
+   * The listing's tokens, minus the digits of a network label.
+   *
+   * `model-number` sets `5G`/`4G` aside on both sides — CLAUDE.md records that
+   * the stray `5` "always agreed" and neutered the rule across 24 phones — but
+   * `coverage` never did, and it satisfies a bare number from anywhere in the
+   * title. So `Intel Core i5-14600K Processor` had the `5` of its `i5` satisfied
+   * by the `5` of `Galaxy A36 **5G**`, which left `14600` as the only miss and
+   * scored the phone 0.800 against a CPU.
+   *
+   * Filtered on the candidate side only, deliberately: a query's `5G` is already
+   * in `NOISE_TOKENS`, so it is never a required token to begin with, and
+   * filtering the two sides differently is what stopped `Galaxy A16` matching
+   * itself once before.
+   */
+  const networkDigits = networkTokenIndexes(candidateTokens);
+  const candidateSet = new Set(
+    candidateTokens.filter((token, index) => !(networkDigits.has(index) && /^\d+$/.test(token))),
+  );
   const queryTokens = tokenizeForMatch(queryText);
 
   const tokens = identityTokensOf(
@@ -1380,16 +1438,7 @@ function coverage(
      * completely different product; `numberSlots` already draws exactly this
      * line with `SLOT_UNITS`.
      */
-    discriminating: tokens.filter((token) => {
-      // Adjacency has to be read from the raw stream: `tokens` has already had
-      // capacities and components filtered out, so its neighbours are not the
-      // name's neighbours and `24 inch` may no longer be adjacent in it.
-      if (measurements.has(token)) return false;
-      if (!BRAND_PARENTS[token] && tokenVariants(token).some((v) => BRAND_TOKENS.has(v)))
-        return false;
-      if (tokenVariants(token).some((v) => MODEL_QUALIFIERS.has(v))) return false;
-      return !NOISE_TOKENS.has(token);
-    }),
+    discriminating: discriminatingTokens(tokens, measurements),
   };
 }
 

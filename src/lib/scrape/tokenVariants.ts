@@ -929,6 +929,43 @@ export function allowRefurbished(): boolean {
  * iPad are different SKUs at different prices, so an unrequested "Cellular" has
  * to reject — that is `MODEL_QUALIFIERS`' job, and it is listed there instead.
  */
+/**
+ * Words that name the *class* of thing, not the instance.
+ *
+ * Used by `coverage`'s `discriminating` set only, never to change a score — a
+ * category noun stays a required token and still contributes to coverage. What
+ * it must not do is stand in as evidence that a listing is about *this* product,
+ * because every competitor in the category carries it and so do rows from other
+ * categories.
+ *
+ * `Intel Core i5-14600K Processor` is the case that named this. Its `baseModel`
+ * is `processor`, and amazon's `Galaxy A36 5G, Android Smartphone, 128GB
+ * Storage, 8GB RAM, …` states "Processor" further along the title, so the
+ * required token was satisfied by a **phone**, `core` was satisfied by "Octa
+ * Core", and the row scored 0.800. 42 catalogue products carry a category noun
+ * as their `baseModel`, so this is a class rather than two CPUs.
+ *
+ * Deliberately hand-listed rather than derived by frequency, because frequency
+ * does not separate the two kinds: `iphone` appears in 23 product names and is
+ * the most discriminating token there is, while `processor` appears in 5 and is
+ * worth nothing. The distinction is semantic, which is also why `NOISE_TOKENS`
+ * next door is hand-listed.
+ *
+ * Arabic alongside English as usual — «معالج» and «لوحه مفاتيح» are what
+ * amazon.sa prints, and an English-only list would leave the rule silent on the
+ * one store that answers in Arabic.
+ */
+export const CATEGORY_NOUNS: Set<string> = new Set(
+  [
+    "processor", "cpu", "keyboard", "mouse", "monitor", "headset", "headphones",
+    "earbuds", "speaker", "laptop", "tablet", "camera", "charger", "cable",
+    "controller", "printer", "router", "ssd", "hdd", "drive", "adapter",
+    "powerbank", "chair", "desk", "cooler", "psu", "motherboard", "console",
+    "sleeve", "backpack", "stand", "hub", "tracker", "pad", "case", "smartphone",
+    "phone", "smartwatch", "display", "card", "combo", "wheel",
+  ].flatMap((word) => tokenVariants(word)),
+);
+
 export const NOISE_TOKENS: Set<string> = new Set([
   // Connectivity every unit in the class has anyway.
   "wifi", "wi", "fi", "5g", "4g", "lte", "gsm",

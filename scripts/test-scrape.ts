@@ -2374,6 +2374,62 @@ for (const [query, listing] of [
   check(`head-slot silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
 }
 
+// --- a category noun is not identity, and neither is the 5 of a 5G ----------
+/**
+ * The real amazon.sa row, in full, because truncating it is what hid this:
+ *
+ *   Galaxy A36 5G, Android Smartphone, 128GB Storage, 8GB RAM, Awesome Lime,
+ *   6x OS Upgrades, Large Display, **Octa-Core Processor** (KSA Version)
+ *
+ * `Intel Core i5-14600K Processor` scored **0.800** against it. Three separate
+ * leniencies lined up: `baseModel` is `processor`, which the phone states; `core`
+ * is satisfied by "Octa-Core"; and the `5` of `i5` is satisfied by the `5` of
+ * `5G`. Only `14600` was missing.
+ *
+ * The last one is the defect CLAUDE.md already records one level over —
+ * `model-number` sets `5G`/`4G` aside on both sides, and `coverage` never did,
+ * while satisfying a bare number from anywhere in the title. Filtered on the
+ * candidate side only: a query's `5G` is in `NOISE_TOKENS` already, and
+ * filtering the two sides differently is what stopped `Galaxy A16` matching
+ * itself once before.
+ *
+ * 42 catalogue products carry a category noun as their `baseModel`, so this is a
+ * class and not two CPUs.
+ */
+const a36Row =
+  "Galaxy A36 5G, Android Smartphone, 128GB Storage, 8GB RAM, Awesome Lime, 6x OS Upgrades, Large Display, Octa-Core Processor (KSA Version)";
+check(
+  "a phone's Processor does not answer a CPU query",
+  scoreMatch("Intel Core i5-14600K Processor", a36Row, true, "processor").reject !== null,
+  true,
+);
+check(
+  "…and the 5 of 5G no longer satisfies the 5 of i5",
+  scoreMatch("Intel Core i5-14600K Processor", a36Row, true, "processor").missing.includes("5"),
+  true,
+);
+check(
+  "the CPU still answers its own listing",
+  scoreMatch(
+    "Intel Core i5-14600K Processor",
+    "Intel Core i5-14600K Desktop Processor 14 cores (6 P-cores + 8 E-cores) LGA1700",
+    true,
+    "processor",
+  ).reject,
+  null,
+);
+/**
+ * The guard that keeps `CATEGORY_NOUNS` from manufacturing empty cells: a name
+ * that is *only* a brand and a category noun keeps them, or `no-identity` would
+ * reject every row for it. «سماعه» is `headphones` in Arabic, so the Arabic row
+ * exercises the same path — the set is built through `tokenVariants`.
+ */
+check(
+  "a name that is only brand + category noun still matches",
+  scoreMatch("Sony WH-1000XM5 Wireless Headphones", "سوني WH-1000XM5 سماعه لاسلكيه", true).reject,
+  null,
+);
+
 // --- a listing that says nothing about the product --------------------------
 /**
  * `Xiaomi 14T Pro 512GB` accepted `Fit Pro – True Wireless Noise Cancelling
