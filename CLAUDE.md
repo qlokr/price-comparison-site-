@@ -55,6 +55,18 @@ SCRAPE_AMAZON=1 npm run try:store -- amazon "iPhone 16"   # ONE request, explain
 SCRAPE_JARIR=1 npm run discover:skus -- --store jarir --limit 25
 ```
 
+```bash
+npm run diag:selection    # every product x every captured page: what else was on it, and what it cost
+CACHE_BACKEND=redis npm run diag:confidence   # confidence x hand-classified truth, over the real cells
+```
+
+`diag:selection` reads `tmp/captures/` only, because `try:store` overwrites
+`tmp/<store>-search.html` on every run — copy a probe out to
+`tmp/captures/<store>-<slug>.html` to keep it. It is the only instrument that can
+answer "was a cheaper correct row passed over", since the generated corpus prints
+one title per product and a store page is the only place two rows for the same
+product exist.
+
 `try:store` is the tool for *"this product is on the store but shows no price"*. It prints
 the specific rule that rejected each row (see **Ask the matcher why**), and saves the HTML
 to `tmp/` when the store serves markup. Do not loop it — that turns a soft throttle into a
@@ -986,6 +998,130 @@ A narrow query is not a failure. Four live probes in one window: `Hisense TV`
 returned 50 rows, `Hisense 65 ULED U8N 4K` returned 2, `Hisense 43" 4K A6N`
 returned 3 of which the matcher accepted 0. All four were 200 OK in 558–941 ms.
 An empty cell on a specific query is usually the matcher, not the fetch.
+
+### The score tier is not the bug — it is the only thing holding the line
+
+The obvious reading of "we showed a pricier row than we had to" is that
+`selectBest` ranks by score first, so a correct row at 0.90 never gets compared
+on price with a correct row at 1.00. **Measured, that does not happen.**
+`npm run diag:selection` runs every catalogue product against every row of every
+captured store page through the production selection path: across 20
+(product × capture) pairs with more than one accepted row, the row selected was
+the cheapest in **every** case. The only rule that ever rejects a cheaper row is
+price-sanity, and every one of those rejections is correct.
+
+The hypothesis inverts on Amazon's Galaxy S25 page. Eight rows are accepted for
+`Samsung Galaxy S25 128GB`: three genuine S25s at 1.00, and five Galaxy A57/A37
+rows at 0.667 priced 1227–1389 — all *cheaper* than the 2397 that wins. **The
+tier floor is the only reason a shopper is not looking at a Galaxy A37.** So
+"two rows that pass every hard rule and differ only in coverage are the same
+product, compare them on price" is false on real pages: a coverage gap is
+frequently the *only* thing separating a sibling model. Never narrow the tier on
+that reasoning.
+
+`explainSelection` exists so this stays measurable. The old `findOffer`
+extracted a price and decided the winner in one loop, so a rejected row never
+got a price and nothing could ask *what else was on the page and what did it
+cost*.
+
+### A generation hiding behind a letter
+
+`Galaxy S25` keys `s:25` in `numberSlots` and `Galaxy A36` keys `a:36` — two
+slots that can never meet, and absence is silence. A live noon page answered
+`Samsung Galaxy S25 128GB` with a **Galaxy A36 at 1025 SAR** through that gap.
+`letterCodes` keys both under `galaxy` and compares them.
+
+It is a **separate field, not a change to `numberSlots`**, and that cost eight
+assertions to learn: re-keying there fuses Apple silicon into the product's own
+slot, so `iPad mini A17 Pro` reads `mini:a17` and contradicts an `iPad mini 7`
+query. `letterCodes` speaks only when *both* sides name a code, and an
+`iPad mini 7` query names none. A listing writing `Samsung S25` with no line word
+keys `samsung:s25`, which does not meet `galaxy:s25` — a catch lost, never a
+wrong rejection invented.
+
+**Price sanity was doing identity's job here and cannot keep doing it.** It
+rejected the A16/A17/A26 rows at 0.14–0.24× of the reference and let the A36
+through at 0.293×.
+
+### Three ways a required token required nothing
+
+Each one made a listing satisfy the identity without being the product, and each
+is a class rather than an anecdote.
+
+- **A name with no discriminating token left.** `Xiaomi 14T Pro 512GB` accepted
+  `Fit Pro – True Wireless Noise Cancelling Earbuds` at 0.667. Brand is free
+  (the conflict rule owns it), capacity is not an identity token, `Pro` is a
+  qualifier the store happens to share — and the missing token was the
+  generation. This is the shape `baseModel` exists for, on the **48 products that
+  cannot have one**. `no-identity` rejects when **all** discriminating tokens are
+  missing; not "any", which is the all-or-nothing rule the score replaced.
+- **A measurement is not identity.** `present()` satisfies a bare number from
+  anywhere in the title, so `Dell P2422H 24" FHD` had its screen size satisfied
+  by the `24` inside `Galaxy S24, 128GB, Gray`. A number with a `SLOT_UNITS` unit
+  after it is a size or a rate, and is excluded from the identity set.
+- **A category noun is not identity.** `CATEGORY_NOUNS` — 42 products carry one
+  as their `baseModel`. `Intel Core i5-14600K Processor` scored 0.800 against
+  `Galaxy A36 5G, … Octa-Core Processor (KSA Version)`: `processor` satisfied by
+  a phone, `core` by "Octa-Core", and the `5` of `i5` by the `5` of `5G`.
+  Hand-listed, because frequency does not separate the two kinds — `iphone`
+  appears in 23 names and is the strongest token there is, `processor` in 5 and
+  is worth nothing.
+
+**The guard that keeps these from manufacturing empty cells:** if setting
+brands, qualifiers, measurements and category nouns aside would leave *nothing*,
+they are all kept. `Sony WH-1000XM5 Wireless Headphones` must stay matchable.
+
+And `coverage` never applied the network filter that `model-number` has had all
+along — the `5` of a `5G` satisfying a query's `5`. Filtered on the **candidate
+side only**: a query's `5G` is already in `NOISE_TOKENS`, and filtering the two
+sides differently is what stopped `Galaxy A16` matching itself once before.
+
+### Confidence, and the right to withhold
+
+`ScrapedOffer.confidence` counts identity fields the listing **positively
+stated** — brand, family, and a model code or generation. `high` shows normally,
+`medium` shows under «تطابق محتمل», `low` withholds the price and renders «لم
+نتمكن من تأكيد المنتج» with a link to the store's own search. The badge and the
+delta are computed over `high` only, through `isComparableOffer`.
+
+Two calibrations, both from measurement, and the rule was worse than useless
+without them:
+
+- **Amazon states the brand in a separate field.** `Galaxy S25 Cell Phone,
+  128GB AI Smartphone` names no Samsung, which is exactly why brand matching is
+  soft in `explainMatch`. Asking the title for the brand marked 13 of 43
+  badge-eligible rows unconfirmed and every one was correct.
+  `BRAND_EXCLUSIVE_TOKENS` answers it with a line word the catalogue only uses
+  under one brand — on **dominance, not exclusivity**, because
+  `Microsoft Xbox Series X 2TB **Galaxy** Black` is one colour name that
+  disqualified the most Samsung-specific word there is.
+- **`n/a` is not `unstated`.** `numberSlots` skips component tokens, so
+  `RTX 4070` and `M4` never reach a slot and `code` was permanently unstated for
+  every graphics card and every Apple-silicon laptop — nine correct cells
+  withheld on that alone. A product that names no code (`Bose Ultra Open
+  Earbuds`) is `n/a`, not penalised for how the catalogue spells it.
+
+**The real cells could not see the worst of it.** With only `baseModel` and
+`PRODUCT_LINES` as family sources, the 48 products carrying neither were always
+`low` — every price for 48 products withheld. None are in the cached cells, so
+the census reported nothing and four assertions caught it. The family test falls
+back to the discriminating tokens, which is not a loosening because
+`no-identity` has already rejected any row carrying none.
+
+**The measured cost argues against the LOW cutoff, and it ships anyway.** Of the
+84 shown cells, 2 become withheld and **both are correct**; withholding catches
+zero wrong cells. The 4 wrong cells that survive all confirm brand, family and
+code, so no confidence rule reaches them. It ships because 2 of 84 is small and
+bounded and because withholding a correct price is the honest failure direction —
+but do not expect it to move the wrong-price rate.
+
+### Never conclude anything from a truncated title
+
+Three times in one task a shortened title invented a defect that did not exist:
+`Intel Core i5-14600K` looked like an inconsistency between `scoreMatch` and the
+selection path until the full amazon title turned out to say "Processor"; a GPU
+cell looked like a fresh over-rejection until the full title turned out to end
+"Graphics Card". Print the whole string, and print "showing N of M".
 
 ### Knowingly unfixed
 
