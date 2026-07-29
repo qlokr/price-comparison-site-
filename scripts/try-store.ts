@@ -34,18 +34,19 @@ import { looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, sco
  * from real data instead of guesswork.
  */
 function printVerdict(query: string, name: string): void {
-  const exact = scoreMatch(query, name, true);
+  const exact = scoreMatch(query, name, true, catalogueBaseModel);
   if (!exact.reject) {
     console.log(`     accept: score ${exact.score.toFixed(2)} (exact configuration)`);
     return;
   }
-  const relaxed = scoreMatch(query, name, false);
+  const relaxed = scoreMatch(query, name, false, catalogueBaseModel);
   if (!relaxed.reject) {
     console.log(`     accept: score ${relaxed.score.toFixed(2)} (different configuration)`);
     return;
   }
   console.log(`     reject: ${exact.reject}  ·  score ${exact.score.toFixed(2)}`);
 }
+import { catalogueProduct } from "../src/lib/scrape/tokenVariants.ts";
 import { browserHeaders, canFetch } from "../src/lib/scrape/robots.ts";
 import { STORE_SCRAPE_CONFIG, isStoreScrapingEnabled } from "../src/lib/scrape/storeSelectors.ts";
 import type { StoreId } from "../src/lib/types.ts";
@@ -93,8 +94,26 @@ if (!storeArg || !(storeArg in STORE_SCRAPE_CONFIG)) {
 const storeId = storeArg as StoreId;
 const config = STORE_SCRAPE_CONFIG[storeId];
 
+/**
+ * The catalogue entry this query names, when it names one.
+ *
+ * Without it this tool ran a **different matcher** from the app: no required
+ * token, no reference price for the sanity floor, no category floor. A row the
+ * app rejects on `base-model` printed here as an ordinary accept — the same
+ * class of lie as sending different headers, and this file already carries the
+ * scar from that one. A diagnostic that does not reproduce the app's request
+ * measures the diagnostic.
+ */
+const catalogueProductRef = catalogueProduct(query);
+const catalogueBaseModel = catalogueProductRef?.baseModel;
+
 console.log(`\nstore : ${storeId}`);
 console.log(`query : ${query}`);
+console.log(
+  catalogueProductRef
+    ? `product: ${catalogueProductRef.id} · baseModel="${catalogueBaseModel ?? ""}" · ref ${catalogueProductRef.basePrice} SAR`
+    : "product: (not a catalogue name — no required token, no price floor)",
+);
 
 if (!isStoreScrapingEnabled(storeId)) {
   console.error(
@@ -159,6 +178,14 @@ if (config.jsonSearch) {
     `http  : ${response.status} · ${(html.length / 1024).toFixed(1)} KB · ${elapsed}ms (JSON API)`,
   );
 
+  // Saved like the HTML path, and for the same reason: the row listing below
+  // truncates each title for readability, so re-testing a rule against what the
+  // store *actually* sent would otherwise cost another live request.
+  mkdirSync(resolve("tmp"), { recursive: true });
+  const jsonDump = resolve("tmp", `${storeId}-search.json`);
+  writeFileSync(jsonDump, html);
+  console.log(`saved : ${jsonDump}`);
+
   let payload: unknown;
   try {
     payload = JSON.parse(html);
@@ -170,10 +197,17 @@ if (config.jsonSearch) {
   const rows = config.jsonSearch.extract(payload);
   console.log(`rows  : ${rows.length} extracted`);
 
-  const picked = parseSearchJson(payload, config, query);
+  const picked = parseSearchJson(
+    payload,
+    config,
+    query,
+    catalogueProductRef?.basePrice,
+    catalogueBaseModel,
+    catalogueProductRef?.category,
+  );
   if (!picked) {
-    console.log(`\n✗ NO MATCH — ${rows.length} rows returned, none accepted. First 5:\n`);
-    for (const [index, row] of rows.slice(0, 5).entries()) {
+    console.log(`\n✗ NO MATCH — ${rows.length} rows returned, none accepted. showing every row:\n`);
+    for (const [index, row] of rows.entries()) {
       console.log(`  ${index + 1}. ${row.name.slice(0, 76)}`);
       console.log(`     price : ${row.price}`);
       // The specific rule that rejected it. "No price" on its own is
@@ -268,12 +302,26 @@ if (itemCount === 0 && extractedRows.length === 0) {
 // Same precedence as the app: extractor first, selectors second.
 const offer =
   extractedRows.length > 0
-    ? pickFromCandidates(extractedRows, config, query)
-    : parseSearchHtml(html, config, query);
+    ? pickFromCandidates(
+        extractedRows,
+        config,
+        query,
+        catalogueProductRef?.basePrice,
+        catalogueBaseModel,
+        catalogueProductRef?.category,
+      )
+    : parseSearchHtml(
+        html,
+        config,
+        query,
+        catalogueProductRef?.basePrice,
+        catalogueBaseModel,
+        catalogueProductRef?.category,
+      );
 
 if (!offer && extractedRows.length > 0) {
-  console.log(`\n✗ NO MATCH — ${extractedRows.length} extracted rows, none accepted. First 5:\n`);
-  for (const [index, row] of extractedRows.slice(0, 5).entries()) {
+  console.log(`\n✗ NO MATCH — ${extractedRows.length} extracted rows, none accepted. showing every row:\n`);
+  for (const [index, row] of extractedRows.entries()) {
     console.log(`  ${index + 1}. ${row.name.slice(0, 76)}`);
     console.log(`     price : ${row.price}${row.wasPrice ? `  (was ${row.wasPrice})` : ""}`);
     printVerdict(query, row.name);
@@ -286,11 +334,14 @@ if (!offer && extractedRows.length > 0) {
 }
 
 if (!offer) {
-  // Show what the first few items *do* contain — that is what tells you which
-  // selector is wrong rather than that "something" is wrong.
-  console.log(`\n✗ NO MATCH — ${itemCount} items parsed, none accepted. First 3:\n`);
+  // Show what the items *do* contain — that is what tells you which selector is
+  // wrong rather than that "something" is wrong.
+  //
+  // Every row, never a sample. Twice in this project a diagnosis was drawn from
+  // the first five rows of a list whose answer was in row eleven, so these
+  // listings print in full and say how many they are printing.
+  console.log(`\n✗ NO MATCH — ${itemCount} items parsed, none accepted. showing every item:\n`);
   $(config.selectors.item)
-    .slice(0, 3)
     .each((index, element) => {
       const $item = $(element);
       const name =
