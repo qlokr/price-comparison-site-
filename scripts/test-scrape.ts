@@ -13,7 +13,7 @@
  */
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
-import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
+import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
@@ -803,6 +803,41 @@ check(
   check(
     "Series X is not roman ten",
     isPlausibleMatch("Microsoft Xbox Series X 1TB", "Microsoft Xbox Series X 1TB Console Black"),
+    true,
+  );
+
+  /**
+   * The JSON path must run the *same* matcher as the HTML path.
+   *
+   * `parseSearchJson` accepted `baseModel` and `category` and forwarded
+   * neither, so the whole Jarir path — the only JSON store — ran without the
+   * required token and without the per-category price floor. Jarir answered
+   * `Samsung Odyssey G6 27" QHD 240Hz` with `Samsung LS27DG612SMXU … OLED` at
+   * 3,999 against a 1,499 reference: a title naming no Odyssey at all. Every
+   * test passed throughout, because they all exercised the HTML path.
+   */
+  const jarirPayload = {
+    response: {
+      results: [
+        { value: 'Samsung LS27DG612SMXU 27" Gaming Monitor, OLED, QHD, 240 Hz', data: { price: 3999, url: "/x-1.html" } },
+      ],
+    },
+  };
+  check(
+    "the JSON path applies baseModel",
+    parseSearchJson(jarirPayload, STORE_SCRAPE_CONFIG.jarir, 'Samsung Odyssey G6 27" QHD 240Hz', 1499, "odyssey", "monitors") === null,
+    true,
+  );
+  check(
+    "...and still matches when the token is there",
+    parseSearchJson(
+      { response: { results: [{ value: 'Samsung Odyssey G6 27" Gaming Monitor, QHD, 240 Hz', data: { price: 1499, url: "/x-2.html" } }] } },
+      STORE_SCRAPE_CONFIG.jarir,
+      'Samsung Odyssey G6 27" QHD 240Hz',
+      1499,
+      "odyssey",
+      "monitors",
+    ) !== null,
     true,
   );
 

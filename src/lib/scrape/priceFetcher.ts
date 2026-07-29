@@ -1722,11 +1722,26 @@ export function parseSearchJson(
   baseModel?: string,
   category?: string,
 ): ScrapedOffer | null {
+  /**
+   * All six arguments, not three.
+   *
+   * `baseModel` and `category` were accepted here and silently dropped, so the
+   * **entire Jarir path** — the only JSON store — ran without the one required
+   * token and without the per-category price floor. Jarir answered
+   * `Samsung Odyssey G6 27" QHD 240Hz` with `Samsung LS27DG612SMXU 27" Gaming
+   * Monitor, OLED` at 3,999 against a 1,499 reference: a title that names no
+   * Odyssey at all, which `base-model` rejects the moment it is actually given
+   * the token. The HTML path passed them all along, so every test and every
+   * amazon/noon cell looked correct while one store quietly ran a weaker
+   * matcher.
+   */
   return pickFromCandidates(
     config.jsonSearch?.extract(payload) ?? [],
     config,
     query,
     referencePrice,
+    baseModel,
+    category,
   );
 }
 
