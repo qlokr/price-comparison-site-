@@ -50,4 +50,5 @@ export const MONITORS: Product[] = [
   device("aoc-22b2h-22", 'AOC 22B2H 21.5" FHD', "ايه او سي 22 بي 2 اتش", "AOC", "monitors", OFFICE_MON, 349, { display: '21.5" VA FHD 75Hz', connectivity: "HDMI, VGA", extra: "إطار رفيع، خفيفة" }, ["شاشة كمبيوتر", "monitor", "رخيص"], "22B2H", ""),
   device("philips-243v7-24", 'Philips 243V7 24" FHD', "فيليبس 243 في 7", "Philips", "monitors", OFFICE_MON, 429, { display: '24" IPS FHD 75Hz', connectivity: "HDMI, DVI, VGA", extra: "وضع LowBlue" }, ["شاشة كمبيوتر", "monitor", "فيليبس"], "243V7QDSB", ""),
   device("huawei-mateview-se", 'HUAWEI MateView SE 23.8" FHD', "هواوي ميت فيو اس اي", "Huawei", "monitors", OFFICE_MON, 599, { display: '23.8" IPS FHD 75Hz', connectivity: "HDMI, DisplayPort", extra: "حامل قابل للارتفاع" }, ["شاشة كمبيوتر", "monitor", "هواوي"], "SSN-24", "mateview"),
+  device("samsung-odyssey-g6-27", 'Samsung Odyssey G6 27" QHD 240Hz', "سامسونج اوديسي جي 6 27 بوصة", "Samsung", "monitors", GAMING_MON, 1499, { display: '27" QHD 240Hz 1ms', connectivity: "HDMI 2.1, DisplayPort 1.4, USB", extra: "منحنية 1000R، HDR600، G-Sync" }, ["شاشة كمبيوتر", "monitor", "العاب", "سامسونج"], "LS27DG602SM", "odyssey"),
 ];

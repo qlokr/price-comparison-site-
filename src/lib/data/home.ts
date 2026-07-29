@@ -7,6 +7,7 @@ const KITCHEN = "جهاز مطبخ";
 const COFFEE = "ماكينة قهوة";
 const AIR = "منقي هواء";
 const CARE = "جهاز عناية شخصية";
+const SMART = "جهاز منزل ذكي";
 
 export const HOME: Product[] = [
   device("dyson-v15-detect-absolute", "Dyson V15 Detect Absolute Vacuum", "دايسون في 15 ديتكت مكنسة لاسلكية", "Dyson", "home", VACUUM, 3199, { battery: "حتى 60 دقيقة", extra: "ليزر يكشف الغبار، شاشة LCD، فلتر HEPA" }, ["مكنسة", "vacuum", "دايسون", "تنظيف"], "446989-01", "detect"),
@@ -29,4 +30,6 @@ export const HOME: Product[] = [
   device("dyson-purifier-hot-cool", "Dyson Purifier Hot+Cool HP07", "دايسون منقي هواء ساخن وبارد", "Dyson", "home", AIR, 3299, { extra: "تنقية وتدفئة وتبريد، فلتر HEPA H13 مغلق" }, ["منقي", "هواء", "purifier", "مروحة", "دايسون"], "HP07", "purifier"),
   device("lg-washer-dryer-9kg", "LG Front Load Washer Dryer 9/6 kg", "ال جي غسالة نشافة 9 و 6 كيلو", "LG", "home", KITCHEN, 2799, { extra: "محرك Inverter Direct Drive، بخار، ضمان 10 سنوات" }, ["غسالة", "washer", "نشافة", "ملابس"], "F4V5RGP2T", "front"),
   device("samsung-washer-8kg", "Samsung EcoBubble Washing Machine 8kg", "سامسونج غسالة ايكو بابل 8 كيلو", "Samsung", "home", KITCHEN, 1899, { extra: "تقنية EcoBubble، محرك رقمي عاكس" }, ["غسالة", "washer", "ملابس"], "WW80T4020CE", "ecobubble"),
+  device("philips-hue-starter-kit", "Philips Hue White and Color Starter Kit", "فيليبس هيو ستارتر كت اضاءة ذكية", "Philips", "home", SMART, 699, { connectivity: "Zigbee, Bluetooth, Wi-Fi عبر Bridge", extra: "ثلاث لمبات E27 مع Bridge، 16 مليون لون" }, ["اضاءة ذكية", "hue", "لمبة", "فيليبس"], "929002468805", "hue"),
+  device("amazon-echo-show-8", "Amazon Echo Show 8", "امازون ايكو شو 8", "Amazon", "home", SMART, 499, { display: '8" HD شاشة لمس', connectivity: "Wi-Fi 6E, Bluetooth, Matter", extra: "أليكسا، كاميرا 13 ميجابكسل، مركز منزل ذكي" }, ["ايكو", "echo", "اليكسا", "شاشة ذكية"], "B0BLS3Y21H", "echo"),
 ];

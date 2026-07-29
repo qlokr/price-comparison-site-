@@ -70,4 +70,5 @@ export const COMPONENTS: Product[] = [
   device("case-nzxt-h7-flow", "NZXT H7 Flow Mid-Tower Case", "ان زد اكس تي اتش 7 فلو صندوق", "NZXT", "components", CASE, 649, { extra: "مقاس ATX، لوحة أمامية مثقبة، زجاج مقوى، يدعم مبرد 360 ملم" }, ["كيس", "case", "صندوق", "tower"], "CM-H71FB", "flow"),
   device("case-lian-li-o11-dynamic", "Lian Li O11 Dynamic EVO Case", "ليان لي او 11 ديناميك ايفو", "Lian Li", "components", CASE, 799, { extra: "مقاس ATX، زجاج مزدوج، تخطيط قابل للعكس" }, ["كيس", "case", "صندوق", "tower"], "O11DEX", "dynamic"),
   device("case-cooler-master-td500", "Cooler Master MasterBox TD500 Mesh Case", "كولر ماستر تي دي 500 ميش", "Cooler Master", "components", CASE, 399, { extra: "مقاس ATX، واجهة شبكية متعددة الأضلاع، ثلاث مراوح ARGB" }, ["كيس", "case", "صندوق", "tower"], "TD500-KGNN-S00", "cooler"),
+  device("ram-kingston-fury-beast-ddr5-32", "Kingston Fury Beast DDR5 32GB", "كينجستون فيوري بيست دي دي ار 5 32 جيجا", "Kingston", "components", RAM, 549, { ram: "32GB (2×16GB)", extra: "DDR5 6000MT/s، CL36، Intel XMP 3.0" }, ["رام", "ram", "ذاكرة", "كينجستون"], "KF560C36BBEK2-32", "fury"),
 ];
