@@ -2374,6 +2374,58 @@ for (const [query, listing] of [
   check(`head-slot silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
 }
 
+// --- a listing that says nothing about the product --------------------------
+/**
+ * `Xiaomi 14T Pro 512GB` accepted `Fit Pro – True Wireless Noise Cancelling
+ * Earbuds` at **0.667**, and so did `Honor 200 Pro 512GB` and
+ * `vivo V40 Pro 5G 256GB` — a row that was sitting past Amazon's 12-row cap on
+ * a captured page, which is the only reason it had not reached a shopper.
+ *
+ * Three tokens each, two free by design: the brand is waived because the
+ * conflict rule owns it, the capacity is not an identity token, and `Pro` is a
+ * qualifier the store happens to share. The missing token was the generation.
+ * This is the shape `baseModel` exists for, on the 48 products that cannot have
+ * one — a name that is a brand plus a number has no word to promote, so the
+ * field is correctly empty and they had no requirement at all.
+ */
+for (const [query, listing] of [
+  ["Xiaomi 14T Pro 512GB", "Fit Pro – True Wireless Noise Cancelling Earbuds – Active Noise Cancelling"],
+  ["Honor 200 Pro 512GB", "Fit Pro – True Wireless Noise Cancelling Earbuds – Active Noise Cancelling"],
+  ["vivo V40 Pro 5G 256GB", "Fit Pro – True Wireless Noise Cancelling Earbuds"],
+] as const) {
+  // `scoreMatch`, not `isPlausibleMatch`: this rule is derived from coverage,
+  // so it lives beside `low-score` rather than among the hard conflicts, and
+  // `explainMatch` deliberately knows nothing about the score.
+  check(`no-identity: "${listing.slice(0, 34)}" must not answer "${query}"`, scoreMatch(query, listing).reject !== null, true);
+}
+
+/**
+ * The rule is "**all** of them missing", not "any", and these rows are why.
+ *
+ * Requiring every identity token is the all-or-nothing rule the coverage score
+ * replaced, and it measurably manufactures empty cells: a store drops the line
+ * word, spells `Wi-Fi` differently, omits the screen size. Requiring *one* asks
+ * only that the listing say something about the product.
+ *
+ * `iPad mini 7` against `iPad mini (A17 Pro)` is the row that pins it — the
+ * generation `7` is genuinely absent (the listing states the chip instead) and
+ * `ipad`/`mini` are what carry it. The Arabic rows matter for the usual reason:
+ * `discriminating` is filtered through `tokenVariants`, so «شاومي» must not be
+ * counted as identity evidence when the brand is already free, and «برو» must
+ * be recognised as the qualifier it is or every Arabic Pro listing would read
+ * as carrying identity it does not have.
+ */
+for (const [query, listing] of [
+  ["Xiaomi 14T Pro 512GB", "Xiaomi 14T Pro 5G Dual SIM Titan Black 12GB RAM 512GB"],
+  ["Xiaomi 15 256GB", "شاومي 15 خماسي الجيل ثنائي الشريحة أسود 12 جيجابايت رام 256 جيجابايت"],
+  ["Apple iPad mini 7 128GB WiFi", "Apple iPad mini (A17 Pro) 128GB Wi-Fi Blue"],
+  ["Apple AirPods 4", "AirPods 4 Wireless Earbuds, Bluetooth Headphones, with Active Noise Cancellation"],
+  // Only the size is missing, and the model code carries the identity.
+  ["Samsung 75\" Neo QLED 8K QN900D", "Samsung Neo QLED 8K Smart TV QN900D with Quantum Matrix"],
+] as const) {
+  check(`no-identity silent: "${listing.slice(0, 34)}" still answers "${query}"`, scoreMatch(query, listing).reject, null);
+}
+
 // --- a whole computer is not the component inside it ------------------------
 /**
  * noon answers `NVIDIA GeForce RTX 4070 12GB Graphics Card` with a **10,222 SAR

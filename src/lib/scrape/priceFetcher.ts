@@ -29,6 +29,7 @@ import {
   toLatinQuery,
   networkTokenIndexes,
   NOISE_TOKENS,
+  SLOT_UNITS,
   numberSlots,
   letterCodes,
   romanGenerations,
@@ -547,8 +548,40 @@ export function scoreMatch(
   const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel);
   if (reject) return { reject, score: 0, missing: [] };
 
-  const { covered, required, missing } = coverage(queryText, candidateName);
+  const { covered, required, missing, discriminating } = coverage(queryText, candidateName);
   const score = required === 0 ? 0 : covered / required;
+
+  /**
+   * A listing that carries none of the product's identity is not a match at any
+   * score.
+   *
+   * `Xiaomi 14T Pro 512GB` accepted `Fit Pro – True Wireless Noise Cancelling
+   * Earbuds` at **0.667**, and `Honor 200 Pro 512GB` accepted the same row.
+   * Three tokens each, and two of the three are free by design: the brand is
+   * waived because the conflict rule owns it, the capacity is not an identity
+   * token at all, and `Pro` is a qualifier the store happens to share. The one
+   * token that names the product — the generation — was the missing one, and
+   * 2/3 clears the 0.65 floor comfortably.
+   *
+   * This is the shape `baseModel` was invented for, on the **48 products that
+   * cannot have one**: a name that is a brand plus a number has no single word
+   * to promote, so CLAUDE.md correctly leaves the field empty — and that left
+   * them with no requirement whatsoever.
+   *
+   * The rule is deliberately "**all** of them missing", not "any". Requiring
+   * every identity token is the all-or-nothing rule the coverage score
+   * replaced, and it measurably manufactures empty cells — a store drops the
+   * line word, spells `Wi-Fi` differently, omits the size. Requiring *one* asks
+   * only that the listing say something about the product, which is the
+   * weakest possible form of the check and still enough here.
+   */
+  if (discriminating.length > 0 && discriminating.every((token) => missing.includes(token))) {
+    return {
+      reject: `no-identity: listing carries none of ${discriminating.join(", ")}`,
+      score,
+      missing,
+    };
+  }
 
   if (score < minScore()) {
     return {
@@ -1287,7 +1320,7 @@ function identityTokensOf(
 function coverage(
   queryText: string,
   candidateName: string,
-): { covered: number; required: number; missing: string[] } {
+): { covered: number; required: number; missing: string[]; discriminating: string[] } {
   const candidate = normalize(candidateName);
   const candidateSet = new Set(tokenizeForMatch(candidateName));
   const queryTokens = tokenizeForMatch(queryText);
@@ -1319,8 +1352,45 @@ function coverage(
     return token.length >= 4 && candidate.includes(token);
   };
 
+  /** Numbers the query states with a unit — sizes, refresh rates, wattages. */
+  const measurements = new Set<string>();
+  for (const [index, token] of queryTokens.entries()) {
+    if (/^\d+$/.test(token) && SLOT_UNITS.has(queryTokens[index + 1] ?? "")) measurements.add(token);
+  }
+
   const missing = tokens.filter((token) => !present(token));
-  return { covered: tokens.length - missing.length, required: tokens.length, missing };
+  return {
+    covered: tokens.length - missing.length,
+    required: tokens.length,
+    missing,
+    /**
+     * The tokens that actually distinguish this product from another one.
+     *
+     * A brand is free (the conflict rule owns it), a model qualifier is checked
+     * in both directions by its own rule, and connectivity/packaging words are
+     * noise. What is left is the identity — and on a short name it can be a
+     * single token, which is what `no-identity` below is about.
+     *
+     * **A measurement is not identity.** `present()` satisfies a bare number
+     * from anywhere in the title, deliberately, so `Dell P2422H 24" FHD` had its
+     * screen size satisfied by the `24` inside amazon's `Galaxy S24, 128GB,
+     * Gray, 8GB RAM, Android Smartphone` — leaving `2422` as the only missing
+     * token and 0.667 as the score. A number with a unit after it is a size, a
+     * refresh rate or a wattage, which the store is free to state about a
+     * completely different product; `numberSlots` already draws exactly this
+     * line with `SLOT_UNITS`.
+     */
+    discriminating: tokens.filter((token) => {
+      // Adjacency has to be read from the raw stream: `tokens` has already had
+      // capacities and components filtered out, so its neighbours are not the
+      // name's neighbours and `24 inch` may no longer be adjacent in it.
+      if (measurements.has(token)) return false;
+      if (!BRAND_PARENTS[token] && tokenVariants(token).some((v) => BRAND_TOKENS.has(v)))
+        return false;
+      if (tokenVariants(token).some((v) => MODEL_QUALIFIERS.has(v))) return false;
+      return !NOISE_TOKENS.has(token);
+    }),
+  };
 }
 
 /**

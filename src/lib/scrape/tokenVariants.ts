@@ -1256,7 +1256,7 @@ export const CHIP_PREFIXES = new Set(["a", "m"]);
  * case and screen size, refresh rate, resolution class (`4K`/`8K`), power and
  * battery capacity.
  */
-const SLOT_UNITS = new Set([
+export const SLOT_UNITS = new Set([
   "mm", "cm", "inch", "بوصه", "انش", "hz", "khz", "mhz", "ghz", "k", "w", "mah", "wh",
 ]);
 
