@@ -1,7 +1,9 @@
 "use client";
 
+import { PriceBlock } from "./PriceBlock";
 import { OfferNotes } from "./StoreCard";
-import { discountPercent, formatPrice, formatRelativeTime } from "@/lib/format";
+import { isComparableOffer } from "@/lib/pricing";
+import { formatRelativeTime } from "@/lib/format";
 import { buildGoHref } from "@/lib/links";
 import { getStore } from "@/lib/stores";
 import type { StoreId } from "@/lib/types";
@@ -41,6 +43,8 @@ export interface LiveStoreCardProps {
   productId: string;
   query: string;
   isCheapest: boolean;
+  /** Cheapest comparable total on this product, for the per-card delta. */
+  cheapestTotal?: number;
   mounted: boolean;
 }
 
@@ -88,6 +92,7 @@ export function LiveStoreCard({
   productId,
   query,
   isCheapest,
+  cheapestTotal,
   mounted,
 }: LiveStoreCardProps) {
   const store = getStore(storeId);
@@ -144,32 +149,14 @@ export function LiveStoreCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span
-          className={`ltr-nums text-xl font-extrabold tabular-nums ${
-            isCheapest ? "text-deal-700 dark:text-deal-300" : ""
-          }`}
-        >
-          {formatPrice(offer.price)}
-        </span>
-        <span className="text-xs font-semibold text-muted">ر.س</span>
-      </div>
+      <PriceBlock
+        price={offer.price}
+        wasPrice={offer.wasPrice}
+        isCheapest={isCheapest}
+        cheapestTotal={cheapestTotal}
+        comparable={isComparableOffer(offer)}
+      />
 
-      {/* Identical markup to `StoreCard` — the two grids must render one offer
-          the same way, or the price looks like it changed when only the render
-          path did. */}
-      {offer.wasPrice && (
-        <div className="mt-0.5 flex items-center gap-2">
-          <span className="ltr-nums text-xs text-muted line-through tabular-nums">
-            {formatPrice(offer.wasPrice)}
-          </span>
-          {discountPercent(offer.price, offer.wasPrice) !== null && (
-            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-              خصم {discountPercent(offer.price, offer.wasPrice)}%
-            </span>
-          )}
-        </div>
-      )}
 
       {/* The store's own title. Scraping matches by name, so showing what was
           matched is how a shopper catches a wrong variant before paying. */}

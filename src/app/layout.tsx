@@ -1,7 +1,29 @@
 import type { Metadata, Viewport } from "next";
+import { Readex_Pro } from "next/font/google";
 import Link from "next/link";
 
 import "./globals.css";
+
+/**
+ * One family, Arabic-first, self-hosted by `next/font`.
+ *
+ * The site shipped on `"Segoe UI", "Noto Sans Arabic", …` — a system stack,
+ * which on an Arabic-first product means the entire typographic identity was
+ * "whatever the visitor's OS happens to ship", and on Windows that is Segoe
+ * UI's Arabic. Readex Pro is drawn for Arabic and Latin together, so «قارِن»
+ * and `3,599` sit on the same rhythm instead of looking like two fonts.
+ *
+ * Deliberately **one** family rather than a display/body pair: this is a
+ * utility people open on mobile to read four numbers, a second family is a
+ * second download for no gain, and the hierarchy below comes from scale and
+ * weight instead.
+ */
+const readex = Readex_Pro({
+  subsets: ["arabic", "latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-readex",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -21,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={readex.variable}>
       {/*
         Browser extensions inject attributes into <body> before React hydrates
         (Bitdefender's `bis_register`, various `__processed_<uuid>__` markers),

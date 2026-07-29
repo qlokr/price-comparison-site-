@@ -414,6 +414,7 @@ export function PriceSection({
                   productId={product.id}
                   query={product.name}
                   isCheapest={cheapestStore === storeId}
+                  cheapestTotal={cheapestStore ? best : undefined}
                   mounted={mounted}
                 />
               );

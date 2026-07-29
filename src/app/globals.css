@@ -35,9 +35,10 @@
   --color-ink-900: #141a26;
   --color-ink-950: #0a0e16;
 
-  /* Arabic-first font stack. */
-  --font-sans: "Segoe UI", "Noto Sans Arabic", "Dubai", "Tajawal", ui-sans-serif,
-    system-ui, Roboto, Arial, sans-serif;
+  /* Arabic-first, self-hosted by `next/font` — see `layout.tsx`. The stack
+     after it is the swap fallback, not the design. */
+  --font-sans: var(--font-readex), "Noto Sans Arabic", "Segoe UI", "Tajawal",
+    ui-sans-serif, system-ui, Arial, sans-serif;
 }
 
 :root {
@@ -81,6 +82,31 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/**
+ * Arabic sets larger than Latin at the same point size and needs the extra
+ * leading; Readex Pro in particular runs tall. Headings get tighter tracking
+ * than the body so they read as headings without another weight step.
+ */
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/**
+ * Keyboard focus, which the site had nowhere.
+ *
+ * Every interactive element here is a custom-coloured pill, card or link, and
+ * the browser's default outline is close to invisible on the brand and deal
+ * fills. One rule, so a control cannot be added without it.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
 }
 
 /* Prices and specs read left-to-right even inside the RTL layout. */

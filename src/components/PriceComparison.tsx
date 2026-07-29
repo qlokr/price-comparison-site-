@@ -46,6 +46,7 @@ export function PriceComparison({
             query={product.name}
             productId={product.id}
             isCheapest={bestOffer?.storeId === offer.storeId}
+            cheapestTotal={bestOffer?.total}
             mounted={mounted}
           />
         ))}
