@@ -20,7 +20,8 @@
     "test:cache": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-cache.ts",
     "test:redis": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-redis.ts",
     "seed:prices": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/seed-prices.ts",
-    "census:cells": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/cell-census.ts"
+    "census:cells": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/cell-census.ts",
+    "cache:clear": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/clear-price-cache.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.0",

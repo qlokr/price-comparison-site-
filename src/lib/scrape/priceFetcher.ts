@@ -966,9 +966,17 @@ export function explainMatch(
    * A slot only ever rejects when the query states the same key, so extra
    * slots harvested from marketing copy are silent — whereas an accessory word
    * or a stray "Pro" in a feature list rejects outright, which is exactly why
-   * those still read `identityTokens`.
+   * those still read `identityTokens`, and why `wordSlots` below still does.
+   *
+   * **This comment described the fix for some time while the line below still
+   * read `identityTokens`.** noon sells the U7N as
+   * `… | 2 Year Warranty - 65U7N Black`, where the first delimiter is the
+   * hyphen inside *Mini-LED*, so the model code sat past the identity and a
+   * `u:7` never met the query's `u:8`: a 2,540 SAR television answered a query
+   * for a different one at 0.80. Now applied, and measured on the real cells —
+   * corpus HARMFUL=0, self-match unchanged, no cached cell newly rejected.
    */
-  const listingSlots = numberSlots(identityTokens);
+  const listingSlots = numberSlots(candidateTokens);
   for (const [slot, wanted] of numberSlots(queryTokensRaw)) {
     const offered = listingSlots.get(slot);
     if (offered && ![...wanted].some((number) => offered.has(number))) {
@@ -1023,14 +1031,26 @@ export function explainMatch(
    * feeding it in here is the same edit as putting the chip in the name, which
    * is the one change that turns `numberSlots` back into a rejection machine.
    *
-   * Read from the identity prefix, like the exclusion rules: Jarir's full title
-   * goes on to say `Bluetooth/Wireless (2.4 GHz)/Wired`, which states both and
-   * would be silent.
+   * The identity prefix first, then **the whole title** when the identity is
+   * silent — and unlike every other rule here, widening this one is safe by
+   * construction rather than by judgement. `connectivityAxis` returns
+   * `undefined` for a text that claims *both* axes, so Jarir's
+   * `Bluetooth/Wireless (2.4 GHz)/Wired` feature list cannot reject anything
+   * however far into the title it is read; only a title committing to exactly
+   * one axis says anything at all.
+   *
+   * Identity-only missed the shape it was written for. Jarir sells the wired
+   * Cloud III as `HyperX Cloud III Gaming Headset, Noise Cancelling, **Wired**,
+   * USB-C, …` — the axis word sits past the first comma, so the identity was
+   * silent and a 349 SAR wired headset answered a query for the 649 wireless
+   * one, live in the cache. The catalogue knew: `specs.connectivity` says
+   * `2.4GHz لاسلكي`.
    */
   const catalogueConnectivity = catalogueProduct(queryText)?.specs.connectivity;
   if (catalogueConnectivity) {
     const wanted = connectivityAxis(catalogueConnectivity);
-    const offered = connectivityAxis(identityPrefix(candidateName));
+    const offered =
+      connectivityAxis(identityPrefix(candidateName)) ?? connectivityAxis(candidateName);
     if (wanted && offered && wanted !== offered) {
       return `connectivity: listing is ${offered}, query is ${wanted}`;
     }

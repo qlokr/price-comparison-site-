@@ -554,6 +554,35 @@ two sides differently and a product stops matching itself, which is the lesson
 the `Galaxy A16` cells cost. Single digits only, so `Ryzen 5 5600G` keeps its
 chip for the component rule.
 
+### A screen size only counts if both sides spell it the same way
+
+The catalogue writes `Hisense 43" 4K A6N`; noon writes `Hisense 50 Inch …`.
+`normalize()` erases the quote, so the two produced **different slot keys** —
+`hisense:43` against `inch:50` — and absence is silence, so the sizes never
+met. A 50-inch television answered a 43-inch query, and the same held for the
+**85 catalogue products** that state a size this way: every TV, monitor, laptop
+and tablet.
+
+`spellOutInches()` rescues the mark on the matcher's path, exactly as
+`spellOutPlus()` rescues the `+`. The slot key canonicalises through
+`tokenVariants`, and `inch: ["بوصه", "انش"]` was already there, so «50 بوصة»
+lands in the same slot as `50 Inch` — bilingual by construction rather than by
+a second table.
+
+**A screen size is its integer inches.** The fraction is dropped deliberately:
+Jarir writes the MacBook as `13.6"`, which tokenises to `13` + `6`, and reading
+that `6` as the size is the trap that emptied four MacBooks. Truncating makes
+both sides say `inch:13` while 43 against 50 still conflicts. `inch` itself is
+in `NOISE_TOKENS` — the *word* must not become a required token, because a
+store is free to write `43 A6N` with no unit at all; `numberSlots` reads raw
+tokens, so the conflict survives.
+
+**The corpus cannot see any of this.** It prints both sides from the same name,
+so the two spellings never differ and the diff was HARMFUL=0, HELPFUL=0,
+CHURN=0 — a change worth five wrong rows on one real noon page, completely
+invisible. This is the clearest example yet of why the real cells are the
+headline.
+
 ### A qualifier that is really half a brand name
 
 OnePlus is «ون بلس» in Arabic. Two tokens, and the second **is** `plus`, so
@@ -868,14 +897,30 @@ answered with the S25, and the matcher correctly rejected every row for a
 missing `plus` — a guaranteed empty cell on **16 products**. A Latin word now
 goes out verbatim; only Arabic is rewritten.
 
-### noon extracts 15 rows from a 50-row page
+### noon returns all 50 rows — the cap was ours
 
-`extractNoonProducts` keys names off the `ld+json` `ItemList`, and noon puts
-only ~15 products there while rendering 50 `data-qa="plp-product-box"` blocks.
-Everything past the structured data is invisible, so **noon can never return
-more than ~15 candidates per search** however many it displays. Found while
-reconciling a browser view against the scraper; not fixed here, because reading
-titles from the DOM changes what noon can match and wants measuring on its own.
+This section used to say noon could never offer more than ~15 candidates
+because `extractNoonProducts` keyed names off the `ld+json` `ItemList`. **That
+cause was wrong**, and being wrong in the docs cost two investigations: names
+have come from the DOM `title` attribute for some time, and the sole limiter
+was a hard-coded `found.length >= 16` break in the extractor.
+
+Measured on a live 1.25 MB noon page (`npm run try:store -- noon "Hisense TV"`):
+**50 `plp-product-box` blocks, 50 extracted, 15 `ld+json` entries.** The
+structured data really does hold ~15 — it simply stopped being what the
+extractor reads. The cap is gone; the page is its own bound, and each extra row
+costs one `scoreMatch` over pure functions.
+
+**Removing the cap is only safe with the size rule below.** Measured on a
+50-row capture for a Hisense query, uncapping took accepted rows from 1 to 5
+and *all five were the wrong screen size* — the cap had been hiding wrong rows
+rather than preventing them, and the cheapest accepted row was identical either
+way. What made those rows wrong was never the cap.
+
+A narrow query is not a failure. Four live probes in one window: `Hisense TV`
+returned 50 rows, `Hisense 65 ULED U8N 4K` returned 2, `Hisense 43" 4K A6N`
+returned 3 of which the matcher accepted 0. All four were 200 OK in 558–941 ms.
+An empty cell on a specific query is usually the matcher, not the fetch.
 
 ### Knowingly unfixed
 

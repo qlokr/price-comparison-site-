@@ -440,6 +440,34 @@ function spellOutPlus(value: string): string {
 }
 
 /**
+ * `43"` → `43 inch`, so a screen size can be compared at all.
+ *
+ * The same shape as `spellOutPlus` and the same cause: `normalize()` erases the
+ * mark, and here the mark is what says the number is a *size*. The catalogue
+ * writes `Hisense 43" 4K A6N`, stores write `Hisense 50 Inch …`, and the two
+ * produced different slot keys — `hisense:43` against `inch:50` — so the sizes
+ * never met. Absence is silence, so a 50-inch TV answered a 43-inch query, and
+ * the same held for **85 catalogue products** that state a size this way: every
+ * TV, monitor, laptop and tablet.
+ *
+ * Measured on a real noon capture: of 50 rows, 5 were accepted for that Hisense
+ * query and all 5 were the wrong size.
+ *
+ * **A screen size is its integer inches** — the fraction is dropped on purpose.
+ * `13.6"` and `13"` are the same panel class and the two sides disagree about
+ * whether to print the fraction, which is exactly the trap CLAUDE.md records:
+ * Jarir's `MacBook Air … 13.6"` tokenises to `13` + `6`, and reading the `6` as
+ * the size emptied four MacBooks. Truncating makes both sides say `inch:13`,
+ * while 43 against 50 still conflicts.
+ *
+ * Capped at three digits: a screen is never 1080 inches, and `1080` next to a
+ * quote is a resolution.
+ */
+function spellOutInches(value: string): string {
+  return value.replace(/(\d{1,3})(?:\.\d+)?\s*(?:["″]|-?\s*inch(?:es)?\b)/gi, "$1 inch");
+}
+
+/**
  * Splits a normalised string into match tokens, breaking digit/letter runs
  * apart: `128gb` → `["128", "gb"]`.
  *
@@ -449,7 +477,7 @@ function spellOutPlus(value: string): string {
  * rejected, which is indistinguishable in the UI from "no stock".
  */
 export function tokenizeForMatch(value: string): string[] {
-  return normalize(spellOutPlus(value))
+  return normalize(spellOutInches(spellOutPlus(value)))
     .split(/\s+/)
     .flatMap((token) => token.match(/\d+|\D+/g) ?? [])
     .map((part) => part.trim())
@@ -881,6 +909,33 @@ export const NOISE_TOKENS: Set<string> = new Set([
   // same console as "... Disc **Version**"; `disc` is what distinguishes it.
   "edition", "version", "gen", "generation", "model",
   "اصدار", "نسخه",
+  /**
+   * Panel type and resolution class, when the *catalogue name* states them.
+   *
+   * `BenQ GW2790 27" IPS 100Hz` is seven identity tokens, of which a store
+   * prints four: Jarir sells it as `BenQ GW2790 27 Monitor` and the missing
+   * `ips`/`100`/`hz` scored it 0.57, under the 0.65 floor. A correct listing,
+   * from the store the catalogue took the SKU from, with no price.
+   *
+   * This is the rule the file already states — "specs are conflict checks,
+   * never requirements" — applied to the specs that leaked into a name rather
+   * than a spec field. Nothing is lost by dropping them: no rule ever *rejected*
+   * on a resolution class, so they only ever spent score.
+   *
+   * `oled` and `qled` are deliberately **not** here. They name 21 catalogue
+   * products where the panel *is* the product — an OLED TV and its QLED sibling
+   * are different models at very different prices — and the same word that is
+   * noise on a monitor is the identity on a television.
+   */
+  "ips", "fhd", "qhd", "uhd",
+  /**
+   * The size *word*, not the size. `spellOutInches` turns `43"` into
+   * `43 inch` so the number gets an `inch:` slot to be compared in; the word
+   * itself must not become a required token on the 85 products that state a
+   * size, because a store is free to write `43 A6N` with no unit at all.
+   * `numberSlots` reads raw tokens, so the conflict check is unaffected.
+   */
+  "inch", "بوصه", "انش",
 ]);
 
 /** Storage / memory units, in both languages. */

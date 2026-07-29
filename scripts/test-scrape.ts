@@ -664,6 +664,80 @@ check(
     true,
   );
 
+  /**
+   * A screen size the two sides spell differently — the catalogue's `43"`
+   * against a store's `50 Inch`.
+   *
+   * They produced different slot keys (`hisense:43` vs `inch:50`), so the size
+   * was never compared on any of the 85 catalogue products that state one, and
+   * noon answered a 43-inch query with 50, 55, 75 and 85-inch televisions.
+   */
+  check(
+    "a 50-inch TV cannot answer a 43-inch query",
+    isPlausibleMatch(
+      'Hisense 43" 4K A6N',
+      "Hisense 50 Inch 4K UHD Smart TV 50E6Q,HDR 60Hz,Game Mode Plus,Voice control,Dolby Vision,DTS",
+    ),
+    false,
+  );
+  // The unit is canonicalised through `tokenVariants`, so «بوصة» and `inch`
+  // are one slot. Without that the rule would be English-only again.
+  check(
+    "...and in Arabic, where the unit is «بوصة»",
+    isPlausibleMatch('Hisense 43" 4K A6N', "تلفزيون هايسنس 50 بوصة سمارت 4K"),
+    false,
+  );
+  /**
+   * The fraction is dropped on purpose. Jarir writes the MacBook as `13.6"`,
+   * which tokenises to `13` + `6`; reading the `6` as the size is the trap that
+   * emptied four MacBooks, so both sides truncate to whole inches.
+   */
+  check(
+    "13.6-inch still matches a 13-inch query",
+    isPlausibleMatch('Apple MacBook Air 13" M3 8GB 256GB', 'Apple MacBook Air 13.6" M3 8GB 256GB Midnight'),
+    true,
+  );
+  check(
+    "...spelled as a word, too",
+    isPlausibleMatch('Apple MacBook Air 13" M3 8GB 256GB', "Apple MacBook Air 13.6 inch M3 8GB 256GB"),
+    true,
+  );
+
+  /**
+   * `specs.connectivity` past the first comma. Jarir sells the *wired* Cloud III
+   * as `… Gaming Headset, Noise Cancelling, Wired, USB-C, …`, so the identity
+   * prefix was silent and a 349 SAR wired headset answered a query for the 649
+   * wireless one — live in the price cache. Safe to read the whole title
+   * because a text claiming both axes states neither.
+   */
+  check(
+    "a wired listing cannot answer a wireless product",
+    isPlausibleMatch(
+      "HyperX Cloud III Wireless Headset",
+      "HyperX Cloud III Gaming Headset, Noise Cancelling, Wired, USB-C, Detachable Microphone, Black/Red",
+    ),
+    false,
+  );
+  check(
+    "...but a title listing every option states no axis",
+    isPlausibleMatch(
+      "HyperX Cloud III Wireless Headset",
+      "HyperX Cloud III Wireless Gaming Headset, Bluetooth/Wireless (2.4 GHz)/Wired, Black",
+    ),
+    true,
+  );
+
+  /**
+   * Panel type and resolution in a *catalogue name* are specs, not identity.
+   * `BenQ GW2790 27" IPS 100Hz` scored 0.57 against Jarir's correct
+   * `BenQ GW2790 27 Monitor` — the store from which the catalogue took the SKU.
+   */
+  check(
+    "a monitor listing need not repeat the panel type",
+    isPlausibleMatch('BenQ GW2790 27" IPS 100Hz', "BenQ GW2790 27 Monitor"),
+    true,
+  );
+
   // Suffix conflicts, both directions.
   check(
     "base model rejected for an e query",
