@@ -27,6 +27,7 @@ import {
   BRAND_PARENTS,
   EDITION_QUALIFIERS,
   toLatinQuery,
+  networkTokenIndexes,
   NOISE_TOKENS,
   numberSlots,
   wordSlots,
@@ -743,6 +744,7 @@ export function explainMatch(
       MODEL_QUALIFIERS.has(token) &&
       !EDITION_QUALIFIERS.has(token) &&
       !isChipSuffix(identityTokens, index) &&
+      !isBrandPhrase(identityTokens, index) &&
       !tokenVariants(token).some((variant) => queryQualifiers.has(variant)),
   );
   if (extraQualifier) return `qualifier: listing has a model qualifier the query did not ask for`;
@@ -903,6 +905,7 @@ export function explainMatch(
    */
   const identityComponentIndexes = componentTokenIndexes(identityTokens);
   const identityCapacityIndexes = capacityTokenIndexes(identityTokens);
+  const identityNetworkIndexes = networkTokenIndexes(identityTokens);
   const identityNumbers = identityTokens.filter(
     (token, index) =>
       /^\d+$/.test(token) &&
@@ -913,6 +916,10 @@ export function explainMatch(
       // ...and capacities, which the query side excludes for the same reason:
       // a capacity is not a model number, and the `capacity` rule above owns it.
       !identityCapacityIndexes.has(index) &&
+      // ...and the `5` of a 5G, which is a network standard. Both sides, or the
+      // asymmetry that emptied seven `Galaxy A16`-shaped cells comes straight
+      // back: a listing keeping a number the query drops can never agree.
+      !identityNetworkIndexes.has(index) &&
       !CHIP_PREFIXES.has(identityTokens[index - 1] ?? "") &&
       !/^(19|20)\d{2}$/.test(token),
   );
@@ -1169,6 +1176,28 @@ function isChipSuffix(tokens: string[], index: number): boolean {
 }
 
 /**
+ * A qualifier that is really the tail of a brand name.
+ *
+ * The same shape as `isChipSuffix` — a word that is a genuine model qualifier
+ * everywhere except right here — and it costs a whole brand rather than a
+ * variant. OnePlus is written «ون بلس» in Arabic, two tokens, and the second
+ * **is** `plus`: every Arabic OnePlus title read as a Plus model nobody asked
+ * for, so `ون بلس 12` was rejected against a query for itself. In English the
+ * question never arises, because `OnePlus` is one token — which is why the
+ * corpus, generated from English catalogue names, is green on all of it.
+ *
+ * One entry, listed rather than derived. `BRAND_TOKENS` cannot answer this: the
+ * conflicting token is `بلس`, and a brand is only a brand here as a whole
+ * phrase. Everything else the catalogue sells transliterates to a brand name
+ * with no qualifier in it.
+ */
+const BRAND_PHRASES = new Set(["ون بلس"]);
+
+function isBrandPhrase(tokens: string[], index: number): boolean {
+  return index > 0 && BRAND_PHRASES.has(`${tokens[index - 1]} ${tokens[index]}`);
+}
+
+/**
  * Query tokens that actually identify the product.
  *
  * Capacities and components are set aside (handled as conflict checks), single
@@ -1181,10 +1210,15 @@ function identityTokensOf(
   capacityIndexes: Set<number>,
   componentIndexes: Set<number>,
 ): string[] {
+  // `5G` is connectivity, which `NOISE_TOKENS` already says — it just cannot
+  // say it about a token the tokeniser splits in two. Computed here rather than
+  // passed in so `coverage()` and `explainMatch` cannot drift on it.
+  const networkIndexes = networkTokenIndexes(queryTokens);
   return queryTokens.filter(
     (token, index) =>
       !capacityIndexes.has(index) &&
       !componentIndexes.has(index) &&
+      !networkIndexes.has(index) &&
       (token.length > 1 || /^\d$/.test(token)) &&
       !NOISE_TOKENS.has(token),
   );

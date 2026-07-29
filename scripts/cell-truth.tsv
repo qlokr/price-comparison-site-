@@ -24,7 +24,9 @@ attack-shark-k85	amazon	wrong	X85 is not K85
 attack-shark-k85	noon	wrong	X85 is not K85
 steelseries-apex-pro-tkl	amazon	right	Apex Pro TKL Gen 3 — catalogue name is Gen 3
 steelseries-apex-pro-tkl	jarir	wrong	Apex Pro TKL *Wireless* Gen 3; catalogue is USB-C wired
-steelseries-apex-pro-tkl-gen3	jarir	wrong	Apex Pro TKL *Wireless* Gen 3; catalogue is USB-C wired
+# steelseries-apex-pro-tkl-gen3 was the same keyboard entered twice (same SKU
+# 64856, same price) and has been removed from the catalogue. Its cell said
+# exactly what the surviving id's does.
 hyperx-alloy-rise-75	noon	wrong	Alloy Rise 75 *Wireless*; catalogue is USB-C wired
 hyperx-alloy-rise-75	jarir	right	Alloy Rise 75%, Wired — same SKU, discounted
 hyperx-alloy-rise-75	amazon	right	Alloy Rise 75 wired; the 1288.62 is an inflated marketplace price

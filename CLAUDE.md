@@ -189,7 +189,7 @@ are kept out of `blob`.
 
 ### Catalogue layout
 
-658 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
+657 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
 `device()` / `accessory()` and aggregated by `products.ts` (the only file the rest of the app
 imports). Each product has a broad `category` **and** a fine-grained Arabic `type` ("لابتوب
 ألعاب" vs "لابتوب خفيف") — the type is what the badge shows.
@@ -533,6 +533,40 @@ answering a Series 11 query, in the one language amazon.sa actually serves.
 should have fired, never a wrong one — but the English tests will not tell you,
 so add the Arabic case alongside.
 
+### The `5` of a 5G was agreeing with everything
+
+`NOISE_TOKENS` has listed `5g` and `4g` since it was written, and **the entry
+never once matched**: `tokenizeForMatch` splits every digit/letter run, so what
+reaches the rules is `5` + `g` and the literal key is unreachable — the same
+dead-vocabulary shape recorded for `i5` in `intelCoreIndex`.
+
+Unreachable would have been harmless. *Agreeing* was not. `model-number` rejects
+only when **no** query number appears in the listing, so between two phones that
+both say 5G the stray `5` always agreed and the generations were never compared:
+`OnePlus 12 5G 256GB` took its price from `OnePlus Nord 4 5G 256GB`, 1,699 SAR
+answering a 3,199 one. The slot rule could not catch it either — `oneplus:12`
+against `nord:4` share no key, and absence is silence. 24 catalogue phones carry
+a 5G, so the rule was neutered across most of the category, not on one product.
+
+`networkTokenIndexes()` sets those two tokens aside the way
+`capacityTokenIndexes` does, on **both** sides of every comparison — filter the
+two sides differently and a product stops matching itself, which is the lesson
+the `Galaxy A16` cells cost. Single digits only, so `Ryzen 5 5600G` keeps its
+chip for the component rule.
+
+### A qualifier that is really half a brand name
+
+OnePlus is «ون بلس» in Arabic. Two tokens, and the second **is** `plus`, so
+every Arabic OnePlus listing read as a Plus variant nobody asked for and was
+rejected — including the phone's own title. `isBrandPhrase` suppresses it, the
+same shape as `isChipSuffix`: a word that is a genuine qualifier everywhere
+except right there.
+
+The corpus is generated from English catalogue names, where `OnePlus` is one
+token, so it was green on all of it. This was found by writing the Arabic half
+of a test for something else — which is the third time this file has had to
+record it: **write the Arabic assertion first.**
+
 ### A model name that looks like Apple silicon
 
 `Samsung Galaxy A16 128GB` could not match **itself**, and nor could `Galaxy
@@ -608,7 +642,7 @@ S11 listing starts carrying a Plus qualifier nobody asked for.
 
 `npm run corpus:matcher` snapshots the matcher's verdict on **every** catalogue
 product, two cases each: its own name as a store would print it (must accept),
-and its most confusable same-brand, same-category peer (must reject). 1,261 cases
+and its most confusable same-brand, same-category peer (must reject). 1,248 cases
 today, and it grows with `src/lib/data/`.
 
 ```bash
@@ -626,8 +660,8 @@ shipped, and every one produces an empty cell when it over-fires — the corpus 
 what tells those two apart before a shopper does. CHURN is noise unless it is
 large, in which case a rule is firing for a reason nobody intended.
 
-12 cases are wrong in the current snapshot, down from 63, and that is the
-honest baseline rather than a target. **All 12 are sibling pairs the matcher
+5 cases are wrong in the current snapshot, down from 63, and that is the
+honest baseline rather than a target. **All 5 are sibling pairs the matcher
 still conflates; no product fails to match itself.** That asymmetry is
 deliberate — a self-reject is an empty cell on a product four stores sell, and
 those are worth fixing on sight; a sibling conflation is a wrong price and
@@ -781,7 +815,7 @@ generation stay conflict rules.
 
 Explicit per product rather than derived, because derivation gets it wrong in
 ways only a human notices: `ULED` is a panel technology, not a model, and
-`Xiaomi 15` has no such token at all. **46 of 658 carry no requirement** and
+`Xiaomi 15` has no such token at all. **46 of 657 carry no requirement** and
 that is correct — a name that is a brand plus a number cannot have one, and
 inventing one rejects the product's own listings. Any alias or Arabic form
 satisfies it, so «بلايستيشن» counts. Cost measured before shipping: **0
@@ -845,14 +879,28 @@ titles from the DOM changes what noon can match and wants measuring on its own.
 
 ### Knowingly unfixed
 
-- **20 corpus sibling pairs**, nearly all the "absence" half of the line-word
-  class: the query names something (`Touch ID`, `Silicone`, `WF`) and the
+- **The remaining corpus sibling pairs**, all the "absence" half of the
+  line-word class: the query names something (`ANC`, `True`, `HS80`) and the
   listing simply does not. Rejecting on absence is what manufactures empty
   cells, so they stay.
 - **`AirPods 4` ← `AirPods 4 with ANC`, `Momentum 4 Wireless` ← `Momentum True
   Wireless 4`.** `anc` and `true` were tried as model qualifiers and reverted:
   they reject `Sony WF-1000XM5` and `AirPods Pro 2` against their own listings,
   because "True Wireless" and "ANC" are category vocabulary for earbuds.
+- **`8BitDo Ultimate` ← `Ultimate 2 Wireless`, `Corsair HS80 MAX` ←
+  `Virtuoso Max`.** Both are a listing stating a model designator the query
+  does not — the `2`, and the sub-line `virtuoso`. `baseModel` cannot separate
+  them: the discriminating token is `hs80`, which tokenises to `hs` + `80` and
+  has no Arabic one-token form, so requiring it trades a wrong price for an
+  empty cell on «كورسير اتش اس 80». A catalogue-derived "this word names a
+  *different* product of the same brand" rule would reach both and is the
+  obvious next move; it needs measuring against real cells first, because every
+  rule of that shape has cost cells somewhere unexpected.
+- **`Nikon Zf` is required as one token.** `baseModel` was the category noun
+  `body`, which required nothing and let a `Z6 III` answer at 11,499 SAR. It is
+  `zf` now, which the retail spelling carries; Nikon's own `Z f`, spaced, would
+  not satisfy it. No store title in hand spells it that way, so this is a known
+  edge rather than a measured loss.
 - **`Hisense 43" A6N` ← `43A61N`** — one real cell, an over-rejection. noon
   fuses the screen size onto the model, giving an `a:61` slot against the
   query's `a:6`. Accepting it back means admitting size-fused codes generally,

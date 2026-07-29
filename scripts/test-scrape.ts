@@ -610,6 +610,60 @@ check(
     true,
   );
 
+  /**
+   * ...and the `5` of a 5G donates one just as happily.
+   *
+   * `NOISE_TOKENS` has always listed `5g`, and the entry was unreachable:
+   * `tokenizeForMatch` splits the token into `5` + `g`. `model-number` needs
+   * only *one* agreeing number, so between two phones that both say 5G the
+   * stray `5` agreed and the generations were never compared — `OnePlus 12`
+   * took a price from `OnePlus Nord 4`, 1,699 SAR against 3,199, with
+   * `oneplus:12` vs `nord:4` giving the slot rule no shared key either.
+   */
+  check(
+    "5G cannot donate a model number",
+    isPlausibleMatch("OnePlus 12 5G 256GB", "OnePlus Nord 4 5G 256GB Obsidian Midnight"),
+    false,
+  );
+  check(
+    "the real OnePlus 12 still matches",
+    isPlausibleMatch("OnePlus 12 5G 256GB", "OnePlus 12 5G 256GB 12GB RAM Silky Black"),
+    true,
+  );
+  // Arabic first, per the vocabulary lesson this file keeps re-learning: the
+  // store amazon.sa answers an English URL with an Arabic title.
+  check(
+    "5G in Arabic cannot donate one either",
+    isPlausibleMatch("OnePlus 12 5G 256GB", "جوال ون بلس نورد 4 5G بسعة 256 جيجابايت"),
+    false,
+  );
+  /**
+   * ...and writing that Arabic assertion is what exposed the larger bug beside
+   * it: OnePlus is «ون بلس», whose second token *is* `plus`, so every Arabic
+   * OnePlus listing was rejected as an unrequested Plus variant — including the
+   * phone's own. English-only tests could never see it; `OnePlus` is one token.
+   */
+  check(
+    "the brand «ون بلس» is not a Plus qualifier",
+    isPlausibleMatch("OnePlus 12 5G 256GB", "جوال ون بلس 12 5G بسعة 256 جيجابايت"),
+    true,
+  );
+  check(
+    "...and «بلس» still rejects where it is a real qualifier",
+    isPlausibleMatch("Samsung Galaxy S25 256GB", "سامسونج جالكسي اس 25 بلس 256 جيجا"),
+    false,
+  );
+  // Single digits only: a Ryzen 5 5600G keeps its chip, and the `5600` the
+  // `g` follows is a component number the component rule owns.
+  check(
+    "a 5600G chip is not a network generation",
+    isPlausibleMatch(
+      "ASUS TUF Gaming A15 Ryzen 5 5600G 16GB",
+      "ASUS TUF Gaming A15 Laptop, Ryzen 5 5600G, 16GB RAM",
+    ),
+    true,
+  );
+
   // Suffix conflicts, both directions.
   check(
     "base model rejected for an e query",

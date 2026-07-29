@@ -48,6 +48,19 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   edge: ["ايدج"],
   core: ["كور"],
 
+  /**
+   * Words promoted to a `baseModel` requirement, listed here **before** the
+   * catalogue started requiring them.
+   *
+   * A required token that exists only in English is a guaranteed empty cell on
+   * amazon.sa, which is the one store that answers an English URL with an
+   * Arabic title — the mistake `series` and `isChipSuffix` each shipped once.
+   * All three forms are the catalogue's own Arabic spelling for these products.
+   */
+  lightning: ["لايتننج"],
+  touch: ["تاتش"],
+  numeric: ["ارقام"],
+
   // Capacity / units.
   gb: ["جيجابايت", "جيجا"],
   tb: ["تيرابايت", "تيرا"],
@@ -1547,6 +1560,38 @@ export function capacityTokenIndexes(tokens: string[]): Set<number> {
   const indexes = new Set<number>();
   for (let i = 0; i < tokens.length - 1; i += 1) {
     if (/^\d+$/.test(tokens[i]) && CAPACITY_UNITS[tokens[i + 1]]) {
+      indexes.add(i);
+      indexes.add(i + 1);
+    }
+  }
+  return indexes;
+}
+
+/**
+ * `5G` is a network standard, not a model number.
+ *
+ * `NOISE_TOKENS` has listed `5g` and `4g` since it was written and **the entry
+ * has never once matched**: `tokenizeForMatch` splits every digit/letter run, so
+ * what arrives here is `5` + `g` and the literal key is unreachable. Exactly the
+ * dead-vocabulary shape `intelCoreIndex` records for `i5`.
+ *
+ * The stray `5` is worse than noise, it *agrees*. `model-number` rejects only
+ * when **no** query number appears in the listing, so between two phones that
+ * both say 5G the `5` always agrees and the rule falls silent whatever the
+ * generations are — "one agreeing number is not agreement", one table lower
+ * down. `OnePlus 12 5G 256GB` accepted `OnePlus Nord 4 5G 256GB`: a 1,699 SAR
+ * phone answering a 3,199 one, with `oneplus:12` against `nord:4` giving the
+ * slot rule no shared key to compare either. 24 catalogue phones carry a 5G.
+ *
+ * Indexes rather than a token set, because only *this* `5` is meant — the one a
+ * lone `g` follows. Single digits only, so `Ryzen 5 5600G` keeps its chip. Read
+ * by **both** sides of every comparison, for the reason CLAUDE.md records
+ * twice: filter the two sides differently and a product stops matching itself.
+ */
+export function networkTokenIndexes(tokens: string[]): Set<number> {
+  const indexes = new Set<number>();
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    if (/^[2-6]$/.test(tokens[i]) && tokens[i + 1] === "g") {
       indexes.add(i);
       indexes.add(i + 1);
     }
