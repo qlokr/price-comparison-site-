@@ -657,7 +657,35 @@ const PRODUCT_LINE_GROUPS: string[][] = [
    * both render as «شاشة», so an Arabic TV listing would conflict with a `tv`
    * query on the strength of the translation alone.
    */
-  ["card", "laptop", "ssd", "hdd", "console", "vacuum"],
+  /**
+   * `pc` and `desktop` sit **after** `laptop`, and the order is the rule.
+   *
+   * noon answers `NVIDIA GeForce RTX 4070 12GB Graphics Card` with
+   * `BOLT Customized Gaming PC,Core i7-14700KF/32GB RAM/1TB SSD/12GB GeForce
+   * RTX 4070 Graphics Card` at **10,222 SAR**, and the RTX 4060 query with the
+   * same seller's other build at 4,222. Every token agrees — the machine really
+   * does contain the card — and the price-sanity floor cannot help, because
+   * 3.9× a reference is not implausibly cheap. This is the `laptop` case the
+   * type group was written for, in a second chassis.
+   *
+   * `productLines` returns the **first** word it finds per group, so a listing
+   * naming two of them resolves to whichever is listed earlier. That is what
+   * makes this safe in Arabic without a new mapping: `pc` already carries
+   * «كمبيوتر»/«حاسوب» in `tokenVariants`, and «كمبيوتر محمول» is literally how
+   * Arabic writes *laptop* — so a bare `pc` entry ahead of `laptop` would have
+   * conflicted every Arabic laptop listing with a `laptop` query. Behind it,
+   * «كمبيوتر محمول» resolves to `laptop` and only a machine that says PC and
+   * never says laptop reads as one. `card` stays first for the same reason: a
+   * genuine `Graphics Card for Desktop PC` resolves to `card`.
+   *
+   * Measured before shipping: of 12 real cached titles containing "PC", ten are
+   * peripherals advertising compatibility (`Gaming Mouse for PC`, `Headset For
+   * PC`) whose queries name no type word at all, so the rule stays silent on
+   * every one. `computer` is deliberately **not** listed — it appears in
+   * compatibility copy far more often than as a product type
+   * (`for Laptop/PC Desktop Computer/CPU`).
+   */
+  ["card", "laptop", "ssd", "hdd", "console", "vacuum", "pc", "desktop"],
 
   /**
    * Sub-lines within one brand — the **contradiction subset** of the 41
@@ -1278,6 +1306,57 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
     slots.get(key)!.add(value);
   }
   return slots;
+}
+
+/**
+ * Model codes of the shape `<letter><digits>`, keyed by the word they follow.
+ *
+ * `Galaxy S25` and `Galaxy A36` both hang their identity on one letter plus a
+ * number, so `numberSlots` keys them `s:25` and `a:36` — two slots that can
+ * never meet, and absence is silence. A live noon page answered
+ * `Samsung Galaxy S25 128GB` with a **Galaxy A36 at 1025 SAR** straight through
+ * that gap, and Amazon's page for the same query admitted five Galaxy A57/A37
+ * rows at 0.667, all cheaper than the genuine S25, with only the score tier
+ * keeping them off the card. This is the `43"`-versus-`50 Inch` shape one level
+ * down: not missing vocabulary, but one field landing in two different slots.
+ *
+ * Keying `s25` and `a36` both under `galaxy` puts them in one place. It is a
+ * separate field rather than a change to `numberSlots` for a reason that cost
+ * eight assertions to learn: re-keying there fuses **Apple silicon** into the
+ * product's own slot, so a listing's `iPad mini A17 Pro` reads `mini:a17` and
+ * contradicts an `iPad mini 7` query's `mini:7`. Here the two live in different
+ * maps, and the rule below only speaks when *both* sides name a code — an
+ * `iPad mini 7` query has no letter code at all, so the listing's `A17` finds
+ * nothing to contradict, exactly as CLAUDE.md requires.
+ *
+ * Fails safe in the direction that matters: a listing writing `Samsung S25`
+ * with no line word keys `samsung:s25`, which does not meet `galaxy:s25`. A
+ * catch is lost, never a wrong rejection invented.
+ */
+export function letterCodes(tokens: string[]): Map<string, Set<string>> {
+  const skip = capacityTokenIndexes(tokens);
+  for (const index of componentTokenIndexes(tokens)) skip.add(index);
+
+  const codes = new Map<string, Set<string>>();
+  for (let i = 2; i < tokens.length; i += 1) {
+    const value = tokens[i];
+    if (skip.has(i) || !/^\d+$/.test(value)) continue;
+    if (/^(19|20)\d{2}$/.test(value)) continue;
+
+    const letter = tokens[i - 1];
+    const head = tokens[i - 2];
+    // One letter, and a word — not another number — naming what it belongs to.
+    if (letter.length !== 1 || !/^[a-z]$/.test(letter)) continue;
+    if (/^\d+$/.test(head)) continue;
+    // A unit after the number means the number is a measurement, not a model:
+    // `Series 10 46mm` must not read the `46` as a code behind some letter.
+    if (SLOT_UNITS.has(tokens[i + 1] ?? "")) continue;
+
+    const key = canonicalToken(head);
+    if (!codes.has(key)) codes.set(key, new Set());
+    codes.get(key)!.add(`${letter}${value}`);
+  }
+  return codes;
 }
 
 /**

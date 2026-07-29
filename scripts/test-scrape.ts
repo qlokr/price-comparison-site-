@@ -2333,6 +2333,101 @@ for (const [query, listing] of [
   check(`head-slot silent: "${listing}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
 }
 
+// --- a whole computer is not the component inside it ------------------------
+/**
+ * noon answers `NVIDIA GeForce RTX 4070 12GB Graphics Card` with a **10,222 SAR
+ * gaming PC** that contains one, and the RTX 4060 query with the same seller's
+ * 4,222 build. Identical in shape to the `ROG Strix Scar 18 Laptop` case the
+ * type group was written for, in a second chassis. Price sanity is no help:
+ * 3.9× a reference is not implausibly *cheap*, and there is no ceiling.
+ */
+for (const [query, listing] of [
+  ["NVIDIA GeForce RTX 4070 12GB Graphics Card", "BOLT Customized Gaming PC,Core i7-14700KF Processor/32GB RAM/1TB SSD/12GB GeForce RTX 4070 Graphics Card/Windows 11 Home White"],
+  ["NVIDIA GeForce RTX 4060 8GB Graphics Card", "BOLT Customized Gaming PC,Core i5-12400F Processor/16GB RAM/500GB SSD/8GB GeForce RTX 4060 Graphics Card/Windows 11 Home Black"],
+] as const) {
+  check(`type group: "${listing.slice(0, 40)}" must not answer "${query}"`, isPlausibleMatch(query, listing), false);
+}
+
+/**
+ * The Arabic row is the one that decides where `pc` goes in the group, not a
+ * decoration.
+ *
+ * `pc` already carries «كمبيوتر»/«حاسوب» through `tokenVariants`, and «كمبيوتر
+ * محمول» is literally how Arabic writes *laptop* — the AliExpress parts listing
+ * in CLAUDE.md opens with exactly those two words. `productLines` returns the
+ * first word it finds per group, so `pc` ahead of `laptop` would have conflicted
+ * every Arabic laptop listing against a `laptop` query. Behind it, «محمول»
+ * resolves to `laptop` first and the rule stays quiet.
+ *
+ * The peripheral rows are the larger half: ten of the twelve real cached titles
+ * containing "PC" advertise compatibility rather than naming a product type,
+ * and their queries name no type word, so nothing fires.
+ */
+for (const [query, listing] of [
+  ["ASUS TUF Gaming A15 Ryzen 7 RTX 4060 16GB", "لابتوب اسوس تاف جيمنج A15 كمبيوتر محمول رايزن 7 RTX 4060"],
+  ["NVIDIA GeForce RTX 4070 12GB Graphics Card", "Dual GeForce RTX 4070 12GB GDDR6X Gaming Graphics Card for Desktop PC"],
+  ["HyperX Cloud Stinger 2 Gaming Headset", "HYPERX Cloud Stinger 2 Gaming Headset For PC"],
+  ["HyperX Alloy Rise 75 Mechanical Keyboard", "Alloy Rise 75 – Hot-Swappable 75% Mechanical Gaming Keyboard, PC, Gasket Mounted"],
+] as const) {
+  check(`type group silent: "${listing.slice(0, 40)}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
+}
+
+// --- a generation hiding behind a letter -----------------------------------
+/**
+ * `Galaxy S25` keys `s:25` in `numberSlots` and `Galaxy A36` keys `a:36`, so the
+ * two slots can never meet and absence is silence. A live noon page answered
+ * `Samsung Galaxy S25 128GB` with a **Galaxy A36 at 1025 SAR** straight through
+ * that gap, and Amazon's page for the same query admitted five Galaxy A57/A37
+ * rows at 0.667 — all cheaper than the genuine S25, with only the score tier
+ * keeping them off the card. `letterCodes` keys both under `galaxy`.
+ *
+ * Price-sanity is *not* the guard here and must not be asked to be: it rejected
+ * the A16/A17/A26 rows at 0.14–0.24× of the reference and let the A36 through at
+ * 0.293×. Identity is the only signal that scales.
+ */
+for (const [query, listing] of [
+  ["Samsung Galaxy S25 128GB", "Samsung Galaxy A36 5G Dual SIM Awesome Black 8GB RAM 128GB - Middle East Version"],
+  ["Samsung Galaxy S25 128GB", "Galaxy A57 5G Android Smartphone, 128GB Storage, 8GB RAM, Awesome Icyblue"],
+  ["Samsung Galaxy S25 128GB", "Galaxy A37 5G Android Smartphone, 128GB Storage, 8GB RAM, Awesome Charcoal"],
+  ["Samsung Galaxy Tab A9 64GB", "Samsung Galaxy Tab S9 FE 64GB Wi-Fi Gray"],
+  // The head canonicalises through `tokenVariants`, so «جالكسي» meets `galaxy`
+  // and an Arabic title keeps the rule alive. This is the row that has been
+  // missing four times in this file's history: amazon.sa is the store that
+  // answers in Arabic, and a Latin model code inside an Arabic title is its
+  // normal shape.
+  ["Samsung Galaxy S25 128GB", "سامسونج جالكسي A36 ثنائي الشريحة 5G أسود 128 جيجابايت"],
+] as const) {
+  check(`letter-code: "${listing.slice(0, 46)}" must not answer "${query}"`, isPlausibleMatch(query, listing), false);
+}
+
+/**
+ * The half a new rejection rule breaks first, and the reason this is a separate
+ * field rather than a change to `numberSlots`.
+ *
+ * Re-keying inside `numberSlots` fuses **Apple silicon** into the product's own
+ * slot: a listing's `iPad mini A17 Pro` reads `mini:a17` and contradicts an
+ * `iPad mini 7` query's `mini:7`. That cost eight assertions. `letterCodes`
+ * only speaks when *both* sides name a code, and an `iPad mini 7` query names
+ * none — so the chip finds nothing to contradict, exactly as CLAUDE.md requires.
+ *
+ * The Arabic query row records a real limitation rather than a passing case:
+ * «اس 25» is two tokens and `اس` is not mapped to `s` on purpose (it is S or Es
+ * depending on the product), so an Arabic *query* naming the code in Arabic
+ * letters is silent here. Silence costs a catch, never a wrong rejection.
+ */
+for (const [query, listing] of [
+  ["Apple iPad mini 7 128GB", "Apple iPad mini (A17 Pro) 128GB Wi-Fi Blue"],
+  ["Samsung Galaxy S25 128GB", "Galaxy S25 Cell Phone, 128GB AI Smartphone, Unlocked Android, Navy"],
+  ["Samsung Galaxy S25 128GB", "سامسونج جالكسي S25 ثنائي الشريحة 128 جيجابايت"],
+  ["Samsung Galaxy A16 128GB", "Samsung Galaxy A16 4G Dual SIM Black 4GB RAM 128GB - Middle East Version"],
+  ["Sony Alpha a7 IV Body", "Sony Alpha a7 IV Mirrorless Camera Body"],
+  // A listing that drops the line word keys `samsung:s25`, which does not meet
+  // `galaxy:s25`. Fails towards silence, which is the safe direction.
+  ["Samsung Galaxy S25 128GB", "Samsung S25 Smartphone 128GB Navy"],
+] as const) {
+  check(`letter-code silent: "${listing.slice(0, 46)}" still answers "${query}"`, isPlausibleMatch(query, listing), true);
+}
+
 // --- connectivity: the first conflict read from a structured field ----------
 /**
  * A wired keyboard and its wireless namesake share every word in the title, so

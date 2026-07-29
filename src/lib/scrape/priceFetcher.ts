@@ -30,6 +30,7 @@ import {
   networkTokenIndexes,
   NOISE_TOKENS,
   numberSlots,
+  letterCodes,
   romanGenerations,
   wordSlots,
   catalogueProduct,
@@ -982,6 +983,22 @@ export function explainMatch(
     const offered = listingSlots.get(slot);
     if (offered && ![...wanted].some((number) => offered.has(number))) {
       return `generation: listing says ${slot} ${[...offered].join("/")}, query wants ${slot} ${[...wanted].join("/")}`;
+    }
+  }
+
+  /**
+   * The same comparison for a generation that hides behind a letter.
+   *
+   * `Galaxy S25` keys `s:25` above and `Galaxy A36` keys `a:36`, so the slot
+   * rule never sees them meet. `letterCodes` keys both under `galaxy`, and
+   * because it only speaks when *both* sides name a code, an `iPad mini 7`
+   * query still finds nothing to contradict in a listing's `A17 Pro` chip.
+   */
+  const listingCodes = letterCodes(candidateTokens);
+  for (const [head, wanted] of letterCodes(queryTokensRaw)) {
+    const offered = listingCodes.get(head);
+    if (offered && ![...wanted].some((code) => offered.has(code))) {
+      return `model-letter-code: listing says ${head} ${[...offered].join("/")}, query wants ${head} ${[...wanted].join("/")}`;
     }
   }
 
