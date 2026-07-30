@@ -2,10 +2,19 @@ import Link from "next/link";
 
 import { buildGoHref } from "@/lib/links";
 import { STORE_LIST } from "@/lib/stores";
+import { recentChips } from "@/lib/searchLog";
 
-const IDEAS = ["ايفون 16", "لابتوب العاب", "سماعة بلوتوث", "شاشة 27 بوصة", "بلايستيشن 5", "كرت شاشة"];
+/**
+ * Shown only when there is no real history yet.
+ *
+ * The real list is `recentChips()` — products other people just searched and
+ * found, so every chip is known to lead somewhere. These guesses are not.
+ */
+const FALLBACK_IDEAS = ["ايفون 16", "لابتوب العاب", "سماعة بلوتوث", "شاشة 27 بوصة", "بلايستيشن 5", "كرت شاشة"];
 
-export function EmptyState({ query }: { query: string }) {
+export async function EmptyState({ query }: { query: string }) {
+  const recent = await recentChips(6);
+  const ideas = recent.length > 0 ? recent : FALLBACK_IDEAS;
   return (
     <div className="rounded-3xl border surface px-6 py-12 text-center">
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-ink-800 dark:text-brand-300">
@@ -57,7 +66,7 @@ export function EmptyState({ query }: { query: string }) {
       <div className="mt-6">
         <p className="text-xs font-bold text-muted">أو ابحث عن:</p>
         <ul className="mt-2 flex flex-wrap justify-center gap-2">
-          {IDEAS.map((idea) => (
+          {ideas.map((idea) => (
             <li key={idea}>
               <Link
                 href={`/results/${encodeURIComponent(idea)}`}

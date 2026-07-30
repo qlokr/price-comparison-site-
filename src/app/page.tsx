@@ -6,17 +6,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { getTrending } from "@/lib/data-source";
 import { formatPrice, productImage } from "@/lib/format";
 import { CATEGORY_LABELS, FEATURED_CATEGORIES } from "@/lib/products";
-
-const POPULAR_TERMS = [
-  "ايفون 16",
-  "جالكسي اس 25",
-  "ماك بوك اير",
-  "بلايستيشن 5",
-  "لابتوب العاب",
-  "ايربودز",
-  "شاشة 27 بوصة",
-  "كرت شاشة",
-];
+import { trendingChips } from "@/lib/searchLog";
 
 export default function HomePage() {
   return (
@@ -47,9 +37,16 @@ export default function HomePage() {
           سعر المنتج في أمازون وجرير ونون وإكسترا وعلي إكسبريس، في صفحة واحدة.
         </p>
 
+        {/* Streamed: the strip reads the trending counters, and the search
+            field must paint without waiting on them. `null` rather than a
+            skeleton because the strip is optional decoration — reserving space
+            for something that may legitimately never arrive is what creates a
+            gap on a page that has nothing to put in it. */}
+        <Suspense fallback={null}>
+          <PopularStrip />
+        </Suspense>
+
         <RecentSearches />
-
-
       </section>
 
       {/* ------------------------------------------------------ categories */}
@@ -90,6 +87,35 @@ export default function HomePage() {
           field, a result and a price grid do not need to be explained; the
           panel restated the interface directly under it, which is the shape of
           copy a site writes before it trusts its own product. */}
+    </div>
+  );
+}
+
+/**
+ * «الأكثر بحثاً» — real counts once there are enough of them.
+ *
+ * Renders nothing at all rather than an empty container, so the hero keeps its
+ * shape when the strip has nothing to say.
+ */
+async function PopularStrip() {
+  const chips = await trendingChips(8);
+  if (chips.length === 0) return null;
+
+  return (
+    <div className="mt-5">
+      <h2 className="text-xs font-bold text-muted">الأكثر بحثاً</h2>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {chips.map(({ term }) => (
+          <li key={term}>
+            <Link
+              href={`/results/${encodeURIComponent(term)}`}
+              className="flex min-h-9 items-center rounded-full border px-3.5 text-sm font-medium transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-ink-800"
+            >
+              <bdi>{term}</bdi>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

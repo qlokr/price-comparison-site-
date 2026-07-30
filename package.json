@@ -28,7 +28,8 @@
     "diag:calibrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-calibrate.ts",
     "census:frozen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/census-frozen.ts",
     "diag:bundles": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-bundles.ts",
-    "diag:discounts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-discounts.ts"
+    "diag:discounts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-discounts.ts",
+    "test:trending": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/test-trending.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.0",

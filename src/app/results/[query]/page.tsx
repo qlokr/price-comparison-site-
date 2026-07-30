@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
+import { logSearch } from "@/lib/searchLog";
 import { FilterPanel } from "@/components/FilterPanel";
 import { PriceFreshnessNotice } from "@/components/PriceFreshnessNotice";
 import { enabledScrapeStores } from "@/lib/scrape/storeSelectors";
@@ -124,6 +125,11 @@ async function Results({
       </div>
     );
   }
+
+  // Counted only once the search is known to have resolved, and only as the id
+  // of the product it resolved to — see `searchLog.ts` for what is not stored.
+  // Fire-and-forget: never awaited, so a counter cannot slow or fail a render.
+  logSearch(result.items[0].product.id);
 
   const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
 
