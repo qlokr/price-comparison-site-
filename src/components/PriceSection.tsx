@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveStoreCard, type LiveOfferView } from "./LiveStoreCard";
 import { PriceComparison } from "./PriceComparison";
 import { formatPrice } from "@/lib/format";
+import { PriceSpread } from "./PriceSpread";
 import { isComparableOffer } from "@/lib/pricing";
 import {
   beginPriceGeneration,
@@ -309,6 +310,9 @@ export function PriceSection({
           <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
           جارٍ جلب الأسعار من المتاجر…
         </div>
+        {/* The spread's box, reserved while loading so the grid does not move
+            down when the second store answers and the track appears. */}
+        <PriceSpread offers={[]} />
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {STORE_IDS.map((storeId) => (
             <div
@@ -316,14 +320,16 @@ export function PriceSection({
               className="flex h-full animate-pulse flex-col rounded-2xl border bg-[var(--surface-muted)] p-3.5"
             >
               <div className="flex items-center gap-2">
+                {/* No letters in a placeholder. At 40% opacity the initials
+                    fell under AA, and they carry nothing a screen reader or a
+                    sighted user needs — the store's name is spelled out beside
+                    them. A plain colour block reads the same and says nothing. */}
                 <span
                   aria-hidden
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold uppercase opacity-40"
-                  style={{ backgroundColor: getStore(storeId).color, color: getStore(storeId).onColor }}
-                >
-                  {getStore(storeId).initials}
-                </span>
-                <span className="text-sm font-bold opacity-40">{getStore(storeId).nameAr}</span>
+                  className="h-6 w-6 shrink-0 rounded-md opacity-40"
+                  style={{ backgroundColor: getStore(storeId).color }}
+                />
+                <span className="h-3.5 w-16 rounded bg-[var(--surface-raised)]" />
               </div>
               <div className="mt-4 h-6 w-24 rounded bg-[var(--surface-raised)]" />
               <div className="mt-3 h-3 w-full rounded bg-[var(--surface-raised)]" />
@@ -364,27 +370,48 @@ export function PriceSection({
             )}
           </div>
 
+          {/* The same spread the cached grid draws, from the same component —
+              two implementations of one summary is how the two start
+              disagreeing. */}
+          <PriceSpread
+            offers={comparable.map(([storeId, result]) => ({
+              storeId,
+              total: result.offer!.price,
+            }))}
+          />
+
+          {/*
+            Same layout rule as the cached grid: on a narrow screen the cheapest
+            card is full width and first, so the answer is in the viewport
+            without scrolling. See `PriceComparison` for why this is CSS only.
+          */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             {STORE_IDS.map((storeId) => {
               const result = byStore.get(storeId);
+              const isCheapest = cheapestStore === storeId;
+              const cell = isCheapest
+                ? "order-first col-span-2 lg:order-none lg:col-span-1"
+                : "";
 
-              // Still streaming and this store has not answered yet.
+              // Still streaming and this store has not answered yet. The
+              // skeleton carries the same box the answer will occupy — same
+              // padding, same badge row, same button height — so the card does
+              // not resize when the price lands. That is what keeps CLS at 0
+              // while four stores reply at four different speeds.
               if (!result && busy) {
                 const store = getStore(storeId);
                 return (
                   <div
                     key={storeId}
-                    className="flex h-full animate-pulse flex-col rounded-2xl border bg-[var(--surface-muted)] p-3.5"
+                    className={`flex h-full animate-pulse flex-col rounded-2xl border bg-[var(--surface-muted)] p-3.5 ${cell}`}
                   >
                     <div className="flex items-center gap-2">
                       <span
                         aria-hidden
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold uppercase opacity-40"
-                        style={{ backgroundColor: store.color, color: store.onColor }}
-                      >
-                        {store.initials}
-                      </span>
-                      <span className="text-sm font-bold opacity-40">{store.nameAr}</span>
+                        className="h-6 w-6 shrink-0 rounded-md opacity-40"
+                        style={{ backgroundColor: store.color }}
+                      />
+                      <span className="h-3.5 w-16 rounded bg-[var(--surface-raised)]" />
                     </div>
                     <div className="mt-4 h-6 w-24 rounded bg-[var(--surface-raised)]" />
                     <div className="mt-3 h-3 w-full rounded bg-[var(--surface-raised)]" />
@@ -409,17 +436,21 @@ export function PriceSection({
                 : null;
 
               return (
-                <LiveStoreCard
-                  key={storeId}
-                  storeId={storeId}
-                  offer={view}
-                  reason={result?.reason}
-                  productId={product.id}
-                  query={product.name}
-                  isCheapest={cheapestStore === storeId}
-                  cheapestTotal={cheapestStore ? best : undefined}
-                  mounted={mounted}
-                />
+                // `settle` runs when the card replaces its skeleton — the store
+                // answered. Keyed by store, so React reuses the element and the
+                // animation does not replay on every re-render.
+                <div key={storeId} className={`settle ${cell}`}>
+                  <LiveStoreCard
+                    storeId={storeId}
+                    offer={view}
+                    reason={result?.reason}
+                    productId={product.id}
+                    query={product.name}
+                    isCheapest={isCheapest}
+                    cheapestTotal={cheapestStore ? best : undefined}
+                    mounted={mounted}
+                  />
+                </div>
               );
             })}
           </div>

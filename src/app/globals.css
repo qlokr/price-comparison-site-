@@ -47,7 +47,14 @@
   --surface-raised: #ffffff;
   --border: #e3e8f0;
   --text: #141a26;
-  --text-muted: #6f7992;
+  /**
+   * 4.5:1 against every surface it lands on, not just white.
+   *
+   * The old #6f7992 measured 4.35 on a raised card and 4.09 on the page
+   * background — under AA for the 11–12px sizes most of the muted text on this
+   * site uses. #616b82 is 5.34 / 5.02 / 4.72 on raised, page and muted surfaces.
+   */
+  --text-muted: #616b82;
   color-scheme: light;
 }
 
@@ -152,9 +159,86 @@ h3 {
   content: "";
 }
 
+/**
+ * Reduced motion, belt and braces.
+ *
+ * The rules below this file adds are all written inside
+ * `prefers-reduced-motion: no-preference`, so they are unreachable for a user
+ * who asked for less — but that only covers what *this* file declares. The
+ * shimmer, Tailwind's `animate-pulse` on the price skeletons and `animate-spin`
+ * on the "fetching" indicator are utilities applied in components, and a
+ * component added tomorrow can reach for another one.
+ *
+ * So this stops everything, globally. Durations rather than `animation: none`
+ * because a keyframe that ends in a visible state (`.settle` fades *in*) must
+ * still reach its end state — `none` would leave the card at `opacity: 0`.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/**
+ * Motion, and the reason every keyframe below sits inside one query.
+ *
+ * `prefers-reduced-motion: no-preference` is the opt-*in* form: a user who has
+ * asked for less motion never reaches these rules at all, so "reduced motion
+ * disables everything" is true by construction rather than by remembering to
+ * add an override next to each animation. The opposite shape — animate by
+ * default, switch off under `reduce` — is one forgotten rule away from being
+ * wrong, and this file already had that shape once.
+ *
+ * Two rules only, both under 200ms:
+ *
+ *  • `.settle` — a store card arriving with its answer. Fade plus a 4px rise,
+ *    which reads as landing rather than as the layout moving. The card's box is
+ *    already laid out by the skeleton it replaces, so nothing around it shifts.
+ *  • `.badge-pop` — «السعر الأرخص» when it moves to a different card. During
+ *    streaming the cheapest genuinely changes as stores answer, and a badge that
+ *    silently teleports between cards is the one moment a shopper needs to
+ *    notice something happened.
+ *
+ * Nothing animates a price. A number the user is reading must not move, pulse
+ * or fade — it is the one thing on the page they came for.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .settle {
+    animation: settle 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+
+  @keyframes badge-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+    60% {
+      transform: scale(1.04);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .badge-pop {
+    animation: badge-pop 170ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
   }
 }
 

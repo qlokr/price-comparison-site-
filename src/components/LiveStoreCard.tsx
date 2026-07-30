@@ -124,7 +124,7 @@ export function LiveStoreCard({
 
   if (!offer) {
     return (
-      <div className="flex h-full flex-col rounded-2xl border border-dashed bg-[var(--surface-muted)] p-3.5 opacity-80">
+      <div className="flex h-full flex-col rounded-2xl border border-dashed bg-[var(--surface-muted)] p-3.5">
         {badge}
         <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
           <span className="text-sm font-semibold text-muted">لا يوجد سعر</span>
@@ -136,7 +136,7 @@ export function LiveStoreCard({
           href={buildGoHref({ storeId, query, productId })}
           target="_blank"
           rel="nofollow sponsored noopener"
-          className="mt-3 block rounded-xl border px-3 py-2 text-center text-xs font-bold transition hover:bg-[var(--surface-raised)]"
+          className="mt-3 flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-center text-xs font-bold transition hover:bg-[var(--surface-raised)]"
         >
           ابحث في {store.nameAr}
         </a>
@@ -155,7 +155,7 @@ export function LiveStoreCard({
       <div className="flex items-center justify-between gap-2">
         {badge}
         {isCheapest && (
-          <span className="shrink-0 rounded-full bg-deal-600 px-2 py-0.5 text-[11px] font-bold text-white">
+          <span className="badge-pop shrink-0 rounded-full bg-deal-700 px-2 py-0.5 text-[11px] font-bold text-white">
             السعر الأرخص
           </span>
         )}
@@ -195,10 +195,10 @@ export function LiveStoreCard({
         href={buildGoHref({ storeId, query, productId })}
         target="_blank"
         rel="nofollow sponsored noopener"
-        className={`mt-auto block rounded-xl px-3 py-2.5 pt-2.5 text-center text-sm font-bold transition ${
+        className={`mt-auto flex min-h-11 items-center justify-center rounded-xl px-3 py-2.5 text-center text-sm font-bold transition ${
           isCheapest
-            ? "bg-deal-600 text-white hover:bg-deal-700"
-            : "bg-brand-600 text-white hover:bg-brand-700"
+            ? "bg-deal-700 text-white hover:bg-deal-800"
+            : "bg-brand-700 text-white hover:bg-brand-800"
         }`}
       >
         اشتر من {store.nameAr}

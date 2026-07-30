@@ -69,7 +69,7 @@ export function FilterPanel({
                     })}
                     className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
                       active
-                        ? "bg-brand-600 font-bold text-white"
+                        ? "bg-brand-700 font-bold text-white"
                         : "hover:bg-[var(--surface-muted)]"
                     }`}
                   >
@@ -103,7 +103,7 @@ export function FilterPanel({
                     maxPrice: active ? undefined : bucket.max,
                   })}
                   className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
-                    active ? "bg-brand-600 font-bold text-white" : "hover:bg-[var(--surface-muted)]"
+                    active ? "bg-brand-700 font-bold text-white" : "hover:bg-[var(--surface-muted)]"
                   }`}
                 >
                   <span>
@@ -131,7 +131,7 @@ export function FilterPanel({
                   <Link
                     href={hrefFor(query, { ...filters, brands })}
                     className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition ${
-                      active ? "bg-brand-600 font-bold text-white" : "hover:bg-[var(--surface-muted)]"
+                      active ? "bg-brand-700 font-bold text-white" : "hover:bg-[var(--surface-muted)]"
                     }`}
                   >
                     <span className="ltr-nums truncate text-start">{facet.value}</span>

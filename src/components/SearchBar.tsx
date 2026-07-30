@@ -15,6 +15,37 @@ export function resultsHref(term: string): string {
   return `/results/${encodeURIComponent(term.trim())}`;
 }
 
+const RECENT_KEY = "qaran:recent";
+const RECENT_MAX = 5;
+
+/**
+ * The last few things this person searched for.
+ *
+ * Written here rather than in a store or a cookie because it is the one piece
+ * of state that is genuinely per-browser and worth nothing on the server — and
+ * because `submit()` is the only place a search is known to have happened.
+ * `localStorage` can throw (private mode, storage disabled), and a search box
+ * that cannot search because its history failed to save would be a poor trade.
+ */
+export function readRecentSearches(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSearch(term: string) {
+  try {
+    const next = [term, ...readRecentSearches().filter((t) => t !== term)].slice(0, RECENT_MAX);
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable — history is a convenience, never a requirement */
+  }
+}
+
 export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: SearchBarProps) {
   const router = useRouter();
   const [value, setValue] = useState(initialQuery);
@@ -64,6 +95,7 @@ export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: Se
   function submit(term: string) {
     const trimmed = term.trim();
     if (!trimmed) return;
+    rememberSearch(trimmed);
     setOpen(false);
     startTransition(() => {
       router.push(resultsHref(trimmed));
@@ -96,13 +128,24 @@ export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: Se
           event.preventDefault();
           submit(value);
         }}
-        className={`flex w-full items-center gap-2 rounded-2xl border surface shadow-sm transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15 ${
-          hero ? "p-2" : "p-1.5"
+        /* The hero field is the product, so it carries real weight: a thicker
+           resting border and a deeper shadow, not just more padding. Below `sm`
+           the button drops to its own line rather than squeezing the input to
+           half the width — on a 320px screen an inline button left room for
+           about four characters. */
+        className={`flex w-full rounded-2xl border surface transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15 ${
+          hero
+            ? "flex-col gap-2 border-2 p-2.5 shadow-lg sm:flex-row sm:items-center"
+            : "items-center gap-2 p-1.5 shadow-sm"
         }`}
       >
-        <span className={`grid place-items-center text-muted ${hero ? "pr-3" : "pr-2"}`} aria-hidden>
-          <SearchIcon className={hero ? "h-5 w-5" : "h-4 w-4"} />
-        </span>
+        <div className={hero ? "flex min-w-0 flex-1 items-center gap-2" : "contents"}>
+          <span
+            className={`grid shrink-0 place-items-center text-muted ${hero ? "ps-2" : "pr-2"}`}
+            aria-hidden
+          >
+            <SearchIcon className={hero ? "h-5 w-5" : "h-4 w-4"} />
+          </span>
 
         <input
           type="search"
@@ -120,15 +163,16 @@ export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: Se
           placeholder="ابحث عن منتج"
           aria-label="ابحث عن منتج"
           className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-400 ${
-            hero ? "py-3 text-base sm:text-lg" : "py-2 text-sm"
+            hero ? "py-3.5 text-lg sm:text-xl" : "py-2 text-sm"
           }`}
         />
+        </div>
 
         <button
           type="submit"
           disabled={isPending || !value.trim()}
-          className={`shrink-0 rounded-xl bg-brand-600 font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 ${
-            hero ? "px-6 py-3 text-base" : "px-4 py-2 text-sm"
+          className={`shrink-0 rounded-xl bg-brand-700 font-bold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 ${
+            hero ? "min-h-12 px-7 text-base" : "min-h-9 px-4 text-sm"
           }`}
         >
           {isPending ? "جاري البحث..." : "بحث"}

@@ -34,7 +34,16 @@ export const STORES: Record<StoreId, Store> = {
     nameAr: "علي إكسبريس",
     domain: "https://www.aliexpress.com",
     initials: "ae",
-    color: "#e62e04",
+    /**
+     * A shade darker than AliExpress's own #e62e04, so white clears AA.
+     *
+     * The chip carries 10px bold initials, which needs 4.5:1; the brand red
+     * measured **4.41** and was the last contrast failure on the results page.
+     * These chips are a stand-in for logos we have no rights to (see
+     * CLAUDE.md), so the exact hue is ours to set — and a chip a shopper cannot
+     * read is worse than one a brand guideline would quibble with.
+     */
+    color: "#d92904",
     onColor: "#ffffff",
   },
 };

@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { MockDataNotice } from "@/components/MockDataNotice";
+import { RecentSearches } from "@/components/RecentSearches";
 import { SearchBar } from "@/components/SearchBar";
 import { getTrending } from "@/lib/data-source";
 import { formatPrice, productImage } from "@/lib/format";
-import { CATEGORY_LABELS, FEATURED_CATEGORIES, PRODUCTS } from "@/lib/products";
-import { STORE_LIST } from "@/lib/stores";
+import { CATEGORY_LABELS, FEATURED_CATEGORIES } from "@/lib/products";
 
 const POPULAR_TERMS = [
   "ايفون 16",
@@ -19,54 +19,51 @@ const POPULAR_TERMS = [
   "كرت شاشة",
 ];
 
-const DEVICE_COUNT = PRODUCTS.filter((product) => product.family === "device").length;
-
 export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:py-14">
-      {/* ------------------------------------------------------------ hero */}
-      <section className="text-center">
-        <h1 className="text-2xl font-extrabold leading-tight sm:text-4xl">
+      {/* ------------------------------------------------------------ hero
+          The search field **is** the product, so it is the largest element on
+          the page and everything else recedes to support it.
+
+          What used to be here — a centred headline, a subtitle, chips and a
+          stat row — is the default answer to "design a hero" and earned none of
+          its space. The stat row in particular («617+ منتج» plus four store
+          chips) stated numbers a shopper cannot verify and cannot act on. Their
+          own last searches can be acted on, so those take the position.
+
+          Start-aligned rather than centred: the page is RTL, the eye starts at
+          the top right, and a centred column makes the field's start edge move
+          with the length of the heading above it. */}
+      <section className="mx-auto max-w-3xl">
+        <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
           قارن السعر قبل ما تشتري
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-muted sm:text-base">
-          ابحث عن المنتج مرة واحدة، وشاهد سعره في أمازون وجرير ونون وعلي إكسبريس في صفحة واحدة.
-        </p>
 
-        <div className="mx-auto mt-7 max-w-2xl">
+        <div className="mt-4">
           <SearchBar size="hero" autoFocus />
         </div>
 
-        <ul className="mt-4 flex flex-wrap justify-center gap-2">
-          {POPULAR_TERMS.map((term) => (
-            <li key={term}>
-              <Link
-                href={`/results/${encodeURIComponent(term)}`}
-                className="inline-block rounded-full border px-3 py-1.5 text-xs transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-ink-800"
-              >
-                {term}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <p className="mt-3 text-xs text-muted sm:text-sm">
+          سعر المنتج في أمازون وجرير ونون وعلي إكسبريس، في صفحة واحدة.
+        </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted">
-          <span>
-            <span className="ltr-nums font-bold text-[var(--text)]">{DEVICE_COUNT}+</span> منتج
-          </span>
-          <span aria-hidden>·</span>
-          {STORE_LIST.map((store) => (
-            <span key={store.id} className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="grid h-4 w-4 place-items-center rounded text-[8px] font-bold uppercase"
-                style={{ backgroundColor: store.color, color: store.onColor }}
-              >
-                {store.initials}
-              </span>
-              {store.nameAr}
-            </span>
-          ))}
+        <RecentSearches />
+
+        <div className="mt-5">
+          <h2 className="text-xs font-bold text-muted">الأكثر بحثاً</h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {POPULAR_TERMS.map((term) => (
+              <li key={term}>
+                <Link
+                  href={`/results/${encodeURIComponent(term)}`}
+                  className="flex min-h-9 items-center rounded-full border px-3.5 text-sm transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-ink-800"
+                >
+                  <bdi>{term}</bdi>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -117,7 +114,7 @@ export default function HomePage() {
             { n: "٣", t: "اشترِ من الأوفر", b: "زر الشراء ينقلك مباشرة إلى صفحة المنتج في المتجر." },
           ].map((step) => (
             <li key={step.n} className="rounded-2xl bg-[var(--surface-muted)] p-4">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 font-bold text-white">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-700 font-bold text-white">
                 {step.n}
               </span>
               <h3 className="mt-3 text-sm font-bold">{step.t}</h3>

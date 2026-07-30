@@ -134,7 +134,18 @@ async function Results({
 
   return (
     <div className="mt-5 grid gap-5 lg:grid-cols-[260px_1fr]">
-      <div className="lg:sticky lg:top-20 lg:self-start">
+      {/*
+        Filters **after** the results on a phone, sidebar on a desktop.
+
+        The panel is a column of plain server-rendered links, which is why the
+        page needs no client JS — but on a 390px screen it occupied the entire
+        first viewport, so the first thing a shopper saw after searching was a
+        list of price buckets and the comparison they came for was two thumb
+        scrolls away. Ordering is CSS only; the DOM order still puts the filters
+        first, which is where a keyboard user expects the page's controls, and
+        the jump link below covers the distance on mobile.
+      */}
+      <div id="filters" className="order-last lg:order-none lg:sticky lg:top-20 lg:self-start">
         <FilterPanel
           query={query}
           filters={filters}
@@ -145,7 +156,8 @@ async function Results({
       </div>
 
       <div className="min-w-0 space-y-4">
-        <p className="text-sm text-muted">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          <span>
           <span className="ltr-nums font-bold text-[var(--text)]">{result.total}</span> منتج مطابق
           {result.total > result.items.length && (
             <>
@@ -154,6 +166,16 @@ async function Results({
               <span className="ltr-nums">{lastPage}</span>
             </>
           )}
+          </span>
+          {/* Plain anchor, no JS: the filters sit below the results on mobile,
+              so this is how a shopper reaches them without scrolling past every
+              product. Hidden on desktop, where they are already in view. */}
+          <a
+            href="#filters"
+            className="flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition hover:border-brand-400 hover:text-brand-700 lg:hidden dark:hover:text-brand-300"
+          >
+            تصفية النتائج
+          </a>
         </p>
 
         {result.items.map((item, index) => (
