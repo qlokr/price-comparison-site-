@@ -147,25 +147,25 @@ export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: Se
             <SearchIcon className={hero ? "h-5 w-5" : "h-4 w-4"} />
           </span>
 
-        <input
-          type="search"
-          name="q"
-          value={value}
-          autoFocus={autoFocus}
-          autoComplete="off"
-          onChange={(event) => {
-            setValue(event.target.value);
-            setOpen(true);
-            setHighlighted(-1);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-          placeholder="ابحث عن منتج"
-          aria-label="ابحث عن منتج"
-          className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-400 ${
-            hero ? "py-3.5 text-lg sm:text-xl" : "py-2 text-sm"
-          }`}
-        />
+       <input
+  type="search"
+  name="q"
+  value={value}
+  autoFocus={autoFocus}
+  autoComplete="off"
+  onChange={(event) => {
+    setValue(event.target.value);
+    setOpen(true);
+    setHighlighted(-1);
+  }}
+  onFocus={() => setOpen(true)}
+  onKeyDown={onKeyDown}
+  placeholder="ابحث عن منتج"
+  aria-label="ابحث عن منتج"
+  className={`min-w-0 flex-1 appearance-none bg-transparent placeholder:text-ink-400 !outline-none !border-none !ring-0 focus:!outline-none focus:!ring-0 focus:!border-transparent focus:!shadow-none ${
+    hero ? "py-3.5 text-lg sm:text-xl" : "py-2 text-sm"
+  }`}
+/>
         </div>
 
         <button
