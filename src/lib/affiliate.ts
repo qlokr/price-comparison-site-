@@ -29,6 +29,9 @@ const FALLBACK_SEARCH: Record<StoreId, string> = {
   jarir: "https://www.jarir.com/sa-en/catalogsearch/result?search={query}",
   aliexpress: "https://www.aliexpress.com/w/wholesale-{querySlug}.html?SearchText={query}",
   noon: "https://www.noon.com/saudi-en/search/?q={query}",
+  // The term rides in `textSearch=`, which is what extra.com's own search form
+  // submits (`<form action="/en-sa/search/"><input name="textSearch">`).
+  extra: "https://www.extra.com/en-sa/search/?textSearch={query}",
 };
 
 const ENV_PREFIX: Record<StoreId, string> = {
@@ -36,6 +39,7 @@ const ENV_PREFIX: Record<StoreId, string> = {
   jarir: "JARIR",
   aliexpress: "ALIEXPRESS",
   noon: "NOON",
+  extra: "EXTRA",
 };
 
 function readConfig(storeId: StoreId): StoreAffiliateConfig {

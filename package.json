@@ -23,7 +23,10 @@
     "census:cells": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/cell-census.ts",
     "cache:clear": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/clear-price-cache.ts",
     "diag:selection": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-selection.ts",
-    "diag:confidence": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-confidence.ts"
+    "diag:confidence": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-confidence.ts",
+    "diag:rows": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-rows.ts",
+    "diag:calibrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-calibrate.ts",
+    "census:frozen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/census-frozen.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.0",

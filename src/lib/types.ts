@@ -6,7 +6,7 @@
  * (see `src/lib/data-source.ts`).
  */
 
-export type StoreId = "amazon" | "jarir" | "aliexpress" | "noon";
+export type StoreId = "amazon" | "jarir" | "aliexpress" | "noon" | "extra";
 
 /**
  * The hard separation that keeps search results clean: a "device" is a product
@@ -117,7 +117,7 @@ export interface Product {
  * One store's answer for one product.
  *
  * Modelled as a union so the UI is forced to handle the unavailable case: the
- * comparison always renders all four stores, showing "غير متوفر" where a store
+ * comparison always renders every store, showing "غير متوفر" where a store
  * does not carry the product rather than silently dropping the column.
  */
 export type StoreOffer =
@@ -198,13 +198,13 @@ export function isAvailable(offer: StoreOffer): offer is AvailableOffer {
 
 export interface ProductWithOffers {
   product: Product;
-  /** Always all four stores, in `STORE_IDS` order. */
+  /** Always every store, in `STORE_IDS` order. */
   offers: StoreOffer[];
   /** Cheapest in-stock offer by `total`, or null when no store has it. */
   bestOffer: AvailableOffer | null;
   /** SAR saved by picking `bestOffer` over the priciest in-stock offer. */
   maxSaving: number;
-  /** How many of the four stores actually carry it. */
+  /** How many of the stores actually carry it. */
   availableCount: number;
 }
 

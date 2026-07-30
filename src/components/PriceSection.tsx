@@ -313,7 +313,7 @@ export function PriceSection({
         {/* The spread's box, reserved while loading so the grid does not move
             down when the second store answers and the track appears. */}
         <PriceSpread offers={[]} />
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
           {STORE_IDS.map((storeId) => (
             <div
               key={storeId}
@@ -385,7 +385,7 @@ export function PriceSection({
             card is full width and first, so the answer is in the viewport
             without scrolling. See `PriceComparison` for why this is CSS only.
           */}
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
             {STORE_IDS.map((storeId) => {
               const result = byStore.get(storeId);
               const isCheapest = cheapestStore === storeId;

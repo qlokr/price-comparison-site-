@@ -13,7 +13,7 @@ export function ResultsSkeleton({ count = 3 }: { count?: number }) {
               <div className="skeleton h-3 w-1/2 rounded-full" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 p-5 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 p-5 lg:grid-cols-5">
             {Array.from({ length: 4 }).map((__, storeIndex) => (
               <div key={storeIndex} className="space-y-3 rounded-2xl border p-3.5">
                 <div className="skeleton h-6 w-24 rounded-lg" />

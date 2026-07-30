@@ -30,7 +30,7 @@ interface Capture {
   rows: RawCandidate[];
 }
 
-const STORES: StoreId[] = ["amazon", "jarir", "noon"];
+const STORES: StoreId[] = ["amazon", "jarir", "noon", "extra"];
 
 /**
  * Rows off a capture, by whichever path the app itself would take for that
@@ -79,6 +79,7 @@ const PRODUCTION_LIMIT: Record<StoreId, number> = {
   amazon: 12,
   jarir: 50,
   noon: Number.POSITIVE_INFINITY,
+  extra: 50,
   aliexpress: Number.POSITIVE_INFINITY,
 };
 

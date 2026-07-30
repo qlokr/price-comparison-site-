@@ -71,3 +71,48 @@ gpu-rtx-4060-8gb	noon	wrong	BOLT Customized Gaming *PC* containing the card, not
 # benq-gw2790-27	jarir	right	BenQ GW2790 stated in the title; the matcher over-rejects it
 # lg-s90tr-soundbar	amazon	wrong	7.1.4ch / 740W is the S95TR, not the 7.1.3ch S90TR
 # canon-eos-r6-ii-body	jarir	wrong	body-only query answered with a 24-105mm kit
+
+# ---------------------------------------------------------------------------
+# Snapshot: 53 cells, 2026-07-30 (eXtra calibration, task start).
+#
+# The 2026-07-29 snapshot above had aged out of the 12h TTL before this task
+# began, so every cell then in the cache defaulted to `right` and the census
+# reported 8 "over-rejections" that were nothing of the kind — 7 of the 9
+# rejected cells are correct rejections of a genuinely different SKU. Read that
+# as the standing warning it is: this file's default (`right`) silently converts
+# a stale snapshot into a fake over-rejection count.
+#
+# Every cell below was read by hand against the catalogue name.
+# ---------------------------------------------------------------------------
+
+# --- correct rejections (different SKU; the matcher is right to refuse) -----
+asus-vivobook-15-i5	amazon	wrong	Core 5 120U in X1504VA-BQ575W, not i5-1335U
+samsung-odyssey-g5-27	jarir	wrong	180 Hz G5, catalogue is the 165 Hz SKU
+asus-tuf-gaming-vg27aq	amazon	wrong	VG27AQL5A 210Hz, not VG27AQ 170Hz
+asus-tuf-gaming-vg27aq	jarir	wrong	VG27AQL5A 210Hz, not VG27AQ 170Hz
+asus-rog-strix-xg27acs	jarir	wrong	XG27WCMS 280Hz, not XG27ACS 180Hz
+hyperx-cloud-iii-wireless	jarir	wrong	Cloud Jet, a different headset
+hyperx-cloud-iii-wireless	noon	wrong	Cloud Flight 2, a different headset
+aoc-22b2h-22	amazon	wrong	"21.5 inch FHD 100Hz VA Monitor" — no brand, no model code, unattributable
+
+# --- wrong cells the matcher ACCEPTS (the rate this task must not raise) ----
+asus-tuf-gaming-vg27aq	noon	wrong	VG27AQA1A is the VA panel SKU, not VG27AQ
+asus-vivobook-16-ryzen5	jarir	wrong	14" Vivobook answering the 16" product
+acer-aspire-5-i5	amazon	wrong	Intel Ultra 5-226V 14", not Aspire 5 i5-1335U
+samsung-q60d-55	amazon	wrong	"55E7Q" is not a Samsung Q60D and the title names no brand
+samsung-q60d-55	jarir	wrong	Haier H6F — a different manufacturer entirely
+canon-eos-r6-ii-body	jarir	wrong	kit with a 24-105mm lens; the product is body-only
+ipad-pro-13-m4-256	noon	wrong	the 5G/cellular SKU, catalogue product is Wi-Fi
+ps-vr2	amazon	wrong	bundle: VR2 + Horizon Call of the Mountain
+
+# --- variants (same product, different configuration; UI labels these) ------
+macbook-air-15-m4	jarir	variant	512GB where 256GB was asked
+macbook-air-13-m4	amazon	variant	512GB where 256GB was asked
+macbook-air-13-m4	jarir	variant	512GB where 256GB was asked
+ipad-pro-13-m4-256	jarir	variant	1TB where 256GB was asked
+
+# --- eXtra, 6 live queries 2026-07-30 (tmp/calib/extra-cells.tsv) ----------
+# The store was fetched for the first time in this task, so these are not cache
+# cells; they are the row the production selection path picks per query.
+hyperx-cloud-iii-wireless	extra	wrong	bundle: Cloud III Wired headset + Pulsefire Fuse mouse
+ps5-pro-2tb	extra	wrong	bundle: PS5 Pro console + EA FC 26

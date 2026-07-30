@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscountCodeNotice } from "./DiscountCodeNotice";
 import { PriceBlock } from "./PriceBlock";
 import { OfferNotes, UnconfirmedCard } from "./StoreCard";
 import { isComparableOffer, isShowableOffer } from "@/lib/pricing";
@@ -160,6 +161,8 @@ export function LiveStoreCard({
           </span>
         )}
       </div>
+
+      <DiscountCodeNotice storeId={storeId} />
 
       <PriceBlock
         price={offer.price}

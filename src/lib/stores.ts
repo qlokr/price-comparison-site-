@@ -46,10 +46,21 @@ export const STORES: Record<StoreId, Store> = {
     color: "#d92904",
     onColor: "#ffffff",
   },
+  extra: {
+    id: "extra",
+    name: "eXtra",
+    nameAr: "إكسترا",
+    domain: "https://www.extra.com",
+    initials: "ex",
+    // extra.com's own `<meta name="theme-color">`. White on it measures 6.05:1,
+    // so the 10px bold initials clear AA without adjusting the hue.
+    color: "#0065a4",
+    onColor: "#ffffff",
+  },
 };
 
-/** Fixed display order — every comparison renders these four, always. */
-export const STORE_IDS: StoreId[] = ["amazon", "jarir", "noon", "aliexpress"];
+/** Fixed display order — every comparison renders all of these, always. */
+export const STORE_IDS: StoreId[] = ["amazon", "jarir", "noon", "extra", "aliexpress"];
 
 export const STORE_LIST: Store[] = STORE_IDS.map((id) => STORES[id]);
 

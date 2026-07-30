@@ -41,4 +41,5 @@ export const STORAGE: Product[] = [
   device("samsung-990-evo-plus-2tb", "Samsung 990 EVO Plus NVMe SSD 2TB", "سامسونج 990 ايفو بلس 2 تيرا", "Samsung", "storage", SSD_INT, 649, { storage: "2TB", connectivity: "PCIe 4.0 x4 / 5.0 x2 NVMe M.2", extra: "قراءة 7250 ميجابايت/ث، كتابة 6300" }, ["اس اس دي", "ssd", "nvme", "سامسونج"], "MZ-V9S2T0BW", "evo"),
   device("wd-black-sn8100-2tb", "WD_BLACK SN8100 NVMe SSD 2TB", "دبليو دي بلاك اس ان 8100 2 تيرا", "Western Digital", "storage", SSD_INT, 899, { storage: "2TB", connectivity: "PCIe 5.0 x4 NVMe M.2", extra: "قراءة 14900 ميجابايت/ث، كتابة 14000" }, ["اس اس دي", "ssd", "nvme", "العاب"], "WDS200T1X0N", "sn"),
   device("crucial-x10-pro-2tb", "Crucial X10 Pro Portable SSD 2TB", "كروشال اكس 10 برو خارجي 2 تيرا", "Crucial", "storage", SSD_EXT, 799, { storage: "2TB", connectivity: "USB 3.2 Gen2x2 Type-C", extra: "قراءة 2100 ميجابايت/ث، مقاوم للماء IP55" }, ["اس اس دي", "ssd", "محمول", "خارجي"], "CT2000X10PROSSD9", ""),
+  
 ];

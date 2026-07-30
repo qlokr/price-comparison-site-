@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s · قارن",
   },
   description:
-    "ابحث عن أي منتج مرة واحدة وشاهد سعره في أمازون السعودية وجرير ونون وعلي إكسبريس جنباً إلى جنب بالريال السعودي.",
+    "ابحث عن أي منتج مرة واحدة وشاهد سعره في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس جنباً إلى جنب بالريال السعودي.",
 };
 
 export const viewport: Viewport = {
@@ -86,7 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto w-full max-w-6xl space-y-3 px-4 py-8 text-sm text-muted">
             <p>
               <strong className="text-brand-500">إفصاح:</strong> الروابط الخارجية إلى أمازون
-              السعودية وجرير ونون وعلي إكسبريس هي روابط تسويق بالعمولة. قد نحصل على عمولة عند
+              السعودية وجرير ونون وإكسترا وعلي إكسبريس هي روابط تسويق بالعمولة. قد نحصل على عمولة عند
               الشراء دون أي تكلفة إضافية عليك.
             </p>
             <p>

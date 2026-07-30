@@ -16,6 +16,7 @@ import type { AddressInfo } from "node:net";
 
 import { fetchStorePrice, fetchPricesFromStores } from "../src/lib/scrape/priceFetcher.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
+import { STORE_IDS } from "../src/lib/stores.ts";
 import { clearPriceCache, inFlightCount, readPrice, writePrice } from "../src/lib/scrape/priceCache.ts";
 import { clearRobotsCache } from "../src/lib/scrape/robots.ts";
 import {
@@ -209,12 +210,12 @@ process.env.SCRAPE_AMAZON = "1";
 resetRateLimiter();
 clearPriceCache();
 const report = await fetchPricesFromStores(QUERY);
-check("report covers 4 stores", report.results.length, 4);
+check("report covers every store", report.results.length, STORE_IDS.length);
 check("only enabled store returns a price", report.successCount, 1);
 check(
   "other stores report disabled",
   report.results.filter((r) => r.reason === "disabled").length,
-  3,
+  STORE_IDS.length - 1,
 );
 
 // --- 10. caches are shared across module instances -------------------------
@@ -253,7 +254,7 @@ check(
   const empty = withOffers(product, await cachedOffersFor(product));
   check("unfetched product has 0 real offers", empty.offers.filter((o) => o.available).length, 0);
   check("unfetched product has no best offer", empty.bestOffer, null);
-  check("unfetched product still renders 4 cells", empty.offers.length, 4);
+  check("unfetched product still renders one cell per store", empty.offers.length, STORE_IDS.length);
 
   await writePrice("amazon", product.name, {
     storeId: "amazon",

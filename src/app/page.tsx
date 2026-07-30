@@ -45,26 +45,12 @@ export default function HomePage() {
         </div>
 
         <p className="mt-3 text-xs text-muted sm:text-sm">
-          سعر المنتج في أمازون وجرير ونون وعلي إكسبريس، في صفحة واحدة.
+          سعر المنتج في أمازون وجرير ونون وإكسترا وعلي إكسبريس، في صفحة واحدة.
         </p>
 
         <RecentSearches />
 
-        <div className="mt-5">
-          <h2 className="text-xs font-bold text-muted">الأكثر بحثاً</h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {POPULAR_TERMS.map((term) => (
-              <li key={term}>
-                <Link
-                  href={`/results/${encodeURIComponent(term)}`}
-                  className="flex min-h-9 items-center rounded-full border px-3.5 text-sm transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-ink-800"
-                >
-                  <bdi>{term}</bdi>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+
       </section>
 
       {/* ------------------------------------------------------ categories */}

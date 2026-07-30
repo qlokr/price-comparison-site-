@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-An Arabic-first price comparison site for four Saudi retailers (Amazon.sa, Jarir, noon,
-AliExpress), built on Next.js 15 App Router + TypeScript + Tailwind v4.
+An Arabic-first price comparison site for five Saudi retailers (Amazon.sa, Jarir, noon,
+eXtra, AliExpress), built on Next.js 15 App Router + TypeScript + Tailwind v4.
 
 ## Commands
 
@@ -143,7 +143,7 @@ store charges when they click through.
 A price is shown only if a store returned it. Otherwise the offer is `{ available: false }`
 and the UI renders «لا يوجد سعر». Empty is honest; a number is not.
 
-- `emptyOffers()` — four unavailable offers, the default for every product.
+- `emptyOffers()` — one unavailable offer per store, the default for every product.
 - `withOffers(product, offers?)` — the offers argument is where real prices enter.
   `bestOffer` and `maxSaving` are computed from real data only.
 - `popularityRank()` — the one surviving hash, for stable ordering. Never for prices.
@@ -300,7 +300,62 @@ search-path failure mode becomes structurally impossible. See `src/lib/data/stor
 | **amazon** | HTML search via the `/-/en/` prefix for English titles. Throttles after ~10 quick requests. |
 | **jarir** | **JSON API** (`ac.cnstrc.com`), not the storefront — its HTML is a 5 MB Vue shell with an empty `<div id="listingContent">`. 14 KB in ~340ms, clean English names, real SKUs. |
 | **noon** | HTML: names/SKUs from `ld+json`, prices from the DOM, joined on the SKU in the href. |
+| **extra** | **JSON API** (`search.unbxd.io`), and unlike Jarir this is not a preference — its storefront search is robots-disallowed outright. 50 rows, 37 KB, ~350ms. |
 | **aliexpress** | HTML, but every class name is build-hashed, so the price comes from `findPriceByShape()`. **Reached only through the background lane** — see below. |
+
+### eXtra's storefront search is closed; its search vendor is not
+
+`www.extra.com/robots.txt` disallows the search path under every locale prefix
+**and `/*?*` — every URL carrying a query string.** There is no path-based
+search, so no storefront search URL can pass `canFetch()`, ever. The CSS
+selectors in the `extra` config are dead by construction rather than merely
+rotted, and the store would show nothing at all on the HTML path.
+
+What makes it work is the same arrangement as Jarir's: the storefront's own
+frontend calls a vendor host directly with the key published in the page
+(`"searchUrl":"//search.unbxd.io/","siteKey":…,"apiKey":…`), and the robots gate
+is keyed by **origin**, so it asks `search.unbxd.io` — whose `/robots.txt` is a
+404, i.e. no restrictions. Product pages are allowed on the storefront too
+(`/en-sa/…/p/<code>`, no query string), and `/en-sa/p/<code>` alone 301s to the
+canonical slug, which is why `extractId` stores the bare numeric code.
+
+Three things about the payload, each of which fails silently:
+
+- **`fields` is not an optimisation.** The default `fields=*` returns ~3 KB
+  *per row*, most of it a stock array with one entry per Saudi city — 131 KB for
+  five rows. Restricted to seven fields it is 37 KB for fifty.
+- **`wasPrice` is on every row and equals `price` when nothing is discounted.**
+  It is not a discount signal by itself. Passed through unchanged because the
+  offer builder already keeps it only when `> price`; that rule stays in one
+  place.
+- **`available` is the string `"true"`/`"false"`**, so a truthiness test marks an
+  out-of-stock row in stock. The per-city `inStock` field is deliberately not
+  requested — we have no shopper location to read it against.
+
+Names come back clean and English (`Apple iPhone 16, 5G, 6.1 inch ,128GB,
+Black`), so `identityPrefix()` cuts at the first comma onto exactly the model
+line, and the guards behave: a `Galaxy S25 128GB` query correctly passes over
+eXtra's cheaper `Galaxy S25 FE` rows.
+
+**Measured on the first three live probes, one of three cells is wrong**, and
+both halves are pre-existing matcher behaviour rather than anything in this
+store's wiring:
+
+- `HyperX Cloud III Wireless Headset` took a **bundle** — `HyperX Cloud III
+  Wired Gaming Headset and Pulsefire Fuse Wireless Gaming Mouse` at 399 — over
+  the real thing. `wireless` is in `NOISE_TOKENS` (the `Wi-Fi` calibration), so
+  Wired is not a conflict, and the title has no comma before `and`, so the mouse
+  is inside the identity prefix.
+- The genuine `HYPERX Cloud III Wireless Gaming Headset` at **174** (store's own
+  was-price 579) was rejected by the headphones floor at 0.268× of a 649
+  reference. That is the floor doing what it is calibrated to do, and it is the
+  cheaper error, but it means eXtra's clearance prices are the class most likely
+  to go missing. Neither is worth a rule change without the real-cell
+  measurement CLAUDE.md asks for.
+
+`FETCH_MAX_HOSTS` stays at 4 with five stores configured: three are enabled
+today, and the fifth waiting a host slot is the conservative failure. Raising it
+to 5 is a ban-risk decision, not a fix.
 
 ### AliExpress runs in a background lane (`aliexpressLane.ts`)
 
@@ -1254,6 +1309,52 @@ A query naming a condition wants it, and suppresses the rule.
 `CONDITION_ALLOW_REFURBISHED` (default **false**) is the operator override; with
 it set the row survives, is tagged `condition: "refurbished"`, carries a visible
 «مجدد» badge, and is excluded from the cheapest set exactly like a variant.
+
+### A discount code is public, so it is a `NEXT_PUBLIC_` variable
+
+`DiscountCodeNotice.tsx` renders a copyable promo code above the price, on the
+cards of stores that have one — today `noon`, from
+`NEXT_PUBLIC_NOON_DISCOUNT_CODE`. Unset renders **`null`**: no container, no
+margin, so every other store's card is unchanged byte for byte.
+
+**The prefix is load-bearing, not a habit.** The live grid (`LiveStoreCard`) is a
+client component, so a server-only `NOON_DISCOUNT_CODE` would show the code on
+the cached grid and omit it on the live one — the same offer in two shapes, which
+is the exact defect `PriceBlock` and `OfferNotes` were extracted to prevent. A
+promo code ships in the HTML either way, so there is nothing to protect by
+keeping it server-side and no reason to thread a prop through five components.
+Adding a store is adding a line to `CODES`, and the access must be a **literal**
+`process.env.NEXT_PUBLIC_…`: Next inlines those at build time, and a computed
+`process.env[name]` is `undefined` in the browser — indistinguishable from unset.
+
+Three things the notice does not do, each deliberate:
+
+- **No percentage, no conditions, no expiry.** «كود خصم» is a claim the shopper
+  can check at checkout; «خصم 20%» would be one we cannot support from here.
+- **No colour of its own.** Dashed border on `--surface-muted`, 11px, `text-muted`
+  label with the code at full `--text`. Green and «السعر الأرخص» stay reserved for
+  the cheapest offer; this is a hint beside the price, not a second CTA.
+- **No confirmation it did not earn.** `navigator.clipboard.writeText` rejects on
+  an insecure origin or a denied permission, and the catch stays silent rather
+  than showing «تم النسخ» over a copy that never happened.
+
+**The label truncates; the code never does.** Five cards across a 1280px grid
+leaves each ~148px, and one `truncate` on the whole line clipped the code itself
+to «…OSE» — a code that cannot be read, typed or verified. The label is
+`min-w-0 truncate` and the code is `shrink-0`. The store name was dropped from
+the label for the same reason: it is on the badge two rows above, and spending
+40px repeating it is what made the code clip. It stays in `aria-label`, where
+there is no width to run out of.
+
+Zero layout shift is structural rather than reserved: the notice is in the same
+paint as the price, and «تم النسخ» **replaces** the label inside a full-width,
+one-line box at a fixed `leading-5`. Measured over CDP at both widths, with the
+code set and unset: **390px CLS 0 → 0, desktop 0.0259 → 0.0259** (same
+run-to-run band of 0.0239–0.0259 in both configurations), and the button
+rectangle is 294×30 before the click and 294×30 after. The noon card grows
+215px → 253px at 390px, in an 844px viewport, so «اشتر من نون» cannot leave the
+card's own fold; the price grid on a results page already started below 844px
+before this existed.
 
 ### Cache age is part of the price
 

@@ -882,6 +882,46 @@ check(
     true,
   );
 
+  /**
+   * eXtra's Unbxd rows, verbatim from a live response.
+   *
+   * Two fields need translating and both fail silently if they are not: every
+   * row carries a `wasPrice` **equal to `price`** when nothing is discounted,
+   * which would render a fake «خصم 0%», and `available` is the string `"true"`,
+   * so a truthiness test marks an out-of-stock row in stock.
+   */
+  const extraRow = (over: Record<string, unknown> = {}) => ({
+    response: {
+      products: [
+        {
+          nameEn: "Apple iPhone 16, 5G, 6.1 inch ,128GB, Black",
+          price: 3249,
+          wasPrice: 3799,
+          productCode: "100373224",
+          productUrl:
+            "https://www.extra.com/en-sa/mobiles-tablets/mobiles/smartphone/apple-iphone-16-5g-6-1-inch-128gb-black/p/100373224",
+          imageUrl: ["https://media.extra.com/s/aurora/100373224_800/Apple-iPhone-16"],
+          available: "true",
+          ...over,
+        },
+      ],
+    },
+  });
+  const extraArgs = ["Apple iPhone 16 128GB", 3799, "iphone", "smartphones"] as const;
+  const extraOffer = (over?: Record<string, unknown>) =>
+    parseSearchJson(extraRow(over), STORE_SCRAPE_CONFIG.extra, ...extraArgs);
+
+  check("extra: the row parses to its price", extraOffer()?.price, 3249);
+  check("extra: productCode becomes the externalId", extraOffer()?.externalId, "100373224");
+  check("extra: a real discount survives", extraOffer()?.wasPrice, 3799);
+  check("extra: wasPrice equal to price is not a discount", extraOffer({ wasPrice: 3249 })?.wasPrice, undefined);
+  check("extra: available is a string, not a boolean", extraOffer({ available: "false" })?.inStock, false);
+  check(
+    "extra: a renewed unit is not this product",
+    extraOffer({ nameEn: "Renewed Carbone iPhone 16, 5G, 128 GB, Black", wasPrice: 3499, price: 3499 }),
+    null,
+  );
+
   // Suffix conflicts, both directions.
   check(
     "base model rejected for an e query",

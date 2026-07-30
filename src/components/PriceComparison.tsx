@@ -2,7 +2,7 @@ import { PriceSpread } from "./PriceSpread";
 import { StoreCard } from "./StoreCard";
 import { formatPrice } from "@/lib/format";
 import { isComparableOffer } from "@/lib/pricing";
-import { getStore } from "@/lib/stores";
+import { getStore, STORE_IDS } from "@/lib/stores";
 import type { AvailableOffer, ProductWithOffers } from "@/lib/types";
 
 /**
@@ -33,7 +33,12 @@ export function PriceComparison({
                 فرق حتى <span className="ltr-nums tabular-nums">{formatPrice(maxSaving)}</span> ر.س
               </span>
             )}
-            <span className="text-muted">أسعار مباشرة من {availableCount} من 4 متاجر</span>
+            {/* The denominator is derived, not typed: it read a literal "4" and
+                went stale the moment a fifth store was added. */}
+            <span className="text-muted">
+              أسعار مباشرة من <span className="ltr-nums">{availableCount}</span> من{" "}
+              <span className="ltr-nums">{STORE_IDS.length}</span> متاجر
+            </span>
           </>
         ) : (
           <span className="font-semibold text-muted">لم يتم جلب الأسعار بعد</span>
@@ -63,7 +68,7 @@ export function PriceComparison({
         layouts, because a second mobile-specific card is exactly how two
         renderings of one offer start disagreeing.
       */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
         {offers.map((offer) => {
           const isCheapest = bestOffer?.storeId === offer.storeId;
           return (

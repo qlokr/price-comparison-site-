@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: ResultsPageProps): Promise<Me
   return {
     title: query ? `${query} — مقارنة الأسعار` : "نتائج البحث",
     description: query
-      ? `قارن سعر ${query} في أمازون السعودية وجرير ونون وعلي إكسبريس.`
+      ? `قارن سعر ${query} في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس.`
       : undefined,
     robots: { index: false }, // search result pages should not be indexed
   };

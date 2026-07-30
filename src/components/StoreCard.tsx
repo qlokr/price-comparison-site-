@@ -1,3 +1,4 @@
+import { DiscountCodeNotice } from "./DiscountCodeNotice";
 import { PriceBlock } from "./PriceBlock";
 import { formatDelivery, formatPrice, formatRelativeTime, formatReviews } from "@/lib/format";
 import { isComparableOffer, isShowableOffer } from "@/lib/pricing";
@@ -169,6 +170,8 @@ export function StoreCard({ offer, query, productId, isCheapest, cheapestTotal, 
           </span>
         )}
       </div>
+
+      <DiscountCodeNotice storeId={offer.storeId} />
 
       <PriceBlock
         price={offer.price}

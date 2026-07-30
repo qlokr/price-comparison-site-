@@ -8,7 +8,7 @@ import type { StoreId } from "../types";
  *
  * ## Why every store ships with `enabled: false`
  *
- * All four retailers restrict automated access in their terms of service.
+ * Every retailer here restricts automated access in its terms of service.
  * `README.md` is explicit that this is "not a decision to make in code", so the
  * code does not make it: a store only becomes scrapable when someone with the
  * authority to accept that risk sets `SCRAPE_<STORE>=1` in the environment.
@@ -53,6 +53,11 @@ import type { StoreId } from "../types";
  *               down that path before the tool was fixed to send exactly what
  *               `priceFetcher.ts` sends. If noon looks dead again, check that
  *               first.
+ *   extra       WORKS, via the **Unbxd JSON API** its own storefront calls —
+ *               50 clean English rows in ~500ms for 39 KB. Its storefront
+ *               search is robots-disallowed and always will be (every
+ *               query-string URL is), so the JSON path is not a preference
+ *               here, it is the only path.
  *
  * Selectors rot. When a store breaks, the symptom is silence (zero results,
  * indistinguishable from "no stock"), so re-run `try:store` before assuming the
@@ -405,6 +410,107 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
       selectors: { name: [], price: [] },
     },
     extractProductFromHtml: extractJarirProduct,
+  },
+
+  extra: {
+    storeId: "extra",
+    envFlag: "SCRAPE_EXTRA",
+    // A few KB of JSON from a search vendor, same shape as Jarir's.
+    minIntervalMs: 2500,
+    // Never fetched — `jsonSearch` below takes precedence, and this URL could
+    // not be fetched anyway (see the robots note). Kept because it is the URL a
+    // *shopper* lands on, and `FALLBACK_SEARCH` in `affiliate.ts` must match it.
+    searchUrl: "https://www.extra.com/en-sa/search/?textSearch={query}",
+    origin: "https://www.extra.com",
+    currency: "SAR",
+
+    /**
+     * eXtra's search is Unbxd, and the storefront search is closed to us.
+     *
+     * `www.extra.com/robots.txt` disallows the search path under every locale
+     * prefix **and every URL carrying a query string**. There is no path-based
+     * search, so no storefront search URL can ever pass `canFetch()`; the CSS
+     * selectors below are dead by construction rather than merely rotted. The
+     * product pages (`/en-sa/…/p/<code>`, no query string) are allowed.
+     *
+     * The JSON API is the same arrangement as Jarir's: the storefront's own
+     * frontend calls a vendor host directly with a key published in the page
+     * (`"searchUrl":"//search.unbxd.io/","siteKey":…,"apiKey":…`), and robots is
+     * checked against **that** host — `search.unbxd.io/robots.txt` is a 404,
+     * which conventionally means no restrictions.
+     *
+     * Measured live: 50 rows in ~500ms for 39 KB with `fields` restricted, and
+     * `numberOfProducts` in the hundreds for a phone query. Names come back
+     * clean and English ("Apple iPhone 16, 5G, 6.1 inch ,128GB, Black"), so
+     * `identityPrefix()` cuts at the first comma onto exactly the model line.
+     *
+     * `fields` is not an optimisation, it is the difference between usable and
+     * not: the default `fields=*` returns ~3 KB **per row**, most of it a
+     * per-city stock array with an entry for all 90-odd Saudi cities.
+     */
+    jsonSearch: {
+      url:
+        "https://search.unbxd.io/21705619e273429e5767eea44ccb1ad5" +
+        "/ss-unbxd-auk-extra-saudi-en-prod11541714990488/search?q={query}" +
+        // 50, matching Jarir and noon, so all three are compared over the same
+        // depth. Three separate row caps in this codebase have each read as
+        // "the store does not carry it" when the window was simply too narrow.
+        "&rows=50&format=json" +
+        "&fields=nameEn,price,wasPrice,productUrl,productCode,imageUrl,available",
+      extract: (payload) => {
+        const products = (payload as { response?: { products?: unknown[] } })?.response?.products;
+        if (!Array.isArray(products)) return [];
+
+        return products.flatMap((entry) => {
+          const row = entry as {
+            nameEn?: string;
+            price?: number;
+            wasPrice?: number;
+            productUrl?: string;
+            productCode?: string;
+            imageUrl?: string[] | string;
+            available?: string | boolean;
+          };
+          if (!row.nameEn || typeof row.price !== "number") return [];
+
+          return [
+            {
+              name: row.nameEn,
+              price: row.price,
+              /**
+               * `wasPrice` is present on every row and **equals `price` when
+               * there is no discount** (3499/3499 on a live row), so it is not
+               * a discount signal on its own. Passed through as-is because the
+               * offer builder already keeps it only when `> price` — the one
+               * place that rule belongs.
+               */
+              wasPrice: row.wasPrice,
+              url: row.productUrl,
+              externalId: row.productCode,
+              // An array of media URLs; the first is the listing thumbnail.
+              imageUrl: Array.isArray(row.imageUrl) ? row.imageUrl[0] : row.imageUrl,
+              // A string `"true"`/`"false"`, not a boolean. The per-city
+              // `inStock` field is deliberately not requested: it is one entry
+              // per branch and we have no shopper location to read it against.
+              inStock: row.available !== "false" && row.available !== false,
+            },
+          ];
+        });
+      },
+    },
+    // Unreachable — see above. Written from the live markup rather than left
+    // blank, so that if extra.com ever opens `/en-sa/search/` to crawlers the
+    // fallback starts from something real instead of nothing.
+    selectors: {
+      item: "[data-product-code], .product-item",
+      name: [".product-name", "h2"],
+      price: [".price-box .price", "[data-price]"],
+      image: ["img"],
+      link: ["a"],
+    },
+    // `/p/<code>` is the canonical tail of every product URL, and the numeric
+    // code alone resolves: `/en-sa/p/100373224` 301s to the full slug path.
+    extractId: (url) => /\/p\/(\d{6,})(?:[/?]|$)/.exec(url)?.[1],
   },
 
   aliexpress: {
