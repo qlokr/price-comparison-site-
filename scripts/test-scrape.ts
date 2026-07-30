@@ -633,6 +633,58 @@ check(
   true,
 );
 
+/**
+ * A store abbreviating the capacity is not naming a different model.
+ *
+ * eXtra writes `2T SSD` where the catalogue writes `2TB`. `tb` is a known unit
+ * so `2TB` yields no suffix, but a bare `t` is not, so `2t` read as a model
+ * designator and the genuine console was rejected — handing the cell to a
+ * bundle at 3,399.
+ *
+ * The pair below is the whole reason this is anchored to the other side rather
+ * than fixed by adding `t` to `NUMERIC_UNITS`: `Xiaomi 14T` and `Xiaomi 14` are
+ * different phones, and the suffix is the only thing that says so.
+ */
+check(
+  "2T is the same capacity as 2TB",
+  isPlausibleMatch(
+    "Sony PlayStation 5 Pro 2TB",
+    "Sony, PlayStation 5 Pro, Console, with Wireless Controller, 2T SSD",
+    true,
+    "playstation",
+  ),
+  true,
+);
+check(
+  "...but 14T is still not 14",
+  isPlausibleMatch("Xiaomi 14 Pro 512GB", "Xiaomi 14T Pro 512GB Black"),
+  false,
+);
+check(
+  "...and the reverse direction holds too",
+  isPlausibleMatch("Xiaomi 14T Pro 512GB", "Xiaomi 14 Pro 512GB Black"),
+  false,
+);
+check(
+  "a short unit with no matching capacity resolves nothing",
+  isPlausibleMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro, Console, 4T SSD"),
+  false,
+);
+// The Arabic half. `modelSuffixes` matches `[a-z]`, so an Arabic title yields
+// no suffix at all and the abbreviation cannot arise — «2 تيرا» goes straight
+// through `CAPACITY_UNITS`. Pinned so a future short-unit table cannot ship
+// Latin-only and be believed green.
+check(
+  "«2 تيرا» is the same capacity as 2TB",
+  isPlausibleMatch("Sony PlayStation 5 Pro 2TB", "سوني بلايستيشن 5 برو كونسول 2 تيرا", true, "playstation"),
+  true,
+);
+check(
+  "...and «4 تيرا» still conflicts with a 2TB query",
+  isPlausibleMatch("Sony PlayStation 5 Pro 2TB", "سوني بلايستيشن 5 برو كونسول 4 تيرا", true, "playstation"),
+  false,
+);
+
 // --- wrong-model matches that cheapest-selection exposed --------------------
 // All three shipped real, wrong prices before being caught, and none was
 // visible while the *first* match won — only when the cheapest one did.

@@ -1070,6 +1070,22 @@ const CAPACITY_UNITS: Record<string, string> = {
   جيجا: "gb",
   قيقابايت: "gb",
   tb: "tb",
+  /**
+   * `t` is deliberately **not** here, and neither is `g`.
+   *
+   * Reading a bare `t` as a capacity unit globally makes `Xiaomi 14T Pro` claim
+   * a 14TB capacity, which strips `14` and `t` out of the query's identity
+   * tokens — `no-identity` then has nothing left to require and a
+   * `Fit Pro – True Wireless Earbuds` row answers the phone. One assertion
+   * already in this file caught it.
+   *
+   * `g` fails the same way one step earlier: 24 catalogue phones carry a `5G`,
+   * which would become a "5GB" capacity and stop each of them matching any
+   * listing that omits the 5G — the `networkTokenIndexes` defect replayed.
+   *
+   * The short forms are resolved in `isCapacityNotation` instead, against the
+   * capacity the *other* side states, where they cannot invent an identity.
+   */
   تيرابايت: "tb",
   تيرا: "tb",
   mb: "mb",

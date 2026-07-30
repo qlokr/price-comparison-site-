@@ -861,6 +861,21 @@ export function explainMatch(
   // Candidate carries a suffix we never asked for: 16e answering "16".
   for (const suffix of candidateSuffixes) {
     const bare = suffix.replace(/[a-z]+$/, "");
+    // A short-form capacity is not a model designator. Same size as the query
+    // asked for: not a suffix at all. A *different* size in the same unit is a
+    // capacity conflict the store's abbreviation would otherwise hide — `4T`
+    // answering a `2TB` query, which no rule below reaches because the query
+    // never mentions a bare "4".
+    const asCapacity = capacityNotationOf(suffix);
+    if (asCapacity && queryCapacities.has(asCapacity)) continue;
+    if (asCapacity) {
+      const unit = asCapacity.replace(/^\d+/, "");
+      const rival = [...queryCapacities].find((c) => c.endsWith(unit));
+      if (rival) return `capacity: listing has ${asCapacity}, query wants ${rival}`;
+      // No capacity in that unit on the query side means the short form was
+      // never an abbreviation — `14T` against a 512GB query is a model name,
+      // so it falls through and stays a suffix.
+    }
     if (!querySuffixes.has(suffix) && queryTokensRaw.includes(bare))
       return `model-suffix: listing is "${suffix}", query asked for "${bare}"`;
   }
@@ -869,6 +884,8 @@ export function explainMatch(
   // directions are needed, or the cheaper base model answers every "e" query.
   for (const suffix of querySuffixes) {
     const bare = suffix.replace(/[a-z]+$/, "");
+    const asCapacity = capacityNotationOf(suffix);
+    if (asCapacity && candidateCapacities.has(asCapacity)) continue;
     if (!candidateSuffixes.has(suffix) && candidateSet.has(bare))
       return `model-suffix: query asked for "${suffix}", listing is plain "${bare}"`;
   }
@@ -1711,6 +1728,52 @@ const HTML_CANDIDATE_LIMIT = 12;
 function priceSanityFloorRatio(): number {
   const parsed = Number(process.env.PRICE_SANITY_FLOOR_RATIO ?? 0.25);
   return Number.isFinite(parsed) && parsed > 0 && parsed < 1 ? parsed : 0.25;
+}
+
+/**
+ * Short capacity notations, and the long form each abbreviates.
+ *
+ * eXtra writes the console's storage as `2T SSD` where the catalogue writes
+ * `2TB`. `tb` is in `NUMERIC_UNITS` so `2TB` yields no suffix, but a bare `t`
+ * is not, so `modelSuffixes` read `2t` as a model designator and rejected the
+ * genuine `Sony, PlayStation 5 Pro, Console, with Wireless Controller, 2T SSD`
+ * — leaving a **bundle** at 3,399 to win the cell.
+ *
+ * `g` is listed for the same shape even though `NUMERIC_UNITS` already holds
+ * it, so `512G` never becomes a suffix: keeping the pair together is what makes
+ * the rule a notation table rather than a patch for one letter.
+ */
+const SHORT_CAPACITY_UNITS: Record<string, string> = { t: "tb", g: "gb" };
+
+/**
+ * Is this "suffix" just the other side's capacity, written short?
+ *
+ * **Anchored to the other side on purpose.** Adding `t` to `NUMERIC_UNITS`
+ * would fix eXtra and break `Xiaomi 14T Pro`, which is a genuinely different
+ * phone from a `Xiaomi 14` — the catalogue ships both, and the suffix is the
+ * only thing separating them. Reading `2T` as a capacity *globally* has the
+ * same problem one level down: `14T` would claim a 14TB capacity.
+ *
+ * So the abbreviation is only resolved when the other side states that exact
+ * capacity in long form. `2t` against a query saying `2TB` is one storage size
+ * written two ways; `14t` against a query saying `512GB` is a model name, and
+ * stays one. The rule can only ever *resolve* a conflict, never invent one.
+ *
+ * The Arabic side needs nothing here: `modelSuffixes` matches `[a-z]`, so an
+ * Arabic title yields no suffix at all, and «2 تيرا» already extracts as `2tb`
+ * through `CAPACITY_UNITS`. Asserted in both scripts all the same.
+ *
+ * Audited and deliberately **not** shipped: adding `g: "gb"` to
+ * `CAPACITY_UNITS`, which would let `512G` state a capacity instead of staying
+ * silent. 24 catalogue phones carry a `5G`, so every one of them would claim a
+ * "5GB" capacity and a listing omitting the 5G would stop matching its own
+ * product — the `networkTokenIndexes` defect, replayed. Silence on `512G` is
+ * the cheaper error.
+ */
+function capacityNotationOf(suffix: string): string | null {
+  const parts = /^(\d+)([a-z]+)$/.exec(suffix);
+  const long = parts && SHORT_CAPACITY_UNITS[parts[2]];
+  return long ? `${parts![1]}${long}` : null;
 }
 
 /**
