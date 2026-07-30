@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ChipRow } from "@/components/ChipRow";
 import { RecentSearches } from "@/components/RecentSearches";
 import { SearchBar } from "@/components/SearchBar";
 import { getTrending } from "@/lib/data-source";
@@ -98,24 +99,21 @@ export default function HomePage() {
  * shape when the strip has nothing to say.
  */
 async function PopularStrip() {
-  const chips = await trendingChips(8);
+  const chips = await trendingChips(10);
   if (chips.length === 0) return null;
 
   return (
     <div className="mt-5">
       <h2 className="text-xs font-bold text-muted">الأكثر بحثاً</h2>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {chips.map(({ term }) => (
-          <li key={term}>
-            <Link
-              href={`/results/${encodeURIComponent(term)}`}
-              className="flex min-h-9 items-center rounded-full border px-3.5 text-sm font-medium transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-ink-800"
-            >
-              <bdi>{term}</bdi>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-2">
+        <ChipRow
+          label="الأكثر بحثاً"
+          items={chips.map(({ term }) => ({
+            term,
+            href: `/results/${encodeURIComponent(term)}`,
+          }))}
+        />
+      </div>
     </div>
   );
 }
@@ -172,15 +170,30 @@ async function Trending() {
   );
 }
 
+/**
+ * The trending grid's placeholder, sized to the card it is replaced by.
+ *
+ * Measured before this: the skeleton was **158px** and the real card **230px**,
+ * so every row of the grid jumped 72px when the data arrived — the whole of the
+ * home page's layout shift. The boxes below mirror the real card's structure
+ * (thumbnail, type, two clamped title lines, then the price block pinned to the
+ * bottom) rather than approximating the total with a min-height, so the two
+ * stay matched when the card changes.
+ */
 function TrendingSkeleton() {
   return (
     <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: 8 }).map((_, index) => (
-        <li key={index} className="space-y-2 rounded-2xl border surface p-3.5">
+        <li key={index} className="flex h-full flex-col rounded-2xl border surface p-3.5">
           <div className="skeleton h-14 w-14 rounded-xl" />
-          <div className="skeleton h-3 w-16 rounded-full" />
-          <div className="skeleton h-4 w-full rounded-full" />
-          <div className="skeleton h-5 w-24 rounded-full" />
+          <div className="skeleton mt-2.5 h-3 w-16 rounded-full" />
+          <div className="skeleton mt-1.5 h-4 w-full rounded-full" />
+          <div className="skeleton mt-1.5 h-4 w-2/3 rounded-full" />
+          <div className="mt-auto pt-3">
+            <div className="skeleton h-3 w-12 rounded-full" />
+            <div className="skeleton mt-1.5 h-6 w-24 rounded-full" />
+            <div className="skeleton mt-1.5 h-5 w-28 rounded-full" />
+          </div>
         </li>
       ))}
     </ul>

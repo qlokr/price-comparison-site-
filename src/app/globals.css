@@ -264,3 +264,91 @@ h3 {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/**
+ * The chip row: snap, and a fade that says "there is more this way".
+ *
+ * `proximity` rather than `mandatory`. Chips are ~90-160px in a 390px viewport,
+ * so mandatory snapping fights a flick that was meant to travel several chips
+ * and can leave a thumb unable to stop where it wants. Proximity tidies up a
+ * scroll that already ended near a chip and otherwise keeps out of the way.
+ *
+ * The fade is a `mask-image`, not an overlay gradient. An overlay has to know
+ * the colour behind it, which here is `--bg` on the home page and
+ * `--surface-raised` inside a card, and would need re-stating for dark mode;
+ * a mask fades to transparent whatever is behind it and is correct in both
+ * themes for free.
+ *
+ * Applied per edge, only when that edge actually has content past it, so a row
+ * that fits shows no fade at all. `mask-composite` intersects the two so a row
+ * scrolled to the middle fades at both ends.
+ */
+.chip-row {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.125rem;
+}
+
+/* `to right`/`to left` are physical, so each edge is stated per direction. */
+[dir="rtl"] .chip-row-fade-start {
+  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem);
+}
+[dir="rtl"] .chip-row-fade-end {
+  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem);
+}
+[dir="ltr"] .chip-row-fade-start {
+  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem);
+}
+[dir="ltr"] .chip-row-fade-end {
+  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem);
+}
+.chip-row-fade-start.chip-row-fade-end {
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+[dir="rtl"] .chip-row-fade-start.chip-row-fade-end {
+  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem),
+    linear-gradient(to right, transparent 0, #000 2.5rem);
+}
+[dir="ltr"] .chip-row-fade-start.chip-row-fade-end {
+  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem),
+    linear-gradient(to left, transparent 0, #000 2.5rem);
+}
+
+/**
+ * Reduced motion: snapping becomes instant.
+ *
+ * The global `reduce` block above already forces `scroll-behavior: auto`, which
+ * covers the arrow buttons' smooth scroll. Snap is the other half — a snap
+ * animation is still motion the user did not ask for.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .chip-row {
+    scroll-snap-type: none;
+  }
+}
+
+/**
+ * The pressed state, defined once for everything clickable.
+ *
+ * An audit of every interactive element found hover on all of them, focus
+ * handled globally by the `:focus-visible` rule above, `disabled` on the two
+ * buttons that can be disabled — and **no pressed state anywhere**. On a touch
+ * device hover does not exist, so a tap on a chip, a card or a store button
+ * gave no acknowledgement at all until the next page painted.
+ *
+ * One rule rather than an `active:` utility on ~20 call sites: a per-caller
+ * token is one omission away from an element that feels dead, which is the
+ * inconsistency this is meant to remove.
+ *
+ * `scale` as its own property, not `transform: scale()`. The scroller's arrows
+ * are centred with `-translate-y-1/2`, and a `transform` here would replace
+ * that and make them jump on press; the independent property composes instead.
+ *
+ * Excluded: anything disabled, and the search field's own submit while busy.
+ * `transition-colors` on most of these does not cover `scale`, so the press
+ * lands instantly — which is what immediate feedback should do.
+ */
+a:active,
+button:not(:disabled):active {
+  scale: 0.985;
+}

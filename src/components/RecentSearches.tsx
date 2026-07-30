@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { ChipRow } from "./ChipRow";
 import { readRecentSearches, resultsHref } from "./SearchBar";
 
 /**
@@ -31,19 +31,13 @@ export function RecentSearches() {
   return (
     <div className="settle mt-5">
       <h2 className="text-xs font-bold text-muted">آخر عمليات البحث</h2>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {terms.map((term) => (
-          <li key={term}>
-            <Link
-              href={resultsHref(term)}
-              className="flex min-h-9 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3.5 text-sm font-semibold text-brand-800 transition hover:border-brand-400 dark:border-ink-700 dark:bg-ink-800 dark:text-brand-200"
-            >
-              <ClockIcon />
-              <bdi>{term}</bdi>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-2">
+        <ChipRow
+          label="آخر عمليات البحث"
+          icon={<ClockIcon />}
+          items={terms.map((term) => ({ term, href: resultsHref(term) }))}
+        />
+      </div>
     </div>
   );
 }
