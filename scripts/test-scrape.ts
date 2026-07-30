@@ -840,6 +840,63 @@ check(
     isPlausibleMatch("Sony Alpha a7 IV Body", "Sony Alpha a7 Camera Body Black"),
     true,
   );
+  /**
+   * A body-only query is not answered by a kit.
+   *
+   * Jarir quoted `Canon EOS R6 Mark II Body` at **13,749 SAR** from a listing
+   * for the same camera *with a 24-105mm lens* — several thousand riyals of
+   * glass, priced as the body. Every other rule agreed, because the two names
+   * describe the same camera.
+   *
+   * The `Interchangeable Lens Camera Body Only` assertion above is the guard
+   * that keeps this narrow, and it was already in the file: a listing naming
+   * both words is describing a body, not selling a kit.
+   */
+  check(
+    "a lens kit does not answer a body-only query",
+    isPlausibleMatch(
+      "Canon EOS R6 Mark II Body",
+      "Canon EOS R6II Mirrorless Camera, 24.2 MP, with 24 - 105 mm Lens, Wi-Fi/Bluetooth, 4K/60fps",
+    ),
+    false,
+  );
+  check(
+    "...and it names the rule",
+    explainMatch(
+      "Canon EOS R6 Mark II Body",
+      "Canon EOS R6II Mirrorless Camera, 24.2 MP, with 24 - 105 mm Lens, Wi-Fi/Bluetooth, 4K/60fps",
+      true,
+      "eos",
+    ),
+    "body-only: listing states a lens, query asked for the body",
+  );
+  // The Arabic half, written alongside rather than after: the catalogue spells
+  // this product «كانون اي او اس ار 6 مارك 2 بودي», and «عدسة» is how every
+  // Arabic store writes a lens. An English-only vocabulary has shipped green
+  // four times in this project and failed in Arabic every time.
+  check(
+    "...in Arabic too — «عدسة» against a «بودي» query",
+    isPlausibleMatch(
+      "كانون اي او اس ار 6 مارك 2 بودي",
+      "كاميرا كانون EOS R6 مارك 2 مع عدسة 24-105 ملم",
+    ),
+    false,
+  );
+  check(
+    "...while an Arabic body-only listing still matches",
+    isPlausibleMatch("كانون اي او اس ار 6 مارك 2 بودي", "كاميرا كانون EOS R6 مارك 2 بودي فقط"),
+    true,
+  );
+  // The trigger is the *query* saying body. A kit query names none, so the rule
+  // stays silent and the catalogue's four kit products keep reaching their rows.
+  check(
+    "a kit query still reaches a lens listing",
+    isPlausibleMatch(
+      "Canon EOS R50 + 18-45mm Kit",
+      "Canon EOS R50 Mirrorless Camera with RF-S 18-45mm Lens, Black",
+    ),
+    true,
+  );
   // Single letters stay out: they are designators far more often than numbers.
   check(
     "Series X is not roman ten",

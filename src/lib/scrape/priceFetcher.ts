@@ -1245,6 +1245,44 @@ export function explainMatch(
   }
 
   /**
+   * A body-only query is not answered by a kit.
+   *
+   * Jarir answered `Canon EOS R6 Mark II Body` with `Canon EOS R6II Mirrorless
+   * Camera, 24.2 MP, **with 24 - 105 mm Lens**, Wi-Fi/Bluetooth, 4K/60fps` at
+   * **13,749 SAR** — the same camera plus a lens costing several thousand more,
+   * quoted as the price of the body. Every rule agreed, because the two names
+   * describe the same camera; the only difference is what is in the box.
+   *
+   * This is the one bundle in the four measured that a *deterministic* rule can
+   * reach, and it is not a bundle rule — it is an ordinary stated-attribute
+   * conflict of the shape the rest of this function is built from. See
+   * `npm run diag:bundles` for the three general detectors that were measured
+   * and rejected, and the commit message for why.
+   *
+   * Three narrowings, each load-bearing:
+   *
+   * - **Fires only when the query says `body`.** A phone listing advertises a
+   *   "triple lens camera" and a *kit* query (`Canon EOS R50 + 18-45mm Kit`)
+   *   names no body, so both stay silent. The catalogue splits its cameras
+   *   exactly this way, so the trigger is catalogue text, not a guess.
+   * - **A listing that also says `body` is describing one**, whatever it says
+   *   it does not include — `Body Only, No Lens Included` must still match.
+   * - **Read from the whole title, not `identityTokens`.** Jarir puts the lens
+   *   two commas in, which is precisely the half of this defect the identity
+   *   prefix makes invisible. Safe here where it would not be for a qualifier:
+   *   `lens` names a component of the sale, not marketing adjective.
+   *
+   * Measured: 0 false positives across 19 hand-labelled in-box titles — five of
+   * them adversarial camera cases — and across all 180 (product x row) pairs the
+   * matcher accepts in `tmp/captures/`.
+   */
+  if (matchesToken("body", new Set(queryTokensRaw), normalize(queryText))) {
+    const saysLens = matchesToken("lens", candidateSet, candidate);
+    const saysBody = matchesToken("body", candidateSet, candidate);
+    if (saysLens && !saysBody) return "body-only: listing states a lens, query asked for the body";
+  }
+
+  /**
    * The same comparison, on words — `wordSlots` derives its heads from the
    * catalogue, so it reaches the line names no hand-written table can hold.
    *

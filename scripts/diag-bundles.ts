@@ -67,6 +67,44 @@ function candidateC(query: string, title: string): boolean {
   return tokenizeForMatch(identityPrefix(title)).some((t) => BUNDLE_WORDS.has(t) && !vocab.has(t));
 }
 
+/**
+ * D: a literal `+` joining the product to N+ tokens the query never named.
+ *
+ * Narrower than A because `+` is not a word a title uses conversationally —
+ * `with` and `and` join a product to its own contents ("Console, with Wireless
+ * Controller"), `+` joins two things being sold together. The catalogue itself
+ * writes kits that way (`Sony Alpha a7C II + 28-60mm Kit`), which is the case
+ * that has to stay covered: for a kit *query* those tokens are all covered.
+ *
+ * Read from the raw title, because `tokenizeForMatch` drops the `+` entirely
+ * and `spellOutPlus` would turn `S25+` into a word.
+ */
+function candidateD(query: string, title: string, threshold: number): boolean {
+  const at = title.indexOf("+");
+  // `S25+ 256GB` is a model name, not a joiner — the mark must stand alone.
+  if (at <= 0 || /\S/.test(title[at - 1] ?? "") || /\S/.test(title[at + 1] ?? "")) return false;
+  const vocab = queryVocabulary(query);
+  return tokenizeForMatch(title.slice(at + 1)).filter((t) => !vocab.has(t)).length >= threshold;
+}
+
+/**
+ * E: a body-only query against a listing that names a lens and never says body.
+ *
+ * Fires only when the **query** says `body`, which is the whole narrowing: a
+ * phone listing is free to advertise a "triple lens camera", and a kit query
+ * (`Canon EOS R50 + 18-45mm Kit`) says no body so the rule stays silent for it.
+ */
+function candidateE(query: string, title: string): boolean {
+  if (!queryVocabulary(query).has("body")) return false;
+  // The whole title, not the identity prefix: Jarir puts the lens two commas
+  // in (`…Mirrorless Camera, 24.2 MP, with 24 - 105 mm Lens`), which is the
+  // half of this defect the prefix makes invisible.
+  const all = tokenizeForMatch(title);
+  // A listing that also calls itself a body is describing one, whatever it
+  // says it does not include ("Body Only, No Lens").
+  return all.includes("lens") && !all.includes("body");
+}
+
 const CANDIDATES: Array<[string, (q: string, t: string) => boolean]> = [
   ["A(>=2 uncovered)", (q, t) => candidateA(q, t, 2)],
   ["A(>=3 uncovered)", (q, t) => candidateA(q, t, 3)],
@@ -74,6 +112,11 @@ const CANDIDATES: Array<[string, (q: string, t: string) => boolean]> = [
   ["B(second class)", candidateB],
   ["C(bundle word)", candidateC],
   ["B and A>=3", (q, t) => candidateB(q, t) && candidateA(q, t, 3)],
+  ["D(+ joiner >=2)", (q, t) => candidateD(q, t, 2)],
+  ["E(unasked lens)", candidateE],
+  ["D(+ joiner >=3)", (q, t) => candidateD(q, t, 3)],
+  ["D(+ joiner >=4)", (q, t) => candidateD(q, t, 4)],
+  ["D>=3 or E", (q, t) => candidateD(q, t, 3) || candidateE(q, t)],
 ];
 
 /** Hand-labelled: the four real defects, plus the Arabic form of the first. */
@@ -101,6 +144,14 @@ const IN_BOX: Array<[string, string]> = [
   ["HyperX Cloud III Wireless Headset", "سماعة هايبر اكس كلاود 3 لاسلكية مع ميكروفون قابل للفصل"],
   ["Logitech MX Master 3S Wireless Mouse", "LOGITECH MX Master 3s Wireless Mouse, Graphite"],
   ["Apple AirPods Pro 2 (USB-C)", "Apple AirPods Pro 2 with MagSafe Charging Case (USB-C)"],
+  // The kit half of the camera catalogue: a kit query must still reach a kit
+  // listing, however the store words the lens.
+  ["Canon EOS R50 + 18-45mm Kit", "Canon EOS R50 Mirrorless Camera with RF-S 18-45mm Lens, Black"],
+  ["Sony Alpha a7C II + 28-60mm Kit", "Sony Alpha a7C II Camera + 28-60mm Lens"],
+  ["Sony ZV-E10 II + 16-50mm Kit", "كاميرا سوني ZV-E10 II مع عدسة 16-50 ملم"],
+  // A body listing that spells out what it does not include.
+  ["Canon EOS R6 Mark II Body", "Canon EOS R6 Mark II Mirrorless Camera Body Only, No Lens Included"],
+  ["Sony Alpha a7 IV Body", "Sony Alpha 7 IV Full-Frame Camera Body (Lens Not Included)"],
 ];
 
 // ---- population ------------------------------------------------------------
@@ -129,7 +180,7 @@ for (const name of files) {
 }
 
 console.log(`population: ${pairs.length} (product × row) pairs the matcher accepts, ${files.length} captures\n`);
-console.log("candidate           bundles(5)   in-box FPs(14)   population flagged");
+console.log("candidate           bundles(5)   in-box FPs(19)   population flagged");
 for (const [name, fn] of CANDIDATES) {
   const caught = BUNDLES.filter(([q, t]) => fn(q, t)).length;
   const fps = IN_BOX.filter(([q, t]) => fn(q, t));

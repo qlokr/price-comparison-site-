@@ -264,6 +264,16 @@ const TRANSLITERATIONS: Record<string, string[]> = {
   fridge: ["ثلاجه"],
   washer: ["غساله"],
   oven: ["فرن"],
+  /**
+   * The body/lens pair, for `explainMatch`'s body-only rule.
+   *
+   * The catalogue already spells the distinction out — `Canon EOS R6 Mark II
+   * Body` against `Canon EOS R50 + 18-45mm Kit` — and writes the Arabic side
+   * «بودي», so both forms are real catalogue text rather than a guess. «عدسة»
+   * normalises to «عدسه».
+   */
+  body: ["بودي", "هيكل"],
+  lens: ["عدسه", "عدسات"],
   // Product-type words used by the type group in PRODUCT_LINE_GROUPS.
   card: ["كرت"],
   vacuum: ["مكنسه"],
