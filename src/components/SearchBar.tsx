@@ -175,7 +175,7 @@ export function SearchBar({ initialQuery = "", size = "compact", autoFocus }: Se
             hero ? "min-h-12 px-7 text-base" : "min-h-9 px-4 text-sm"
           }`}
         >
-          {isPending ? "جاري البحث..." : "بحث"}
+          {isPending ? "جارٍ البحث…" : "بحث"}
         </button>
       </form>
 

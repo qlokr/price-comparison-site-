@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PRODUCTS } from "@/lib/products";
 import { STORE_LIST } from "@/lib/stores";
 
 export const metadata: Metadata = {
   title: "كيف يعمل الموقع",
-  description: "من أين تأتي الأسعار، كيف نرتب العروض، وإفصاح التسويق بالعمولة.",
+  description: "مصدر الأسعار، وكيف تُحدَّد علامة السعر الأرخص، وإفصاح التسويق بالعمولة.",
 };
-
-const DEVICE_COUNT = PRODUCTS.filter((product) => product.family === "device").length;
 
 export default function AboutPage() {
   return (
@@ -45,25 +42,20 @@ export default function AboutPage() {
         <section className="rounded-2xl border surface p-5">
           <h2 className="text-base font-bold">من أين تأتي الأسعار؟</h2>
           <p className="mt-2 text-muted">
-            هذه نسخة تجريبية تعمل على قائمة مُعدّة مسبقاً تضم{" "}
-            <span className="ltr-nums font-bold text-[var(--text)]">{DEVICE_COUNT}</span> منتجاً.
-            الأسعار استرشادية وتحاكي فروق الأسعار الحقيقية بين المتاجر (فرق يتراوح بين 10% و30%)،
-            لكنها ليست أسعاراً مباشرة من المتاجر.
+            من صفحات المتاجر نفسها. يظهر السعر عندما يعيده المتجر فعلياً، وإن لم يُجلب بعد تبقى
+            الخانة فارغة — لا نعرض أسعاراً تقديرية.
           </p>
           <p className="mt-2 text-muted">
-            لا يوفر أي من المتاجر الأربعة واجهة برمجية عامة لمقارنة الأسعار، لذا فإن الأسعار
-            المباشرة تتطلب اتفاقية تسويق بالعمولة رسمية مع كل متجر. أزرار الشراء حقيقية وتنقلك
-            إلى صفحة المنتج في المتجر لتشاهد السعر الفعلي قبل الشراء.
+            السعر النهائي هو المعروض في صفحة المنتج لدى المتجر، وزر الشراء ينقلك إليها مباشرة.
           </p>
         </section>
 
         <section className="rounded-2xl border surface p-5">
           <h2 className="text-base font-bold">كيف نحدد «السعر الأرخص»؟</h2>
           <p className="mt-2 text-muted">
-            نرتب العروض حسب <strong className="text-[var(--text)]">السعر + رسوم التوصيل</strong>،
-            وليس السعر المعروض وحده. منتج رخيص برسوم توصيل مرتفعة قد يكون أغلى فعلياً من منتج
-            أعلى سعراً بتوصيل مجاني. المتاجر التي نفدت كميتها تبقى ظاهرة لكنها لا تحصل على علامة
-            «السعر الأرخص».
+            العلامة تذهب إلى أرخص عرض متوفر بالمواصفات المطلوبة تماماً. العروض بسعة مختلفة أو
+            بحالة مجددة تبقى ظاهرة، لكنها لا تدخل المقارنة ولا تحصل على العلامة — وكذلك ما نفدت
+            كميته.
           </p>
         </section>
 

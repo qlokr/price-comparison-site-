@@ -15,9 +15,9 @@ export function EmptyState({ query }: { query: string }) {
         </svg>
       </div>
 
-      <h2 className="mt-4 text-lg font-bold">لم نجد نتائج تطابق بحثك</h2>
+      <h2 className="mt-4 text-lg font-bold">لا توجد نتائج مطابقة</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-        لا يوجد منتج باسم «<bdi>{query}</bdi>» في قائمتنا. جرّب كلمة أقصر، أو اكتب اسم الماركة فقط.
+        جرّب كلمة أقصر، أو اسم الماركة وحده.
       </p>
 
       {/*
@@ -30,7 +30,7 @@ export function EmptyState({ query }: { query: string }) {
         cards use, pointed at each store's own search.
       */}
       <div className="mt-6">
-        <p className="text-xs font-bold text-muted">ابحث عن «<bdi>{query}</bdi>» مباشرة في المتاجر:</p>
+        <p className="text-xs font-bold text-muted">ابحث عن «<bdi>{query}</bdi>» في المتاجر:</p>
         <ul className="mt-2 flex flex-wrap justify-center gap-2">
           {STORE_LIST.map((store) => (
             <li key={store.id}>
@@ -55,7 +55,7 @@ export function EmptyState({ query }: { query: string }) {
       </div>
 
       <div className="mt-6">
-        <p className="text-xs font-bold text-muted">أو جرّب البحث عن:</p>
+        <p className="text-xs font-bold text-muted">أو ابحث عن:</p>
         <ul className="mt-2 flex flex-wrap justify-center gap-2">
           {IDEAS.map((idea) => (
             <li key={idea}>

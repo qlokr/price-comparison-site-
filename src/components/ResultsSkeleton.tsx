@@ -2,7 +2,7 @@
 export function ResultsSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-5" aria-busy="true" aria-live="polite">
-      <span className="sr-only">جاري البحث...</span>
+      <span className="sr-only">جارٍ البحث…</span>
       {Array.from({ length: count }).map((_, index) => (
         <div key={index} className="overflow-hidden rounded-3xl border surface">
           <div className="flex flex-col gap-4 border-b p-5 sm:flex-row sm:items-center">

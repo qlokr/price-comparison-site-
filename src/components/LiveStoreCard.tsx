@@ -79,7 +79,7 @@ const REASON_TEXT: Record<FetchFailureReason, string> = {
   cancelled: "تم إيقاف الطلب",
   // AliExpress is filled by a background lane, minutes apart — never while the
   // shopper waits. The wording promises a later answer rather than this one.
-  "lane-queued": "جاري التحقق من علي إكسبريس",
+  "lane-queued": "جارٍ التحقق من علي إكسبريس",
   "lane-unavailable": "غير متوفر حالياً",
 };
 
@@ -128,7 +128,7 @@ export function LiveStoreCard({
       <div className="flex h-full flex-col rounded-2xl border border-dashed bg-[var(--surface-muted)] p-3.5">
         {badge}
         <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-          <span className="text-sm font-semibold text-muted">لا يوجد سعر</span>
+          <span className="text-sm font-semibold text-muted">لا يتوفر سعر</span>
           <span className="mt-1 text-xs text-muted">
             {(reason && REASON_TEXT[reason]) ?? "غير متاح"}
           </span>

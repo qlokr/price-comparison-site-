@@ -57,7 +57,7 @@ export function OfferNotes({
           probably right, so it is shown; it just cannot be the headline. */}
       {confidence === "medium" && <p className={note}>تطابق محتمل</p>}
       {condition === "refurbished" && (
-        <p className={note}>مجدد — ليس جهازاً جديداً</p>
+        <p className={note}>مجدد — ليس جديداً</p>
       )}
       {exactVariant === false && (
         <p className={note}>
@@ -65,7 +65,7 @@ export function OfferNotes({
           {variantCapacity && <span className="ltr-nums">{variantCapacity}</span>}
         </p>
       )}
-      {inStock === false && <p className={note}>نفدت الكمية حالياً</p>}
+      {inStock === false && <p className={note}>نفدت الكمية</p>}
     </>
   );
 }
@@ -98,7 +98,7 @@ export function UnconfirmedCard({
         <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">
           لم نتمكن من تأكيد المنتج
         </span>
-        <span className="mt-1 text-xs text-muted">النتيجة لا تطابق المواصفات بثقة كافية</span>
+        <span className="mt-1 text-xs text-muted">النتيجة لا تطابق المواصفات بدقة كافية</span>
       </div>
       <a
         href={buildGoHref({ storeId, query })}
@@ -134,9 +134,9 @@ export function StoreCard({ offer, query, productId, isCheapest, cheapestTotal, 
             has asked would be an invented fact. `checked` is the cache telling
             us which it is. */}
         <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-          <span className="text-sm font-semibold text-muted">لا يوجد سعر</span>
+          <span className="text-sm font-semibold text-muted">لا يتوفر سعر</span>
           <span className="mt-1 text-xs text-muted">
-            {offer.checked ? "غير متوفر في هذا المتجر" : "لم يتم جلب السعر بعد"}
+            {offer.checked ? "المتجر لا يعرض هذا المنتج" : "لم يُجلب السعر بعد"}
           </span>
         </div>
         <a

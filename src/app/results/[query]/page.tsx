@@ -4,7 +4,6 @@ import { Suspense } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { FilterPanel } from "@/components/FilterPanel";
-import { MockDataNotice } from "@/components/MockDataNotice";
 import { PriceFreshnessNotice } from "@/components/PriceFreshnessNotice";
 import { enabledScrapeStores } from "@/lib/scrape/storeSelectors";
 import { ProductCard } from "@/components/ProductCard";
@@ -54,7 +53,7 @@ export async function generateMetadata({ params }: ResultsPageProps): Promise<Me
   return {
     title: query ? `${query} — مقارنة الأسعار` : "نتائج البحث",
     description: query
-      ? `قارن سعر ${query} في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس.`
+      ? `سعر ${query} في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس، جنباً إلى جنب.`
       : undefined,
     robots: { index: false }, // search result pages should not be indexed
   };
@@ -79,10 +78,6 @@ export default async function ResultsPage({ params, searchParams }: ResultsPageP
         <Link href="/" className="text-xs font-semibold text-brand-600 hover:underline">
           ← الصفحة الرئيسية
         </Link>
-      </div>
-
-      <div className="mt-4">
-        <MockDataNotice />
       </div>
 
       {enabledScrapeStores().length > 0 && (

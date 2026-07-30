@@ -19,8 +19,7 @@ export default function ResultsError({
       <div className="rounded-3xl border surface px-6 py-12">
         <h1 className="text-lg font-bold">تعذّر عرض النتائج</h1>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
-          حدث خطأ غير متوقع أثناء جلب الأسعار. جرّب مرة أخرى، وإن تكرر الخطأ عد إلى الصفحة
-          الرئيسية.
+          تعذّر إكمال الطلب. أعد المحاولة، أو عد إلى الصفحة الرئيسية.
         </p>
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">

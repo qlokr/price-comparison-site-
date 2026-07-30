@@ -208,7 +208,7 @@ export function PriceSection({
         setState({
           status: "error",
           message: rateLimited
-            ? "طلبات كثيرة جداً. انتظر بضع ثوانٍ ثم حاول مرة أخرى."
+            ? "طلبات كثيرة. أعد المحاولة بعد ثوانٍ."
             : "تعذّر جلب الأسعار المباشرة.",
         });
       }
@@ -308,7 +308,7 @@ export function PriceSection({
       <div className="space-y-3" ref={cardRef}>
         <div className="flex items-center gap-2 text-xs text-muted">
           <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-          جارٍ جلب الأسعار من المتاجر…
+          جارٍ جلب الأسعار…
         </div>
         {/* The spread's box, reserved while loading so the grid does not move
             down when the second store answers and the track appears. */}
@@ -456,8 +456,8 @@ export function PriceSection({
           </div>
 
           <p className="text-[11px] text-muted">
-            الأسعار أعلاه مأخوذة من صفحات البحث في المتاجر وقد تختلف عن صفحة المنتج. السعر
-            النهائي هو المعروض في المتجر عند الشراء.
+            الأسعار من صفحات بحث المتاجر وقد تختلف عن صفحة المنتج. السعر النهائي هو المعروض
+            في المتجر عند الشراء.
           </p>
         </>
       ) : (
@@ -490,7 +490,7 @@ export function PriceSection({
 
         {state.status === "ready" && state.successCount === 0 && (
           <span className="text-xs text-amber-700 dark:text-amber-300">
-            لم يتم العثور على أسعار مباشرة — الأسعار المعروضة استرشادية.
+            لم يستجب أي متجر. أعد المحاولة بعد قليل.
           </span>
         )}
 

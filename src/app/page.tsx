@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { MockDataNotice } from "@/components/MockDataNotice";
 import { RecentSearches } from "@/components/RecentSearches";
 import { SearchBar } from "@/components/SearchBar";
 import { getTrending } from "@/lib/data-source";
@@ -37,7 +36,7 @@ export default function HomePage() {
           with the length of the heading above it. */}
       <section className="mx-auto max-w-3xl">
         <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
-          قارن السعر قبل ما تشتري
+          قارن الأسعار قبل الشراء
         </h1>
 
         <div className="mt-4">
@@ -82,33 +81,15 @@ export default function HomePage() {
       {/* -------------------------------------------------------- trending */}
       <section className="mt-12">
         <h2 className="text-lg font-bold">منتجات رائجة</h2>
-        <div className="mt-3">
-          <MockDataNotice />
-        </div>
         <Suspense fallback={<TrendingSkeleton />}>
           <Trending />
         </Suspense>
       </section>
 
-      {/* ---------------------------------------------------- how it works */}
-      <section className="mt-12 rounded-3xl border surface p-6">
-        <h2 className="text-lg font-bold">كيف يعمل الموقع؟</h2>
-        <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-          {[
-            { n: "١", t: "اكتب اسم المنتج", b: "بالعربي أو بالإنجليزي — نتعرف على الاسمين." },
-            { n: "٢", t: "شاهد المتاجر الأربعة", b: "سعر كل متجر مع التوصيل، والأرخص عليه علامة خضراء." },
-            { n: "٣", t: "اشترِ من الأوفر", b: "زر الشراء ينقلك مباشرة إلى صفحة المنتج في المتجر." },
-          ].map((step) => (
-            <li key={step.n} className="rounded-2xl bg-[var(--surface-muted)] p-4">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-700 font-bold text-white">
-                {step.n}
-              </span>
-              <h3 className="mt-3 text-sm font-bold">{step.t}</h3>
-              <p className="mt-1 text-xs text-muted">{step.b}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {/* The three-step "how it works" panel that stood here is gone. A search
+          field, a result and a price grid do not need to be explained; the
+          panel restated the interface directly under it, which is the shape of
+          copy a site writes before it trusts its own product. */}
     </div>
   );
 }
