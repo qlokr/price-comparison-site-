@@ -1482,6 +1482,42 @@ check(
     explainPriceSanity(827.99, 3299),
     null,
   );
+
+  /**
+   * The floor is judged against the store's own pre-discount price.
+   *
+   * eXtra's genuine `HYPERX Cloud III Wireless Gaming Headset` sells at 174
+   * against a 649 reference — 0.268x, under the 0.46 gaming floor — and the
+   * rejection did not merely empty the cell: a **bundle** at 399 won it
+   * instead. The store's own 579 says this is a 579-class item on clearance.
+   *
+   * The three rows below are the whole argument for judging the was-price
+   * rather than capping the discount. A cap cannot separate them: measured
+   * across 205 discounted rows in `tmp/captures/`, genuine listings reach 70%
+   * off and junk listings reach 77%, interleaving from 62% upward. What does
+   * separate them is that **an accessory's was-price is an accessory-class
+   * price** — neither junk row's was-price comes near the device floor.
+   */
+  check(
+    "a store's was-price rescues its own clearance: 579/649 clears the gaming floor",
+    explainPriceSanity(174, 649, "gaming", 579),
+    null,
+  );
+  check(
+    "...but Cloud Jet's 193.21 was-price does not — 0.21x is still an accessory",
+    explainPriceSanity(170, 649, "gaming", 193.21) !== null,
+    true,
+  );
+  check(
+    "...nor does a 77%-off mic replacement, the deepest discount in the captures",
+    explainPriceSanity(29.99, 649, "gaming", 129) !== null,
+    true,
+  );
+  check(
+    "a was-price below the sale price is ignored, not read as a rescue",
+    explainPriceSanity(8.58, 3999, undefined, 5) !== null,
+    true,
+  );
   /**
    * The genuine console, which three separate changes had to stop rejecting:
    * `(DIG)` as an unrequested edition, `8-core` as an unrequested variant, and

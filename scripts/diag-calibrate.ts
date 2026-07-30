@@ -118,10 +118,13 @@ for (const c of captures) {
       const match = scoreMatch(product.name, row.name, true, product.baseModel);
       if (match.reject) continue;
       considered += 1;
-      const reason = explainPriceSanity(price, product.basePrice, product.category);
-      if (!reason) continue;
+      // The app judges the floor against the store's own was-price where there
+      // is one, so this must pass it too — a diagnostic that does not reproduce
+      // the app's call measures the diagnostic.
       const rawWas = typeof row.wasPrice === "number" ? row.wasPrice : Number(row.wasPrice);
       const wasPrice = Number.isFinite(rawWas) && rawWas > price ? rawWas : undefined;
+      const reason = explainPriceSanity(price, product.basePrice, product.category, wasPrice);
+      if (!reason) continue;
       floorHits.push({
         store: c.storeId,
         category: product.category,
@@ -155,6 +158,53 @@ for (const [category, hits] of [...byCategory].sort((a, b) => b[1].length - a[1]
       `ratios ${Math.min(...hits.map((h) => h.ratio)).toFixed(3)}–${Math.max(...hits.map((h) => h.ratio)).toFixed(3)}`,
   );
 }
+
+// ------------------------------------------------------ 4. real discount spread
+/**
+ * What discount a *genuine* listing actually publishes.
+ *
+ * This is the number a wasPrice-based floor would have to be calibrated on: if
+ * real discounts and the discounts on junk listings overlap, no cap separates
+ * them and the idea cannot be made safe. Measured over rows the matcher accepts
+ * for some product — i.e. rows that are plausibly the product — because a
+ * discount on a row we already reject says nothing about genuine pricing.
+ */
+console.log("\n" + "=".repeat(100));
+console.log("4. REAL DISCOUNT SPREAD — implied discount on rows the matcher accepts");
+
+const discounts = new Map<string, number[]>();
+const seenRow = new Set<string>();
+for (const c of captures) {
+  for (const product of PRODUCTS) {
+    for (const row of c.rows) {
+      const price = typeof row.price === "number" ? row.price : Number(row.price);
+      const was = typeof row.wasPrice === "number" ? row.wasPrice : Number(row.wasPrice);
+      if (!Number.isFinite(price) || !Number.isFinite(was) || was <= price) continue;
+      if (scoreMatch(product.name, row.name, true, product.baseModel).reject) continue;
+      // One row can match several products; its discount is still one fact.
+      const key = `${c.storeId}|${row.name}|${price}`;
+      if (seenRow.has(key)) continue;
+      seenRow.add(key);
+      const off = 1 - price / was;
+      discounts.set(product.category, [...(discounts.get(product.category) ?? []), off]);
+    }
+  }
+}
+const all = [...discounts.values()].flat().sort((a, b) => a - b);
+const q = (xs: number[], p: number) => (xs.length === 0 ? NaN : xs[Math.min(xs.length - 1, Math.floor(xs.length * p))]);
+console.log(`  category      n   median     p90      max`);
+for (const [category, xs] of [...discounts].sort((a, b) => b[1].length - a[1].length)) {
+  const s = [...xs].sort((a, b) => a - b);
+  console.log(
+    `  ${category.padEnd(12)} ${String(s.length).padStart(2)}  ` +
+      `${(q(s, 0.5) * 100).toFixed(0).padStart(5)}%  ${(q(s, 0.9) * 100).toFixed(0).padStart(5)}%  ` +
+      `${(Math.max(...s) * 100).toFixed(0).padStart(5)}%`,
+  );
+}
+console.log(
+  `  ALL          ${String(all.length).padStart(2)}  ${(q(all, 0.5) * 100).toFixed(0).padStart(5)}%  ` +
+    `${(q(all, 0.9) * 100).toFixed(0).padStart(5)}%  ${(Math.max(...all) * 100).toFixed(0).padStart(5)}%`,
+);
 
 console.log(`\n  every floor rejection, showing ${floorHits.length} of ${floorHits.length}:`);
 for (const h of [...floorHits].sort((a, b) => a.ratio - b.ratio)) {

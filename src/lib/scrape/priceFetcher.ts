@@ -1680,17 +1680,45 @@ function priceSanityFloorRatio(): number {
  *
  * Shared by the HTML and JSON paths deliberately: a store must not get looser
  * matching by virtue of how its data happens to arrive.
+ *
+ * **The floor is judged against `wasPrice` when the store publishes one.** It
+ * rejected eXtra's genuine `HYPERX Cloud III Wireless Gaming Headset` at 174
+ * against a 649 reference — 0.268x, under the 0.46 gaming floor — while the
+ * store's own was-price of 579 said plainly that this is a 579-class item on
+ * clearance. With the real row gone a **bundle** at 399 won the cell instead,
+ * so the floor was not merely losing a price, it was choosing a worse one.
+ *
+ * A discount cap was evaluated and **not** shipped, because the captures do not
+ * support one. Across 205 discounted rows the implied discounts of genuine and
+ * junk listings interleave for the whole top of the range: genuine eXtra TVs at
+ * 62% and 64%, the genuine Cloud III at 70%, against noon earpads at 62% and an
+ * INSIJAM mic replacement at 77%. Any cap admitting the 70% admits both junk
+ * rows, and any cap excluding them excludes real clearance.
+ *
+ * What actually keeps junk out is that **an accessory's was-price is also an
+ * accessory-class price** — the INSIJAM mic's 129 is 0.199x the same 649
+ * reference and stays rejected, as does `Cloud Jet` at a was-price of 193.21
+ * (0.21x). That generalises where a discount cap does not: a parts listing has
+ * no reason to claim a device's pre-discount price. Measured over every floor
+ * rejection in `tmp/captures/`, this readmits 2 rows, both genuine, and 0 wrong
+ * ones — see `npm run diag:discounts` and `npm run diag:calibrate`.
  */
 export function explainPriceSanity(
   price: number,
   referencePrice: number | undefined,
   category?: string,
+  wasPrice?: number,
 ): string | null {
   if (!referencePrice || referencePrice <= 0) return null;
-  const ratio = price / referencePrice;
   const floor = CATEGORY_PRICE_FLOOR[category ?? ""] ?? priceSanityFloorRatio();
+  // A store publishing a pre-discount price is stating what class of product
+  // the row is, and that is the question the floor actually asks. Judge the
+  // was-price when there is one; a clearance price answers a different question.
+  const judged = wasPrice !== undefined && wasPrice > price ? wasPrice : price;
+  const ratio = judged / referencePrice;
   if (ratio >= floor) return null;
-  return `price-sanity: ${price} is ${ratio.toFixed(3)}× the ${referencePrice} reference (floor ${floor})`;
+  const against = judged === price ? "" : ` (was ${judged}, ${(judged / referencePrice).toFixed(3)}×)`;
+  return `price-sanity: ${price} is ${(price / referencePrice).toFixed(3)}× the ${referencePrice} reference${against} (floor ${floor})`;
 }
 
 /**
@@ -2204,7 +2232,7 @@ export function explainSelection(
 
     // Against the SAR price the shopper would pay, and after any discount has
     // already been resolved into `price` — a genuine sale must survive this.
-    const implausible = explainPriceSanity(sarPrice, referencePrice, category);
+    const implausible = explainPriceSanity(sarPrice, referencePrice, category, wasPrice);
     if (implausible) {
       console.warn(
         "[scrape] price-sanity rejected",
