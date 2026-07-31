@@ -201,10 +201,17 @@ are kept out of `blob`.
 
 ### Catalogue layout
 
-657 products in `src/lib/data/*.ts`, one file per category, one product per line, built with
-`device()` / `accessory()` and aggregated by `products.ts` (the only file the rest of the app
-imports). Each product has a broad `category` **and** a fine-grained Arabic `type` ("لابتوب
-ألعاب" vs "لابتوب خفيف") — the type is what the badge shows.
+**681 products across 15 categories** in `src/lib/data/*.ts`, one file per category, one
+product per line, built with `device()` / `accessory()` and aggregated by `products.ts` (the
+only file the rest of the app imports). Each product has a broad `category` **and** a
+fine-grained Arabic `type` ("لابتوب ألعاب" vs "لابتوب خفيف") — the type is what the badge
+shows.
+
+The count is **15**, and getting it wrong costs a third of a coverage plan: `keyboards`,
+`mice` and `accessories` are separate categories from `gaming`, and `components` is separate
+from `storage`. A full four-store sweep at three products each is 15 × 3 × 4 = **180**
+requests, not 144. `npm run audit:coverage` prints the live list rather than a remembered
+one — read it before planning a spend.
 
 ```bash
 grep -h "^  \(device\|accessory\)(" src/lib/data/*.ts | wc -l
@@ -1747,6 +1754,21 @@ Two kinds, and the first is the one that keeps recurring:
   `roundtrip:`; a **new** one fails the run.
 - **dead** — survives tokenisation but appears in no real text we hold. Mostly
   alternate spellings kept deliberately; read the list rather than trusting it.
+
+### Rank a rule by products affected, not by cells
+
+`audit:vocab` and the rule×category table both *count* rejections, and a raw count
+is dominated by page size: one 50-row capture multiplies cells without touching
+how many products are actually blocked. Read the same data by **distinct products
+affected** and the ranking changes — tablets' `qualifier` is 344 cells and 13
+products, laptops' `base-model` is fewer cells and **60 products**, which is the
+largest real cell in the table. `audit:coverage` ranks by products for this
+reason; a cell count answers "how noisy", a product count answers "how much of the
+catalogue cannot be priced".
+
+Related: a category with **zero classified rows** has an unknown wrong-rate, not a
+zero one. Four of the fifteen are in that state, so the headline rate is measured
+on eleven.
 
 ### Never conclude absence from truncated output
 
