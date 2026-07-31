@@ -1874,6 +1874,45 @@ check(
    * `watch` would compare an 8 against a 44 and empty the category from the
    * other side.
    */
+  /**
+   * An ordinal is a generation, and a spaced unit is not a designator.
+   *
+   * Both were rejecting a product against its own live listing: amazon's
+   * `(7th generation)` read as a model suffix the query never asked for, and
+   * noon's `660 W` read as a standalone model letter. Both are pinned with the
+   * exact store text, and both keep the case that made the rule exist.
+   */
+  check(
+    "an ordinal generation is not a model suffix",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "2024 iPad mini (Wi-Fi, 256GB) - Blue (7th generation)"),
+    null,
+  );
+  check(
+    "...but the generation itself still conflicts",
+    explainMatch("Apple iPad mini 7 256GB WiFi", "2021 iPad mini (8.3-inch, Wi-Fi, 256GB) - Pink (6th Generation)") !== null,
+    true,
+  );
+  check(
+    "...and a real model suffix still rejects",
+    explainMatch("Apple iPhone 16 128GB", "Apple iPhone 16e 128GB Black") !== null,
+    true,
+  );
+  check(
+    "watts spaced off a number is a unit, not a model letter",
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "dyson V15 Detect Absolute Cordless Vacuum 0.77 L 660 W V15 Yellow/Iron/Nickel", true, "detect"),
+    null,
+  );
+  check(
+    "...and `v` is deliberately not exempt, because Sony writes a generation with it",
+    explainMatch("Sony Alpha a7 IV Body", "Alpha 7 V (A7 V) Mirrorless Camera Body Only 33MP Full-Frame") !== null,
+    true,
+  );
+  check(
+    "...and a letter that is not a unit keeps its meaning",
+    explainMatch("Razer Iskur V2 X Gaming Chair", "Razer Iskur V2 Gaming Chair Black") !== null,
+    true,
+  );
+
   check(
     "a generation after bare `watch` is still a generation",
     explainMatch("Samsung Galaxy Watch8 44mm", "Samsung Galaxy Watch 8 44mm Smartwatch Graphite") === null,

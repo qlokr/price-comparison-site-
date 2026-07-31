@@ -1841,6 +1841,14 @@ export function romanGenerations(tokens: string[]): Set<string> {
   return new Set(tokens.filter((token) => ROMAN_GENERATIONS.has(token)));
 }
 
+/**
+ * Unit symbols a store spaces off from its number, and which are *not* a model
+ * designator anywhere in this catalogue. Deliberately two entries — see the
+ * rejection inside `standaloneLetters` for why `v`, `m`, `g` and `k` are not
+ * here even though `NUMERIC_UNITS` lists them.
+ */
+const UNIT_LETTERS = new Set(["w", "l"]);
+
 export function standaloneLetters(name: string): Set<string> {
   const found = new Set<string>();
   /**
@@ -1890,6 +1898,38 @@ export function standaloneLetters(name: string): Set<string> {
      * `Razer Iskur V2 X` keeps both.
      */
     if (BRAND_TOKENS.has(words[i - 1] ?? "")) continue;
+    /**
+     * ...and not a unit the store spaced off its number.
+     *
+     * noon writes the vacuum's specs into the title: `dyson V15 Detect Absolute
+     * Cordless Vacuum **0.77 L 660 W** V15 Yellow/Iron/Nickel`. The `L` and the
+     * `W` are litres and watts, set apart by spaces exactly as a designator
+     * would be, and the `W` rejected the genuine product at 1,899 SAR against a
+     * query for itself. The `L` escaped only by luck — it sits between two
+     * numbers, which the multiplication-sign rule above already exempts.
+     *
+     * Two letters, not `NUMERIC_UNITS` wholesale, and the omission is the whole
+     * point: that set contains `v`, and `v` is how Sony writes a camera
+     * generation. amazon's `Alpha 7 V` must keep rejecting a query for the
+     * `a7 IV`, so volts stay unlisted and a real unit letter loses to a real
+     * designator wherever the two collide. `m`, `g` and `k` are omitted for the
+     * same reason — each names a model somewhere in this catalogue.
+     *
+     * Requires a number immediately before, so `Cloud III S` and `Xbox Series
+     * X` are untouched, and `Razer Iskur V2 X` keeps its `X` because `x` is not
+     * a unit at all.
+     *
+     * Nothing to pair in Arabic: a unit *symbol* is Latin in an Arabic title
+     * too — noon writes «660 واط» or «660 W», and the spelled-out Arabic word
+     * is not a single letter, so it never reaches this rule.
+     */
+    /**
+     * The test is "the previous word **ends** in a digit", not "is a number":
+     * each word is normalised individually, so noon's `0.77` arrives here as
+     * the two-token string `0 77` and an `^\d+$` test — the one the
+     * multiplication-sign rule above uses — misses every decimal.
+     */
+    if (UNIT_LETTERS.has(words[i]) && /\d$/.test(words[i - 1] ?? "")) continue;
     found.add(words[i]);
   }
   return found;

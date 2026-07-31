@@ -347,3 +347,6 @@ apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof fra
 apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	an iPad case with a pencil holder, not the pencil
 apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	an iPad case with a pencil holder, not the pencil
 apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	an iPad case with a pencil holder, not the pencil
+# Dyson, admitted once standaloneLetters stopped reading watts as a designator.
+dyson-v15-detect-absolute	noon	dyson v15 detect absolute cordless vacuum 0 77 l 660 w v15 yellow iron nickel	accept	states the product exactly; the L and W are litres and watts
+dyson-v12-detect-slim	noon	dyson detect slim absolute cordless vacuum 545 w v12 silver orange purple	accept	the V12 Detect Slim; Absolute is the bundle grade of the same machine
