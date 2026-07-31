@@ -1789,6 +1789,34 @@ of empty cells than the matcher**: of 20 probes, **8 were class (d)** — the
 correct row was simply not on the page — against 3 over-rejections and 3 wrong
 selections. Read `try:store` before assuming a guard is at fault.
 
+### `keyboard` must never enter `ACCESSORY_TERMS` — measured
+
+It looks like the fix for a third-party keyboard case answering Apple's Magic
+Keyboard, and it destroys the category. `runSearch` routes an accessory-intent
+query to **accessories only** (`pool = accessories.length > 0 ? accessories :
+devices`), so any query containing the word stops returning devices the moment
+one accessory matches:
+
+| query | today | with `keyboard` in the set |
+| --- | --- | --- |
+| «keyboard» | 28 device keyboards | **2 accessories, 0 keyboards** |
+| «كيبورد» | 28 | **3 accessories, 0** |
+| «لوحة مفاتيح» | 28 | **2 accessories, 0** |
+| «logitech keyboard» | 9 | **1 accessory, 0** |
+| «apple magic keyboard» | 2 devices | **1 accessory, 0** |
+
+The plainest query a shopper can type would return no keyboards at all. Three of
+ten test queries survive, and only by the fallback firing when no accessory
+scores — that is luck, not design. The cost is the primary navigation path for a
+28-product category; the benefit was two matcher rows.
+
+**The type group in `PRODUCT_LINE_GROUPS` is the right lever and costs nothing
+here**, because it is read only by the matcher and never by site search. That is
+the general shape: a word that separates two *listings* belongs in the matcher's
+vocabulary, and only a word that describes what a *shopper is asking for*
+belongs in `ACCESSORY_TERMS`. Measure the routing before adding to that set —
+`runSearch(q, {}).matches` is one call.
+
 ### An empty cell is usually the store's answer, not the matcher's fault
 
 `npm run audit:probes` classifies every capture taken **with that product's own
