@@ -698,6 +698,42 @@ export const PRODUCT_LINE_GROUPS: string[][] = [
   ["card", "laptop", "ssd", "hdd", "console", "vacuum", "pc", "desktop"],
 
   /**
+   * Accessory types, which are lines in exactly the same sense.
+   *
+   * `accessories` is the worst category measured — 27 of its classified rows
+   * are wrong — and the largest tractable share is one accessory answering a
+   * query for a *different kind* of accessory. The family guard cannot see it:
+   * it only asks whether the query wants an accessory at all, and here both
+   * sides do. Jarir answered `Anker Nano 3 30W USB-C **Charger**` with an
+   * `Anker 30W PD **Power Bank**, 20000 mAh`; noon answered `Apple **Smart
+   * Folio**` with the `Magic **Keyboard** Folio`, and `Apple **Pencil** Pro`
+   * with a trifold **stand**.
+   *
+   * Both sides must name a type, as everywhere else in this table — an
+   * accessory listing that names none stays silent, which is what keeps the
+   * generically-titled rows matching.
+   *
+   * `case`/`cover`/`folio`/`sleeve` share one entry because stores use them
+   * interchangeably for the same object, and splitting them rejected a real
+   * cell in testing. `keyboard` is here as a *type*, which is not the same as
+   * putting it in `ACCESSORY_TERMS` — that set decides site-search family
+   * routing for all 28 catalogue keyboards and is measured separately.
+   */
+  [
+    "case", "جراب", "cover", "غطاء", "folio", "فوليو", "sleeve", "حافظه",
+    "charger", "شاحن",
+    "powerbank", "باور",
+    "cable", "كيبل",
+    "stand", "حامل",
+    "hub", "موزع",
+    "protector", "واقي",
+    "keyboard", "كيبورد",
+    "pencil", "قلم", "stylus",
+    "backpack", "حقيبه",
+    "mount", "قاعده",
+  ],
+
+  /**
    * Sub-lines within one brand — the **contradiction subset** of the 41
    * "line-word" conflations, and deliberately only that subset.
    *
