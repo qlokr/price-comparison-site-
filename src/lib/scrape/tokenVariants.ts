@@ -1241,6 +1241,27 @@ const NUMERIC_UNITS = new Set([
 ]);
 
 /**
+ * Ordinal endings. `7th` is a **generation**, not a model suffix.
+ *
+ * amazon.sa titles Apple's line by ordinal — `2024 iPad mini (Wi-Fi, 256GB) -
+ * Blue (7th generation)` — which `modelSuffixes` read as a suffix the query had
+ * not asked for, exactly the shape `16e` exists to catch. All **eight** genuine
+ * iPad mini 7 rows on one live amazon page were rejected on it, the product's
+ * whole amazon presence, and the same pattern covers every "(2nd generation)",
+ * "3rd Gen" and "10th Generation" Apple, Kindle and Echo listing that store
+ * writes.
+ *
+ * The generation itself is not lost by ignoring the ordinal: `7th` still
+ * tokenises to `7` + `th`, so `numberSlots` keys the 7 and `model-number`
+ * compares it — which is why amazon's `2021 iPad mini … 6Th Generation` is
+ * still rejected, on `model-number`, as it should be.
+ *
+ * Arabic writes ordinals as words («الجيل السابع»), so there is no digit-plus-
+ * suffix form to pair here — the rule reads a *shape*, not a vocabulary.
+ */
+const ORDINAL_SUFFIXES = new Set(["st", "nd", "rd", "th"]);
+
+/**
  * Model suffixes: a number immediately followed by a short letter run that is
  * not a unit — `16e`, `24h`, `5c`.
  *
@@ -1253,7 +1274,8 @@ const NUMERIC_UNITS = new Set([
 export function modelSuffixes(name: string): Set<string> {
   const found = new Set<string>();
   for (const match of normalize(name).matchAll(/\b(\d+)([a-z]{1,3})\b/g)) {
-    if (!NUMERIC_UNITS.has(match[2])) found.add(`${match[1]}${match[2]}`);
+    if (NUMERIC_UNITS.has(match[2]) || ORDINAL_SUFFIXES.has(match[2])) continue;
+    found.add(`${match[1]}${match[2]}`);
   }
   return found;
 }

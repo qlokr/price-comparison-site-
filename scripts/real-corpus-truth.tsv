@@ -239,3 +239,111 @@ apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular 
 apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
 apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
 apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular gold titanium case light blush sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+
+# Category sweep: 20 probes across monitors, storage, cameras, keyboards,
+# tablets, laptops, accessories, components, home and mice.
+ipad-pro-13-m4-256	amazon	ipad pro 13 inch m4 ultra retina xdr display 256gb landscape 12mp front camera 12mp back camera lidar scanner wi fi 6e 5g cellular with esim all day battery life silver	accept	states the product
+ipad-mini-7-256	amazon	2024 ipad mini wi fi 256gb blue 7th generation	accept	the 7th-generation iPad mini, Wi-Fi, 256GB
+ipad-mini-7-256	amazon	2024 ipad mini wi fi 256gb purple 7th generation	accept	the 7th-generation iPad mini, Wi-Fi, 256GB
+ipad-mini-7-256	amazon	2024 ipad mini wi fi 256gb space grey 7th generation	accept	the 7th-generation iPad mini, Wi-Fi, 256GB
+ipad-mini-7-256	amazon	2024 ipad mini wi fi 256gb starlight 7th generation	accept	the 7th-generation iPad mini, Wi-Fi, 256GB
+spigen-liquid-air-case	amazon	ipad air 11 inch m2 liquid retina display 256gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life blue	reject	an iPad Air answering a Liquid Air case query
+spigen-liquid-air-case	amazon	ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	an iPad Air answering a Liquid Air case query
+apple-pencil-pro	amazon	stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	a third-party stylus answering Apple Pencil Pro
+apple-pencil-usbc	amazon	stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	a third-party stylus answering Apple Pencil
+sony-a7-iv-body	amazon	alpha 7 iv full frame mirrorless camera 33mp real time autofocus 10 fps 4k60p vari angle touch screen large capacity z battery black	accept	the a7 IV body
+sony-a7-iv-body	amazon	alpha 7 iv full frame mirrorless interchangeable lens camera body only black ksa version with ksa warranty support	accept	the a7 IV body
+sony-a7-iv-body	amazon	alpha 7 iv full frame mirrorless interchangeable lens camera body only black	accept	the a7 IV body
+sony-a7-iv-body	amazon	alpha a7r iv mirrorless digital camera body only	reject	the a7R IV is a different camera
+sony-zv-e10-ii-kit	amazon	sa sak ac pw20 ac power adapter np fw50 dummy battery kit for sony alpha zv e10 a7 a7r a7s a7ii a7rii a7sii a6500 a6400 a6300 a6100 a6000 a5100 a5000 rx10 ii iii iv nex 3 nex 5 nex 7 camera	reject	a power-adapter kit, not the camera
+sony-zv-e10-ii-kit	amazon	alpha zv e10 ii kit body lens aps c interchangeable lens vlog camera with 16 50 mm lens 26 0 mp exmor cmos sensor white uae model	accept	the ZV-E10 II with the 16-50mm kit lens
+nikon-z6-iii-body	amazon	alpha a7 iii mirrorless digital camera body only	reject	a Sony Alpha answering a Nikon query
+fujifilm-x-t5-body	amazon	alpha a7 iii mirrorless digital camera body only	reject	a Sony Alpha answering a Fujifilm query
+fujifilm-x-t5-body	amazon	alpha a7r iv mirrorless digital camera body only	reject	a Sony Alpha answering a Fujifilm query
+iphone-17-pro-max-512	extra	apple iphone 17 pro max 5g 6 9 inch 512gb deep blue	accept	states the product
+iphone-17-pro-max-256	extra	apple iphone 17 pro max 5g 6 9 inch 256gb deep blue	accept	states the product
+iphone-17-pro-256	extra	apple iphone 17 pro 5g 6 3 inch 256gb deep blue	accept	states the product
+iphone-air-256	extra	apple iphone air 5g 6 5 inch 256gb sky blue	accept	states the product
+iphone-15-128	extra	apple iphone 15 5g 6 1 inch 128gb blue	accept	states the product
+xiaomi-15-256	extra	xiaomi redmi note 15 5g 256 gb glacier blue	reject	a Redmi Note 15 answering a Xiaomi 15 query
+asus-zenbook-duo-14	extra	asus zenbook 14 clamshell intel core ultra 9 32gb 1tb 14 inch ponder blue	reject	a clamshell Zenbook 14 answering the dual-screen Duo
+ipad-11-a16-128	extra	apple ipad 11th gen wi fi 11 inch 128gb blue	accept	states the product
+lenovo-tab-m11-128	extra	lenovo idea tab 11 inch 5g 128 gb polar blue keyboard case and pen	reject	Lenovo Idea Tab is a different line from Tab M11
+airpods-max-usbc	extra	apple airpods max 2 over ear headphone blue	reject	AirPods Max 2 is the next generation
+jbl-tune-520bt	extra	jbl tune 520bt over ear headphones bluetooth blue	accept	states the product
+sandisk-extreme-portable-1tb	extra	sandisk extreme portable ssd 1tb sky blue	accept	states the product
+anker-nano-3-30w	jarir	anker 30w pd power bank pd fast charging 20000 mah 3 usb 1x usb 2x usb c black	reject	a power bank answering a charger query
+benq-gw2790-27	jarir	benq gw2790 27 monitor led fhd full hd 100 hz 5ms gtg built in dual speaker 2 x 2w black	accept	states the product
+benq-gw2790-27	jarir	benq gw2790q 27 gaming monitor led 2k qhd quad hd 100 hz 5ms gtg built in dual speaker 2 x 2w black	reject	the GW2790Q is a 2K QHD panel, a different monitor
+canon-eos-r100-kit	jarir	canon eos r100 mirrorless camera 24 1 mp rf18 45mm wi fi bluetooth 4k uhd 3840 x 2160	accept	the R100 with the 18-45mm kit lens
+galaxy-tab-s10-plus-256	jarir	samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb moonstone grey octa core	accept	the S10+ — normalize() erases the plus, the raw title has it
+galaxy-tab-s10-plus-256	jarir	samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb platinum silver octa core	accept	the S10+ — normalize() erases the plus, the raw title has it
+logitech-mx-keys-s	jarir	logitech mx keys s keyboard bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	accept	states the product
+logitech-mx-keys-s	jarir	logitech mx keys s combo desktop keyboard and mouse bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	reject	a keyboard-and-mouse bundle at double the price
+logitech-mx-mechanical	jarir	logitech g915 tkl clicky lightspeed rgb mechanical gaming keyboard bluetooth wireless 2 4 ghz rf for devices with windows macos carbon black	reject	a G915 TKL answering an MX Mechanical query
+logitech-mx-mechanical-mini	jarir	logitech mx keys mini keyboard bluetooth for ios android windows os macos graphite	reject	MX Keys Mini is a different keyboard from MX Mechanical Mini
+logitech-g915-tkl	jarir	logitech g915 tkl clicky lightspeed rgb mechanical gaming keyboard bluetooth wireless 2 4 ghz rf for devices with windows macos carbon black	accept	states the product
+logitech-mx-master-3s	jarir	logitech mx master 3s mouse bluetooth optical darkfield 200 8000 dpi pale grey	accept	states the product
+logitech-mx-master-4	jarir	logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi graphite	accept	states the product
+logitech-mx-master-4	jarir	logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi pale grey	accept	states the product
+macbook-pro-16-m4-pro	jarir	apple macbook pro retina xdr laptop apple intelligence 16 m4 pro 24 gb ram 512 gb ssd macos sequoia 20 core gpu	accept	states the product
+wd-black-sn850x-2tb	jarir	wd sn850x nvme internal ssd solid state drive 2 tb black	accept	states the product
+wd-black-sn770-1tb	jarir	wd black sn770m nvme internal ssd solid state drive 1 tb black	reject	the SN770M is a different drive from the SN770
+sandisk-extreme-portable-2tb	jarir	sandisk extreme v2 portable ssd solid state drive 2 tb black	reject	the Extreme V2 is a different generation
+sandisk-extreme-portable-2tb	jarir	sandisk extreme portable ssd solid state drive 2 tb white	accept	states the product
+ipad-air-11-m2-128	noon	remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	a third-party keyboard answering a tablet query
+ipad-11-a16-128	noon	apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	a keyboard or folio answering a tablet query
+ipad-11-a16-128	noon	remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	a keyboard or folio answering a tablet query
+ipad-10-9-64	noon	apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	a keyboard folio answering a tablet query
+apple-smart-folio-ipad	noon	apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	the Magic Keyboard Folio is a different accessory
+apple-smart-folio-ipad	noon	apple magic keyboard folio for ipad 10th generation international english white	reject	the Magic Keyboard Folio is a different accessory
+apple-pencil-pro	noon	tinymoose ipad keyboard amp pencil pro 2 bundle spacepad pro magic keyboard for ipad pro 11 quot m4 amp m5 with arabic english backlit keys 5 way multi touch touchpad led battery display 7 color backlit adjustable stand pencil pro 2 ipad pen for all ipad models 2018 2026	reject	an iPad case or bundle, not the pencil
+apple-magic-keyboard-ipad	noon	apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row arabic black	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	apple magic keyboard for ipad pro 11 inch m4 black	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	apple magic keyboard for ipad pro 13 inch m4 white	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	nueek arabic amp english magic keyboard for ipad pro 13 inch m5 2025 m4 2024 keyboard case ipad pro 13 quot m5 m4 with floating magnetic stand multi touch trackpad gesture control 7 color backlight black	reject	a third-party keyboard answering Apple own-brand
+apple-magic-keyboard-ipad	noon	apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	Apple own-brand Magic Keyboard for iPad Pro
+apple-magic-keyboard-ipad	noon	remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	a third-party keyboard answering Apple own-brand
+attack-shark-x3	noon	attack shark x3 lightweight wireless gaming mouse with tri mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac	accept	states the product
+attack-shark-x3	noon	attack shark x3 wireless lightweight gaming mouse with triple mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac purple	accept	states the product
+attack-shark-x3	noon	attack shark x3 wireless lightweight gaming mouse with 2 4g usb c wired bluetooth tri mode up to 26 000 dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac black	accept	states the product
+attack-shark-x3	noon	attack shark x3 wireless gaming mouse 49g ultralight pixart paw3395 26000 dpi bt 2 4ghz usb c wired tri mode 200hrs rechargeable battery kailh gm8 0 switch for mac win purple amp tape	accept	states the product
+attack-shark-x3	noon	attack shark x3 wireless gaming mouse ultra light 49g superlight design 26 000 dpi optical sensor 2 4ghz wireless bluetooth amp wired connection programmable buttons rgb lighting ergonomic grip compatible with pc laptop mac white	accept	states the product
+attack-shark-x3-pro	noon	attack shark x3pro wireless lightweight 4k 8k gaming mouse with triple mode wired 2 4ghz bluetooth paw3395 optical sensor and 200 hours battery 26k dpi kailh gm8 0 switch long lasting battery 7 buttons for pc laptop windows mac black	accept	states the product
+attack-shark-x3-pro	noon	attack shark x3pro 4k 8k lightweight wireless gaming mouse with tri mode wired 2 4ghz bt paw3395 optical sensor 26k dpi kailh gm8 0 switch long battery 7 buttons for pc laptop win mac white	accept	states the product
+attack-shark-x3-pro	noon	attack shark x3pro 4k 8k lightweight wireless gaming mouse with tri mode wired 2 4ghz bt paw3395 optical sensor 26k dpi kailh gm8 0 switch long battery 7 buttons for pc laptop win mac black	accept	states the product
+attack-shark-x6	noon	attack shark x6 lightweight wireless gaming mouse with 3 mode wired 2 4g bt5 4 up to 26k dpi rgb touch magnetic charging base	accept	states the product
+attack-shark-x6	noon	attack shark x6 wireless lightweight gaming mouse with rgb backlit charging base and 3 wired modes 2 4g bt5 2 up to 26k dpi rgb touch magnetic charging base black	accept	states the product
+attack-shark-x11	noon	attack shark x11 wireless gaming mouse paw3311 sensor lightweight rgb charging dock 22 000 dpi tri mode connectivity bt 2 4ghz wired 5 programmable buttons for pc mac white	accept	states the product
+attack-shark-x11	noon	attack shark x11 wireless tri mode gaming mouse with magnetic charging base lightweight anti slip mouse pixart paw3311 sensor 22k dpi bt 2 4ghz wired for pc mac black	accept	states the product
+attack-shark-x11	noon	attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac black amp sticker	accept	states the product
+attack-shark-x11	noon	attack shark lightweight wireless gaming mouse 63g pixart paw3311 gaming sensor bt 2 4g wireless wired with magnetic charging dock and tape for better grip attack shark x11	accept	states the product
+attack-shark-x11	noon	attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac red	accept	states the product
+attack-shark-x11	noon	attack shark x11 wireless tri mode gaming mouse with magnetic charging base lightweight anti slip mouse pixart paw3311 sensor 22k dpi bt 2 4ghz wired for pc mac white	accept	states the product
+attack-shark-x11	noon	attack shark x11 wireless gaming mouse paw3311 sensor lightweight rgb charging dock 22 000 dpi tri mode connectivity bt 2 4ghz wired 5 programmable buttons for pc mac red	accept	states the product
+attack-shark-x11	noon	attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac white	accept	states the product
+attack-shark-x11	noon	attack shark x11 tri mode gaming mouse wired 2 4ghz wireless bluetooth 22000 dpi pixart paw3311 sensor rgb backlight magnetic charging dock lightweight amp ergonomic design for pc laptop mac xbox ps red	accept	states the product
+attack-shark-r1	noon	attack shark r1 ultralight gaming mouse 59g with strap wireless wired bluetooth 2 4ghz gaming mouse 6 dpi adjustable resolution up to 18000 65 hours battery life comes with sticker color red	accept	states the product
+attack-shark-r3	noon	attack shark r3 wireless gaming mouse 8k lightweight 46g magnesium alloy wired bluetooth 2 4ghz wireless survey rate 8000hz programmable mouse with paw3395 optical sensor 26kdpi for windows mac silver gray	accept	states the product
+attack-shark-r3	noon	attack shark r3 wireless gaming mouse 8k lightweight 46g magnesium alloy wired bluetooth 2 4ghz wireless survey rate 8000hz programmable mouse with paw3395 optical sensor 26kppi for windows mac black	accept	states the product
+samsung-silicone-case-grip	noon	smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras silver 4555	reject	a SmallRig camera handgrip answering a phone case query
+samsung-silicone-case-grip	noon	smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras black 4556	reject	a SmallRig camera handgrip answering a phone case query
+razer-blackwidow-v4-pro	noon	razer blackwidow v4 pro rgb mechanical gaming keyboard razer green switches command dial 5 dedicated macros keys english us layout detachable type c cable black rz03 04680100 r3m1	accept	states the product
+sandisk-extreme-pro-microsd-512	noon	sandisk 512gb extreme pro sdxc card rescuepro deluxe up to 200mb s uhs i class 10 u3 v30 sdsdxxd 512g gn4in	reject	a full-size SDXC card answering a microSDXC query
+xiaomi-pad-7-pro-256	noon	2 in 1 xiaomi pad 7 pad 7 pro protection pack ultra clear shockproof case amp edge to edge screen protector 360 degree protection back cover amp screen protector for xiaomi pad 7 pad 7 pro	reject	a screen-protector pack, not the tablet
+xiaomi-pad-7-pro-256	noon	wtech xiaomi pad 7 pad 7 pro 2024 premium series curved edges tempered glass screen protector clear	reject	a screen-protector pack, not the tablet
+samsung-clear-standing-cover	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	a third-party iPad case answering a Samsung cover query
+samsung-clear-standing-cover	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	a third-party iPad case answering a Samsung cover query
+samsung-clear-standing-cover	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	a third-party iPad case answering a Samsung cover query
+samsung-clear-standing-cover	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	a third-party iPad case answering a Samsung cover query
+apple-pencil-pro	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	an iPad case or bundle, not the pencil
+apple-pencil-pro	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	an iPad case or bundle, not the pencil
+apple-pencil-pro	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	an iPad case or bundle, not the pencil
+apple-pencil-pro	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	an iPad case or bundle, not the pencil
+apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	an iPad case with a pencil holder, not the pencil
+apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	an iPad case with a pencil holder, not the pencil
+apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	an iPad case with a pencil holder, not the pencil
+apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	an iPad case with a pencil holder, not the pencil

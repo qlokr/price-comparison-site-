@@ -43,6 +43,21 @@ function tokenize(value: string): string[] {
 export const ACCESSORY_TERMS = new Set(
   [
     "جراب", "جرابات", "كفر", "كفرات", "حافظه", "غطاء", "case", "cover", "sleeve",
+    /**
+     * `folio` is a case, and it is the *head* word of the one shape `case` and
+     * `cover` miss: `Apple Magic Keyboard **Folio**: iPad Keyboard for iPad
+     * (A16 and 10th Generation), Detachable…`. Everything that would give it
+     * away — the `for`, the word `cover` — sits past the colon, outside the
+     * head field `looksLikeCompatibilityItem` reads and outside
+     * `identityPrefix`, so an Apple accessory at 1,139 SAR answered a query for
+     * the 1,599 SAR iPad itself. Price sanity cannot reach it either at 0.71×.
+     *
+     * It was `modelSuffixes` rejecting this by accident, on the `10th`, until
+     * the ordinal rule stopped reading generations as model suffixes.
+     * «فوليو» alongside it as usual, though Arabic listings normally write
+     * «جراب», which is already here.
+     */
+    "folio", "فوليو",
     "واقي", "حمايه", "protector", "شاشه لاصقه", "لاصقه",
     "شاحن", "شواحن", "charger", "adapter", "محول", "ادابتر",
     "كيبل", "كابل", "كوابل", "cable", "وصله", "سلك",
