@@ -143,9 +143,54 @@ function checkSiblings(product: Product, verbose: boolean): void {
  * must not be in `CATEGORY_NOUNS`, and it must actually appear in the product's
  * own name or a store will never see it.
  */
+/**
+ * Words that are not an identity even though they are not category nouns.
+ *
+ * `CATEGORY_NOUNS` catches `processor` and `pad`. It does not catch the two
+ * shapes the category sweep found, and each cost a real cell on a live page:
+ *
+ *  - **a colour.** `WD Blue SN580` required `blue`, and eXtra answered the
+ *    query with 49 rows of *blue-coloured* products — a steam iron, an air
+ *    purifier, four MacBooks in Sky Blue. The line word is real, the token is
+ *    the most common adjective in retail, and `SN580` is the identity.
+ *  - **a spec or form factor.** `Samsung 990 PRO NVMe SSD` required `nvme`,
+ *    which every SSD carries and Jarir's own `Samsung 990 Pro with Heatsink,
+ *    2 TB` does not print at all; `Fujifilm X100VI Compact Camera` required
+ *    `compact`, and noon's genuine `FUJIFILM Digital Camera X100VI Silver` at
+ *    8,700 SAR was rejected on it.
+ *
+ * A colour fails in the *permissive* direction (everything carries it) and a
+ * spec word fails in both — absent from the listings that matter, present on
+ * the ones that do not. Neither is fixable in the matcher: `base-model` is
+ * doing exactly what it is told.
+ */
+const NON_IDENTITY_WORDS = new Set([
+  // colours, English and the Arabic a store actually prints
+  "black", "white", "blue", "red", "green", "silver", "gold", "grey", "gray",
+  "pink", "purple", "yellow", "orange", "graphite", "titanium", "midnight",
+  "اسود", "ابيض", "ازرق", "احمر", "اخضر", "فضي", "ذهبي", "رمادي", "وردي",
+  // specs, interfaces and form factors every unit in the class carries
+  "nvme", "ssd", "hdd", "compact", "portable", "wireless", "wired", "mini",
+  "slim", "pro", "plus", "max", "ultra", "lite", "gaming", "smart", "internal",
+  "external", "mechanical", "bluetooth", "usb",
+  "لاسلكي", "سلكي", "محمول", "داخلي", "خارجي",
+]);
+
 function checkBaseModel(product: Product): void {
   const required = product.baseModel?.trim();
   if (!required) return;
+
+  for (const form of tokenizeForMatch(required)) {
+    if (NON_IDENTITY_WORDS.has(form)) {
+      fail(
+        product.id,
+        "base-model",
+        `"${required}" is a colour or a class word (${form}) — it names no model, ` +
+          `so it is carried by rows that are not the product and dropped by rows that are`,
+      );
+      return;
+    }
+  }
 
   for (const form of tokenizeForMatch(required)) {
     if (CATEGORY_NOUNS.has(form)) {

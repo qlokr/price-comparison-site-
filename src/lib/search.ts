@@ -58,6 +58,15 @@ export const ACCESSORY_TERMS = new Set(
      * «جراب», which is already here.
      */
     "folio", "فوليو",
+    /**
+     * Camera accessories, which the catalogue does not stock and so had nothing
+     * naming them. noon answers `Fujifilm X100VI` with `SmallRig X100VI X100V
+     * **Handgrip** L-Shape Grip` and `Square Metal Camera Lens **Hood** … for
+     * X100VI` — both name the body verbatim, neither is a camera. They were
+     * being rejected only because the product required the word `compact`,
+     * which its own genuine listing does not carry either.
+     */
+    "grip", "handgrip", "مقبض", "hood", "حاجب",
     "واقي", "حمايه", "protector", "شاشه لاصقه", "لاصقه",
     "شاحن", "شواحن", "charger", "adapter", "محول", "ادابتر",
     "كيبل", "كابل", "كوابل", "cable", "وصله", "سلك",

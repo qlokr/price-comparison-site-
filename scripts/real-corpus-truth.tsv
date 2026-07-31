@@ -350,3 +350,8 @@ apple-pencil-usbc	noon	urbbking slim trifold stand clear back tpu shockproof fra
 # Dyson, admitted once standaloneLetters stopped reading watts as a designator.
 dyson-v15-detect-absolute	noon	dyson v15 detect absolute cordless vacuum 0 77 l 660 w v15 yellow iron nickel	accept	states the product exactly; the L and W are litres and watts
 dyson-v12-detect-slim	noon	dyson detect slim absolute cordless vacuum 545 w v12 silver orange purple	accept	the V12 Detect Slim; Absolute is the bundle grade of the same machine
+# Cameras and accessories, from the baseModel corrections.
+fujifilm-x100vi	noon	fujifilm digital camera x100vi silver	accept	states the product; the catalogue's "compact" is a form factor the store does not print
+fujifilm-x100vi	noon	fujifilm digital camera x100vi black	accept	states the product
+fujifilm-x100vi	noon	fujifilm x100vi digital camera silver	accept	states the product
+apple-smart-folio-ipad	noon	baeko 13 inch tablet sleeve bag protective case for ipad pro m4 2024 6 5 4 3 gen 2018 2022 compatible with magic keyboard amp smart keyboard folio black	reject	a third-party sleeve answering Apple's Smart Folio — accessory against accessory, where the family guard is off by design
