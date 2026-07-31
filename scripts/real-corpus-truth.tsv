@@ -1,0 +1,241 @@
+# Hand-classified verdicts for the real-title corpus (corpus-real.ts).
+#
+#   <product-id>	<store>	<normalised title>	<accept|reject>	<why>
+#
+# accept  — this store row really is the catalogue product, so the matcher
+#           accepting it is correct and rejecting it would be an empty cell.
+# reject  — a different SKU, an accessory, a bundle or a whole machine
+#           containing the part. Accepting it puts a wrong price on the page.
+#
+# Only rows the matcher currently ACCEPTS are listed: an accepted row is a price
+# a shopper sees, so a wrong verdict there is a wrong price, while a wrong
+# rejection is only an empty cell. Rejected rows stay unclassified and are still
+# snapshotted, so a diff catches any of them flipping.
+#
+# The key is the WHOLE normalised title. A 60-character prefix was tried and
+# merged noon's 256GB and 512GB S25 Ultra rows into one case — the capacity
+# falls past character 60, and it is the only thing that differs.
+#
+# Never seed this from the matcher's own verdict; that calibrates the
+# measurement on the defect it exists to find.
+airpods-max-usbc	amazon	airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	AirPods Max 2 is the next generation
+airpods-max-usbc	amazon	airpods max wireless headphones active noise cancelling at pro level transparency mode personalized 3d audio usb c charging case blue	accept	states the product; nothing in the title contradicts it
+airpods-max-usbc	amazon	airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	states the product; nothing in the title contradicts it
+airpods-max-usbc	amazon	airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone orange	accept	states the product; nothing in the title contradicts it
+amazon-echo-show-8	amazon	adjustable magnetic speaker holder with anti slip base rotatable mount bracket universal stand compatible with amazon echo show 8 echo show 10 and more smart display devices	reject	a stand advertising compatibility
+amazon-echo-show-8	amazon	amazon echo show 8 3 generation benutzerhandbuch	reject	a printed manual, not the device
+amazon-echo-show-8	amazon	amazon echo show 8 das detaillierteste handbuch für das amazon echo show 8 anleitungen einstellung ifttt skills lustiges	reject	a printed manual, not the device
+amazon-echo-show-8	amazon	echo show 8 2nd gen 8 hd smart display with bluetooth and alexa use your voice to control smart home devices play the quran or music and more speaks english khaleeji white	accept	states the product; nothing in the title contradicts it
+amazon-echo-show-8	amazon	echo show 8 2nd gen white bundle with ring video doorbell 2nd gen	reject	a two-device bundle; the price covers both
+amazon-echo-show-8	amazon	echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa charcoal	accept	states the product; nothing in the title contradicts it
+amazon-echo-show-8	amazon	echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa glacier white	accept	states the product; nothing in the title contradicts it
+amazon-echo-show-8	amazon	echo show 8 newest gen vibrant hd 8 7 display with spatial audio and alexa graphite	accept	states the product; nothing in the title contradicts it
+amazon-echo-show-8	amazon	video doorbell 3 by amazon echo show 8 white	accept	states the product; nothing in the title contradicts it
+beats-fit-pro	amazon	fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats black	accept	states the product; nothing in the title contradicts it
+beats-fit-pro	amazon	fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats white	accept	states the product; nothing in the title contradicts it
+cpu-intel-i7-14700k	noon	ajyal core i7 14700k gaming pc rtx 5070 high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black build core i7 14700k gaming pc rtx 5070	reject	a whole PC containing the CPU
+cpu-intel-i7-14700k	noon	galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	a whole PC containing the CPU
+galaxy-a06-64	amazon	galaxy a06 lte android smartphone dual sim mobile phone 4gb ram 64gb storage light blue ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a16-128	amazon	galaxy a16 5g android smartphone dual sim mobile phone 4gb ram 128gb storage blue black ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a16-128	amazon	galaxy a16 android smartphone dual sim mobile phone 4gb ram 128gb storage black ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a16-128	amazon	galaxy a16 android smartphone dual sim mobile phone 4gb ram 128gb storage gray ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a16-128	noon	samsung galaxy a16 4g dual sim light green 4gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-a16-128	noon	samsung galaxy a16 dual sim 4g black 4gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	amazon	galaxy a26 5g android smartphone 128gb storage 6gb ram white 50mp camera large display long battery life ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	amazon	galaxy a26 dual sim 128gb rom 6gb ram gsm only no cdma factory unlocked 5g smartphone mint international version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	noon	samsung galaxy a26 5g dual sim black 6gb ram 128gb international version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	noon	samsung galaxy a26 5g dual sim black 6gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	noon	samsung galaxy a26 5g dual sim white 6gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-a26-128	noon	samsung galaxy a26 dual sim black 6gb ram 128gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-a36-128	amazon	galaxy a36 5g android smartphone 128gb storage 8gb ram awesome lime 6x os upgrades large display octa core processor ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-a36-128	amazon	galaxy a36 enterprise edition dual sim 128gb rom 6gb ram gsm only no cdma factory unlocked 5g smartphone awesome black international version	accept	states the product; nothing in the title contradicts it
+galaxy-a36-128	noon	samsung galaxy a36 5g dual sim awesome black 8gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-buds-fe	amazon	galaxy s21 fe dual sim 128gb rom 6gb ram gsm cdma factory unlocked 5g smartphone graphite international version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	amazon	galaxy s23 fe 5g dual sim android smartphone 8gb ram 128gb storage graphite ksa version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	amazon	galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	amazon	galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp camera 6 7 display slim lighter design exclusive 6 months extended manufacturer warranty ksa version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-buds-fe	noon	samsung galaxy s25 fe dual sim jetblack 8gb 512gb 5g middle east version	reject	an S-series phone answering an earbuds query; FE is the only shared token
+galaxy-s24-128	amazon	galaxy s24 128gb gray 8gb ram android smartphone 50mp camera no manufacturer warranty international version	accept	states the product; nothing in the title contradicts it
+galaxy-s24-128	amazon	soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	a Belkin earphone whose title lists the phones it fits
+galaxy-s25-128	amazon	galaxy s25 128gb	accept	states the product; nothing in the title contradicts it
+galaxy-s25-128	amazon	galaxy s25 128gb silver shadow	accept	states the product; nothing in the title contradicts it
+galaxy-s25-128	amazon	galaxy s25 cell phone 128gb ai smartphone unlocked android ai camera fast processor proscaler display long battery life 2025 navy international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-128	amazon	galaxy s25 sm s931b dual sim 128gb rom 12gb ram gsm only no cdma factory unlocked 5g smartphone icyblue international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-256	amazon	galaxy s25 ai phone 256gb storage 12gb ram mint android smartphone 50mp camera 6 month extended manufacturer warranty ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-256	amazon	galaxy s25 ai phone 256gb storage 12gb ram mint android smartphone 50mp camera long battery life ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-256	noon	samsung galaxy s25 ai dual sim navy 12gb ram 256gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-256	noon	samsung galaxy s25 ai dual sim silver shadow 12gb ram 256gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-edge-256	noon	samsung galaxy s25 edge ai phone dual sim titanium icyblue 12gb ram 256gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	amazon	galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	amazon	galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp camera 6 7 display slim lighter design exclusive 6 months extended manufacturer warranty ksa version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	noon	samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	noon	samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-128	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-256	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-256	noon	samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-256	noon	samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-256	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-fe-256	noon	samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-256	noon	samsung galaxy s25 ultra ai dual sim titanium black 12gb ram 256gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-256	noon	samsung galaxy s25 ultra ai dual sim titanium whitesilver 12gb ram 256gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-256	noon	samsung galaxy s25 ultra dual sim titanium black 12gb ram 256gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-256	noon	samsung galaxy s25 ultra dual sim titanium silverblue 12gb ram 256gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-512	noon	samsung galaxy s25 ultra ai dual sim titanium black 12gb ram 512gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-512	noon	samsung galaxy s25 ultra ai dual sim titanium silverblue 12gb ram 512gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-512	noon	samsung galaxy s25 ultra dual sim titanium black 12gb ram 512gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-512	noon	samsung galaxy s25 ultra dual sim titanium grey 12gb ram 512gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-s25-ultra-512	noon	samsung galaxy s25 ultra dual sim titanium silverblue 12gb ram 512gb 5g international version	accept	states the product; nothing in the title contradicts it
+galaxy-tab-a9-plus-128	noon	samsung galaxy tab a9 plus silver 8gb ram 128gb 5g middle east version	accept	states the product; nothing in the title contradicts it
+gpu-gigabyte-eagle-rtx-4070	noon	colorful dual geforce rtx 4070 white oc edition 12gb gddr6x graphics card pcie 4 0 dlss 3 hdmi 2 1 displayport 1 4a axial tech fan design 0db technology	reject	a Colorful card answering a Gigabyte query
+gpu-rtx-4070-12gb	noon	colorful dual geforce rtx 4070 white oc edition 12gb gddr6x graphics card pcie 4 0 dlss 3 hdmi 2 1 displayport 1 4a axial tech fan design 0db technology	accept	states the product; nothing in the title contradicts it
+gpu-rtx-5070-12gb	noon	galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	a whole PC containing the card
+hisense-u8n-65	extra	hisense 65 inch mini led 4k smart 165hz 8 years os update ai	accept	states the product; nothing in the title contradicts it
+hisense-u8n-65	extra	hisense 65 inch miniled 4k smart tv 8 years os update 165hz	accept	states the product; nothing in the title contradicts it
+hisense-u8n-65	extra	hisense 65 inch miniled pro 4k smart tv 8 years os update 165hz	accept	states the product; nothing in the title contradicts it
+hisense-u8n-65	extra	hisense 65 inch qled 4k smart tv 144hz 8 years os update ai	accept	states the product; nothing in the title contradicts it
+hisense-u8n-65	extra	hisense 65 inch qled 4k smart tv 8 years os update ai	accept	states the product; nothing in the title contradicts it
+hp-omen-16-rtx4070	noon	hp omen 16 u1000nx gaming laptop with 16 inch 240hz display core i9 14900hx processor 32gb ram 1tb ssd 4gb nvidia geforce rtx 4070 graphics card windows 11 english arabic shadow black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	amazon	cloud 3 iii headset for pc ps5 xbox series x s 53mm angled drivers dts memory foam 10mm ultra clear microphone usb c usb a 3 5mm black red al3b	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	amazon	cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm black red	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	amazon	cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm pink	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	amazon	cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm white	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	amazon	hyp erx cloud iii mic upgraded mic replacement fits for hyp erx cloud iii wired wireless gaming headphone detachable noise cancellation backup microphone for crystal gaming voice chat	reject	a replacement microphone for the headset
+hyperx-cloud-3-wired	amazon	hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	extra	hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	headset + mouse bundle (the case CLAUDE.md records for eXtra)
+hyperx-cloud-3-wired	extra	hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	headset + mouse bundle (the case CLAUDE.md records for eXtra)
+hyperx-cloud-3-wired	noon	hyperx cloud iii wired gaming headset for pc ps5 ps4 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black red 727a9aa	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wired	noon	hyperx cloud iii wired gaming headset for pc ps5 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black 727a8aa	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	amazon	cloud iii s wireless gaming headset for multi platform 2 4ghz battery life up to 120 hours 200 hours bluetooth 53mm angled drivers 10mm detachable mic black red	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	amazon	cloud iii s wireless gaming headset for multi platform 2 4ghz bluetooth battery life up to 120 hours 200 hours bluetooth 53mm angled drivers 10mm detachable mic black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	amazon	cloud iii s wireless white	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	extra	hyperx cloud iii s wireless gaming headset 10mm detachable mic 2 4ghz black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	extra	hyperx cloud iii s wireless gaming headset 10mm detachable mic 2 4ghz red and black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	noon	hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black a59yzaa	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	noon	hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black red a59z0aa	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-3-wireless-s	noon	hyperx cloud iii s wireless gaming headset for multi platform 2 4ghz bluetooth battery life up to 120 hours 2 4ghz 200 hours bluetooth 53mm angled drivers 10mm detachable mic white	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-iii-wireless	amazon	cloud 3 iii headset for pc ps5 xbox series x s 53mm angled drivers dts memory foam 10mm ultra clear microphone usb c usb a 3 5mm black red al3b	reject	the wired Cloud III answering the wireless product
+hyperx-cloud-iii-wireless	amazon	cloud iii wireless gaming headset for pc ps5 ps4 up to 120 hour battery 2 4ghz wireless 53mm angled drivers memory foam durable frame 10mm microphone black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-iii-wireless	amazon	hyp erx cloud iii mic upgraded mic replacement fits for hyp erx cloud iii wired wireless gaming headphone detachable noise cancellation backup microphone for crystal gaming voice chat	reject	a replacement microphone for the headset
+hyperx-cloud-iii-wireless	extra	hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	headset + mouse bundle (the case CLAUDE.md records for eXtra)
+hyperx-cloud-iii-wireless	extra	hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	headset + mouse bundle (the case CLAUDE.md records for eXtra)
+hyperx-cloud-iii-wireless	extra	hyperx cloud iii wireless gaming headset black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-iii-wireless	extra	hyperx cloud iii wireless gaming headset wireless black	accept	states the product; nothing in the title contradicts it
+hyperx-cloud-stinger-2	amazon	cloud stinger 2 gaming headset dts headphone x spatial audio lightweight over ear headset with mic swivel to mute function 50mm drivers pc compatible black	accept	states the product; nothing in the title contradicts it
+iphone-16-128	extra	apple iphone 16 5g 6 1 inch 128gb black	accept	states the product; nothing in the title contradicts it
+iphone-16-128	extra	apple iphone 16 5g 6 1 inch 128gb pink	accept	states the product; nothing in the title contradicts it
+iphone-16-128	extra	apple iphone 16 5g 6 1 inch 128gb teal	accept	states the product; nothing in the title contradicts it
+iphone-16-128	extra	apple iphone 16 5g 6 1 inch 128gb ultramarine	accept	states the product; nothing in the title contradicts it
+iphone-16-128	extra	apple iphone 16 5g 6 1 inch 128gb white	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-128	extra	apple iphone 16 plus 5g 6 7 inch 128gb black	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-128	extra	apple iphone 16 plus 5g 6 7 inch 128gb pink	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-128	extra	apple iphone 16 plus 5g 6 7 inch 128gb teal	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-128	extra	apple iphone 16 plus 5g 6 7 inch 128gb ultramarine	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-128	extra	apple iphone 16 plus 5g 6 7 inch 128gb white	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-256	extra	apple iphone 16 plus 5g 6 7 inch 256gb black	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-256	extra	apple iphone 16 plus 5g 6 7 inch 256gb teal	accept	states the product; nothing in the title contradicts it
+iphone-16-plus-256	extra	apple iphone 16 plus 5g 6 7 inch 256gb ultramarine	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-128	extra	apple iphone 16 pro 5g 6 3 inch 128gb black titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-128	extra	apple iphone 16 pro 5g 6 3 inch 128gb desert titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-128	extra	apple iphone 16 pro 5g 6 3 inch 128gb natural titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-128	extra	apple iphone 16 pro 5g 6 3 inch 128gb white titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-256	extra	apple iphone 16 pro 5g 6 3 inch 256gb black titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-256	extra	apple iphone 16 pro 5g 6 3 inch 256gb desert titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-256	extra	apple iphone 16 pro 5g 6 3 inch 256gb natural titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-256	extra	apple iphone 16 pro 5g 6 3 inch 256gb white titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-256	extra	apple iphone 16 pro max 5g 6 9 inch 256gb black titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-256	extra	apple iphone 16 pro max 5g 6 9 inch 256gb desert titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-256	extra	apple iphone 16 pro max 5g 6 9 inch 256gb white titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-512	extra	apple iphone 16 pro max 5g 6 9 inch 512gb black titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-512	extra	apple iphone 16 pro max 5g 6 9 inch 512gb desert titanium	accept	states the product; nothing in the title contradicts it
+iphone-16-pro-max-512	extra	apple iphone 16 pro max 5g 6 9 inch 512gb white titanium	accept	states the product; nothing in the title contradicts it
+iphone-16e-128	extra	apple iphone 16e 5g 6 1 128gb black	accept	states the product; nothing in the title contradicts it
+iphone-16e-128	extra	apple iphone 16e 5g 6 1 128gb white	accept	states the product; nothing in the title contradicts it
+lg-c4-65-oled	extra	lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	a QNED panel answering an OLED query
+lg-g4-65-oled	extra	lg 65 inch oled evo 4k smart tv ai c5 144 hz	reject	the 2025 C5 answering a G4 query
+lg-g4-65-oled	extra	lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	a QNED panel answering an OLED query
+lg-qned80-65	extra	lg 65 inch qned 4k smart tv	accept	states the product; nothing in the title contradicts it
+lg-qned80-65	extra	lg 65 inch qned 4k smart tv 2026 144 hz vrr slim	reject	a 2026 model answering a QNED80 query
+lg-qned80-65	extra	lg 65 inch qned 4k smart tv magic remote slim design	accept	states the product; nothing in the title contradicts it
+lg-qned80-65	extra	lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	QNED evo is the 90-series, not QNED80
+logitech-g735-wireless	amazon	cloud alpha wireless gaming headset for pc 300 hour battery life dts headphone x spatial audio memory foam dual chamber drivers noise canceling mic durable aluminum frame red black	reject	a HyperX Cloud headset answering a Logitech query
+logitech-g735-wireless	amazon	cloud jet gaming wireless headset black	reject	a HyperX Cloud headset answering a Logitech query
+logitech-mx-master-3s	extra	logitech mx master 3s wireless mouse graphite	accept	states the product; nothing in the title contradicts it
+logitech-mx-master-3s	extra	logitech mx master 3s wireless mouse pale grey	accept	states the product; nothing in the title contradicts it
+macbook-air-13-m4	extra	apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu midnight	accept	states the product; nothing in the title contradicts it
+macbook-air-13-m4	extra	apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu silver	accept	states the product; nothing in the title contradicts it
+macbook-air-13-m4	extra	apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu sky blue	accept	states the product; nothing in the title contradicts it
+macbook-air-15-m4	extra	apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu midnight	accept	states the product; nothing in the title contradicts it
+macbook-air-15-m4	extra	apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu sky blue	accept	states the product; nothing in the title contradicts it
+macbook-air-15-m4	extra	apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu starlight	accept	states the product; nothing in the title contradicts it
+nintendo-switch-oled	amazon	cloud alpha gaming headset dual chamber drivers legendary comfort aluminum frame detachable microphone works on pc ps4 ps5 xbox one xbox series x s nintendo switch and mobile red	reject	a headset listing Switch among its compatible platforms
+nintendo-switch-oled	amazon	hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	reject	a headset listing Switch among its compatible platforms
+ps5-pro-2tb	extra	playstation 5 pro console with ea fc 26	reject	console bundled with a game
+ps5-pro-2tb	extra	sony playstation 5 pro console with wireless controller	accept	states the product; nothing in the title contradicts it
+ps5-pro-2tb	extra	sony playstation 5 pro console with wireless controller 2t ssd	accept	states the product; nothing in the title contradicts it
+samsung-s90d-65-oled	extra	samsung 65 inch 4k smart tv oled 165 hz	accept	states the product; nothing in the title contradicts it
+tcl-c755-65	extra	skyworth 65 inch 4k smart mini led 120hz	reject	a Skyworth TV answering a TCL query
+xbox-series-x-1tb	amazon	blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	a Razer headset for Xbox, not the console
+
+# Wearables, from two live probes (jarir + amazon, Apple Watch Series 11).
+apple-watch-series-11-46	amazon	watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	amazon	watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	amazon	watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	amazon	watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	states the product; nothing in the title contradicts it
+huawei-watch-gt5-pro-46	amazon	watch gt 5 pro 46 mm smartwatch sharp edged design pro level sports watch health tracking ecg monitoring up to 14 days battery life gps bluetooth call ios android compatible titanium	accept	states the product; nothing in the title contradicts it
+xiaomi-watch-s4	amazon	watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	an Apple Watch Series 11 answering a Xiaomi query — amazon states the brand in a separate field, so nothing in the title contradicts it
+xiaomi-watch-s4	amazon	watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	an Apple Watch Series 11 answering a Xiaomi query — amazon states the brand in a separate field, so nothing in the title contradicts it
+xiaomi-watch-s4	amazon	watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	an Apple Watch Series 11 answering a Xiaomi query — amazon states the brand in a separate field, so nothing in the title contradicts it
+xiaomi-watch-s4	amazon	watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	an Apple Watch Series 11 answering a Xiaomi query — amazon states the brand in a separate field, so nothing in the title contradicts it
+apple-silicone-case-magsafe	amazon	compatible with apple watch series 11 10 46mm case 2pcs silicone protective case cover anti scratch shockproof protective shell bezel bumper frame for iwatch 10 11 46mm accessories	reject	a case for an Apple Watch answering a query for the iPhone case
+apple-clear-case-magsafe	amazon	2 pack hard clear case with tempered glass screen protector for apple watch ultra thin anti scratch protective cover for iwatch compatible with 46mm apple watch series 11 2025 series 10	reject	a case for an Apple Watch answering a query for the iPhone case
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps jet black aluminum case black sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps jet black aluminum case black sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps space grey aluminum case black sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps space grey aluminum case black sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case black sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case natural milanese loop medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case slate milanese loop medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band medium large	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band small medium	accept	states the product; nothing in the title contradicts it
+apple-watch-series-11-46	jarir	apple watch series 11 46 smartwatch gps cellular gold titanium case light blush sport band small medium	accept	states the product; nothing in the title contradicts it
+# ...and the same rows against the 42mm sibling, which is what fix 2 stops.
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps jet black aluminum case black sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps jet black aluminum case black sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps space grey aluminum case black sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps space grey aluminum case black sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case black sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case natural milanese loop medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular slate titanium case slate milanese loop medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band medium large	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference
+apple-watch-series-11-42	jarir	apple watch series 11 46 smartwatch gps cellular gold titanium case light blush sport band small medium	reject	a 46mm watch answering a 42mm query — the size is the only difference

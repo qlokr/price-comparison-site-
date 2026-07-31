@@ -1,0 +1,158 @@
+# Vocabulary gaps somebody looked at and accepted, with the reason.
+#
+#   <list>	<entry>	<reason>
+#
+# A missing Arabic form is a defect by default: amazon.sa answers an English URL
+# with an Arabic title, so an English-only entry is silent on the store that is
+# often cheapest. Four such entries have shipped green on an all-English suite.
+# A line here says a human read the case and it is genuinely not translatable —
+# never that the run was noisy.
+#
+# Use `*` as the list to exempt an entry everywhere it appears.
+
+# ---- Latin runs inside Arabic titles -------------------------------------
+# A Saudi store writes the Arabic sentence and leaves the model line in Latin:
+# «لابتوب اسوس تاف جيمنج A15 معالج Ryzen 7 وكرت RTX 4060». The Latin token is
+# what the store prints on BOTH sides, so the English entry matches an Arabic
+# title directly and a transliteration would add nothing. Verified against the
+# captured store rows — every one of these appears in Latin there.
+COMPONENT_MARKERS	rtx	Latin run inside an Arabic title — stores never transliterate a GPU family
+COMPONENT_MARKERS	gtx	Latin run inside an Arabic title
+COMPONENT_MARKERS	ryzen	Latin run inside an Arabic title
+COMPONENT_MARKERS	radeon	Latin run inside an Arabic title
+COMPONENT_MARKERS	geforce	Latin run inside an Arabic title
+COMPONENT_MARKERS	snapdragon	Latin run inside an Arabic title
+COMPONENT_MARKERS	dimensity	Latin run inside an Arabic title
+COMPONENT_MARKERS	exynos	Latin run inside an Arabic title
+CAPACITY_UNITS	mb	Latin unit; the Arabic «ميجابايت» is already a separate key in this map
+MODEL_QUALIFIERS	cellular	Latin run — a store writes «واي فاي + Cellular»
+MODEL_QUALIFIERS	fe	Latin two-letter suffix; Samsung prints "FE" in Arabic titles too
+MODEL_QUALIFIERS	se	Latin two-letter suffix; Apple prints "SE" in Arabic titles too
+MODEL_QUALIFIERS	ti	Latin two-letter suffix; «تي اي» is two tokens against a one-token key
+PRODUCT_LINE_GROUPS	ssd	Latin acronym, printed as SSD in Arabic titles
+PRODUCT_LINE_GROUPS	hdd	Latin acronym, printed as HDD in Arabic titles
+
+# ---- Brand acronyms Arabic does not spell out -----------------------------
+# Two or three Latin letters that a store prints as letters. «اتش بي» is three
+# tokens against a one-token key — the documented `GT` limitation, and the same
+# reason CLAUDE.md gives for skipping OnePlus, DJI and Secretlab.
+BRAND_TOKENS	hp	acronym; «اتش بي» is two tokens against a one-token key
+BRAND_TOKENS	msi	acronym; «ام اس اي» is three tokens
+BRAND_TOKENS	jbl	acronym; «جي بي ال» is three tokens
+BRAND_TOKENS	lg	acronym; «ال جي» is two tokens
+BRAND_TOKENS	tcl	acronym; «تي سي ال» is three tokens
+BRAND_TOKENS	aoc	acronym; «ايه او سي» is three tokens
+BRAND_TOKENS	wd	acronym; «دبليو دي» is two tokens — `western` carries the Arabic
+BRAND_TOKENS	amd	acronym; «ايه ام دي» is three tokens
+BRAND_TOKENS	esr	acronym; «اي اس ار» is three tokens
+BRAND_TOKENS	uag	acronym; «يو ايه جي» is three tokens
+BRAND_TOKENS	dji	acronym; «دي جي اي» is three tokens — already recorded in tokenVariants.ts
+COMPONENT_VENDORS	amd	acronym; see BRAND_TOKENS/amd
+BRAND_TOKENS	skill	G.SKILL tokenises to `g`+`skill`; Arabic prints the brand in Latin
+BRAND_TOKENS	bitdo	8BitDo tokenises to `8`+`bitdo`; Arabic prints the brand in Latin
+BRAND_TOKENS	8bitdo	written form, unreachable by construction — see the round-trip section
+BRAND_TOKENS	lian	Lian Li is two words; the Arabic is two tokens as well
+BRAND_TOKENS	insta	Insta360 tokenises to `insta`+`360`; Arabic prints the brand in Latin
+BRAND_TOKENS	gigabyte	deliberate: «جيجابايت» is the Arabic CAPACITY unit — mapping it would put a Gigabyte brand token in every `128 جيجابايت` listing (documented in tokenVariants.ts)
+BRAND_TOKENS	nothing	deliberate: the English word is a common noun; an Arabic pair would make «لا شيء» a brand token
+
+# ---- Niche brands stores print in Latin ------------------------------------
+# Low-volume in Saudi retail, and every captured listing for them is Latin-only.
+# These are the honest weak spot: if one of them starts appearing in Arabic
+# titles, this line is the record that nobody has checked since.
+BRAND_TOKENS	hisense	no established one-token Arabic spelling in the captured rows
+BRAND_TOKENS	philips	no established one-token Arabic spelling in the captured rows
+BRAND_TOKENS	seagate	no established one-token Arabic spelling in the captured rows
+BRAND_TOKENS	kingston	no established one-token Arabic spelling in the captured rows
+BRAND_TOKENS	corsair	no established one-token Arabic spelling in the captured rows
+BRAND_TOKENS	secretlab	«سيكرت لاب» is two tokens — documented in tokenVariants.ts
+BRAND_TOKENS	dxracer	«دي اكس ريسر» is three tokens
+BRAND_TOKENS	asrock	«ايه اس روك» is three tokens
+BRAND_TOKENS	deepcool	«ديب كول» is two tokens
+BRAND_TOKENS	nzxt	acronym; «ان زد اكس تي» is four tokens
+BRAND_TOKENS	xgimi	«اكس جيمي» is two tokens
+BRAND_TOKENS	kitchenaid	«كيتشن ايد» is two tokens
+BRAND_TOKENS	otterbox	«اوتر بوكس» is two tokens
+BRAND_TOKENS	tomtoc	«توم توك» is two tokens
+BRAND_TOKENS	whitestone	«وايت ستون» is two tokens
+BRAND_TOKENS	paperlike	«بيبر لايك» is two tokens
+BRAND_TOKENS	lamicall	«لاميكول» — no established spelling in the captured rows
+
+# ---- Model lines stores print in Latin -------------------------------------
+# A sub-line is a proper noun a store keeps in Latin even mid-Arabic:
+# «ماوس رايزر DeathAdder V3». The lines that DO get transliterated (tuf, rog,
+# strix, legion, victus …) are already paired in TRANSLITERATIONS; these are the
+# remainder, and each was checked against the captured rows.
+PRODUCT_LINE_GROUPS	imac	Latin proper noun
+PRODUCT_LINE_GROUPS	portal	Latin proper noun
+PRODUCT_LINE_GROUPS	desktop	Latin; the Arabic «مكتبي» would collide with furniture listings
+PRODUCT_LINE_GROUPS	mate	Latin proper noun
+PRODUCT_LINE_GROUPS	pura	Latin proper noun
+PRODUCT_LINE_GROUPS	nova	Latin proper noun
+PRODUCT_LINE_GROUPS	xps	Latin acronym
+PRODUCT_LINE_GROUPS	vostro	Latin proper noun
+PRODUCT_LINE_GROUPS	emberton	Latin proper noun
+PRODUCT_LINE_GROUPS	stanmore	Latin proper noun
+PRODUCT_LINE_GROUPS	woburn	Latin proper noun
+PRODUCT_LINE_GROUPS	acton	Latin proper noun
+PRODUCT_LINE_GROUPS	master	Latin proper noun (Logitech MX Master)
+PRODUCT_LINE_GROUPS	anywhere	Latin proper noun (Logitech MX Anywhere)
+PRODUCT_LINE_GROUPS	lift	Latin proper noun (Logitech Lift)
+PRODUCT_LINE_GROUPS	ergo	Latin proper noun (Logitech Ergo)
+PRODUCT_LINE_GROUPS	deathadder	Latin proper noun
+PRODUCT_LINE_GROUPS	viper	Latin proper noun
+PRODUCT_LINE_GROUPS	basilisk	Latin proper noun
+PRODUCT_LINE_GROUPS	naga	Latin proper noun
+PRODUCT_LINE_GROUPS	cobra	Latin proper noun
+PRODUCT_LINE_GROUPS	virtuoso	Latin proper noun
+PRODUCT_LINE_GROUPS	void	Latin proper noun
+PRODUCT_LINE_GROUPS	venu	Latin proper noun
+PRODUCT_LINE_GROUPS	instinct	Latin proper noun
+PRODUCT_LINE_GROUPS	fenix	Latin proper noun
+PRODUCT_LINE_GROUPS	forerunner	Latin proper noun
+PRODUCT_LINE_GROUPS	vivoactive	Latin proper noun
+PRODUCT_LINE_GROUPS	elements	Latin proper noun (WD Elements)
+PRODUCT_LINE_GROUPS	passport	Latin proper noun (WD My Passport)
+PRODUCT_LINE_GROUPS	magnifica	Latin proper noun
+PRODUCT_LINE_GROUPS	dedica	Latin proper noun
+PRODUCT_LINE_GROUPS	eletta	Latin proper noun
+PRODUCT_LINE_GROUPS	pencil	Apple Pencil — «قلم ابل» puts the line word second; the pair would key on «قلم», a common noun
+
+# ---- Unreachable by construction, tracked in the round-trip section --------
+# Listed so the bilingual count is not inflated by entries that cannot fire in
+# EITHER language. Fix the tokenisation, not the vocabulary.
+COMPONENT_MARKERS	i3	tokenises to `i`+`3` — see the ROUND-TRIP section; handled by the `corei` special case in extractComponents
+COMPONENT_MARKERS	i5	tokenises to `i`+`5` — see the ROUND-TRIP section
+COMPONENT_MARKERS	i7	tokenises to `i`+`7` — see the ROUND-TRIP section
+COMPONENT_MARKERS	i9	tokenises to `i`+`9` — see the ROUND-TRIP section
+
+# ===========================================================================
+# ROUND-TRIP: entries `tokenizeForMatch` splits, so the rule reading them can
+# never fire. Prefix the list with `roundtrip:`.
+#
+# These are NOT translation gaps — they are dead code in data form. Two kinds:
+#
+#  • a multi-word alias sitting in a set-lookup list, which is inert but
+#    harmless: the single-word alias next to it does the work.
+#  • `5g` / `4g` / `i5`, which are the documented live defects. Fixing either
+#    changes matcher behaviour and is deliberately out of scope here; they are
+#    recorded so the count is visible and so a NEW split entry still fails.
+# ===========================================================================
+roundtrip:BRAND_TOKENS	جيم سير	multi-word alias in a set-lookup list; the one-token «جيمسير» beside it carries the brand
+roundtrip:BRAND_TOKENS	ريد دراجون	multi-word alias; the one-token «ريدراجون» beside it carries the brand
+roundtrip:BRAND_TOKENS	ستيل سيريز	multi-word alias; the Latin `steelseries` carries the brand
+roundtrip:BRAND_TOKENS	هايبر اكس	multi-word alias; the Latin `hyperx` carries the brand
+roundtrip:BRAND_TOKENS	ثرست ماستر	multi-word alias; the one-token «ثرستماستر» beside it carries the brand
+roundtrip:BRAND_TOKENS	8bitdo	written form; the `bitdo` token beside it is what a title actually yields
+roundtrip:BRAND_TOKENS	اكس بوكس	multi-word alias; the Latin `xbox` carries the brand
+roundtrip:BRAND_TOKENS	الين وير	multi-word alias; the Latin `alienware` carries the brand
+roundtrip:CATEGORY_NOUNS	لوحه مفاتيح	multi-word alias; «كيبورد» beside it carries the noun
+roundtrip:CATEGORY_NOUNS	يد تحكم	multi-word alias; «تحكم» beside it carries the noun
+roundtrip:ACCESSORY_TERMS	شاشه لاصقه	multi-word alias; «واقي» and «حمايه» carry the intent
+roundtrip:ACCESSORY_TERMS	قطع غيار	multi-word alias; `attachments` carries the intent (the Dyson parts-kit case)
+roundtrip:NOISE_TOKENS	5g	LIVE DEFECT — the documented one. Handled instead by networkTokenIndexes(), which sets the loose `5`/`g` aside on both sides. The entry itself has never once matched.
+roundtrip:NOISE_TOKENS	4g	LIVE DEFECT — same shape as 5g, same workaround
+roundtrip:COMPONENT_MARKERS	i3	LIVE DEFECT — handled instead by the `tokens[i] === "i" ? "corei"` special case in extractComponents
+roundtrip:COMPONENT_MARKERS	i5	LIVE DEFECT — same, and the one CLAUDE.md records as documented-but-never-applied
+roundtrip:COMPONENT_MARKERS	i7	LIVE DEFECT — same
+roundtrip:COMPONENT_MARKERS	i9	LIVE DEFECT — same

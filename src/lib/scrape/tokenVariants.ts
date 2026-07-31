@@ -29,7 +29,7 @@ import { ACCESSORY_TERMS, FITS_ALIASES, SYNONYMS, normalize } from "../search";
  * appears in capacity strings, which is fine, but a token like `pro` must not
  * map to anything that could match a different product line.
  */
-const TRANSLITERATIONS: Record<string, string[]> = {
+export const TRANSLITERATIONS: Record<string, string[]> = {
   // Model qualifiers — the tokens that decide *which* variant a listing is.
   pro: ["برو"],
   max: ["ماكس"],
@@ -639,7 +639,7 @@ export const MODEL_QUALIFIERS: Set<string> = new Set(
  * (the brand guard already covers that, and doing both would double-reject on
  * one signal).
  */
-const PRODUCT_LINE_GROUPS: string[][] = [
+export const PRODUCT_LINE_GROUPS: string[][] = [
   // Apple. `macbook`/`imac` are laptops and desktops; `ipad` a tablet;
   // `iphone` a phone; `airpods` and `watch` are neither.
   ["macbook", "imac", "ipad", "iphone", "airpods", "watch"],
@@ -1064,7 +1064,7 @@ export const NOISE_TOKENS: Set<string> = new Set([
 ]);
 
 /** Storage / memory units, in both languages. */
-const CAPACITY_UNITS: Record<string, string> = {
+export const CAPACITY_UNITS: Record<string, string> = {
   gb: "gb",
   جيجابايت: "gb",
   جيجا: "gb",
@@ -1125,7 +1125,7 @@ export function extractCapacities(tokens: string[]): Set<string> {
  * listing must still never answer an RTX 4060 query, because that is a
  * different laptop at a different price.
  */
-const COMPONENT_MARKERS: Record<string, string> = {
+export const COMPONENT_MARKERS: Record<string, string> = {
   /**
    * Apple silicon. `M3` and `M4` are different machines at different prices,
    * and nothing else caught the difference once token coverage became a score:
@@ -1373,6 +1373,31 @@ export const SLOT_UNITS = new Set([
   "mm", "cm", "inch", "بوصه", "انش", "hz", "khz", "mhz", "ghz", "k", "w", "mah", "wh",
 ]);
 
+/**
+ * Product-type nouns that stand in for the unit, and the unit they mean.
+ *
+ * Jarir drops the unit and keeps the category noun: `Apple Watch Series 11 **46
+ * Smartwatch**, GPS, Jet Black Aluminum Case`. The catalogue writes the same
+ * watch as `Apple Watch Series 11 46mm GPS`, so one side keyed `mm:46` and the
+ * other `smartwatch:46` — two slots that can never meet, and absence is
+ * silence. Nothing compared the case sizes at all, so a 46 answered a 42 query
+ * and back. Same shape as the `43"` vs `50 Inch` gap, one level further along:
+ * there the *spelling* of the unit differed, here the unit is simply absent and
+ * the noun is standing where it was.
+ *
+ * Only a noun that can never be followed by a *generation* belongs here.
+ * `smartwatch` qualifies: every generation the catalogue stocks is written
+ * before it (`Watch Series 11`, `Galaxy Watch8`), never after. Bare `watch`
+ * does **not** — `Galaxy Watch 8` is a generation, and mapping it would compare
+ * an 8 against a 44 and empty the category the other way. That asymmetry is the
+ * whole reason this is a two-entry map and not a rule about category nouns.
+ *
+ * No Arabic entry, and it is a real gap rather than an oversight: «ساعة ذكية»
+ * is two tokens against a one-token key, the same limitation recorded for
+ * «جي تي». An Arabic title stating «46 ملم» is unaffected — it has its unit.
+ */
+const SIZE_NOUNS: Record<string, string> = { smartwatch: "mm" };
+
 export function numberSlots(tokens: string[]): Map<string, Set<string>> {
   const skip = capacityTokenIndexes(tokens);
   for (const index of componentTokenIndexes(tokens)) skip.add(index);
@@ -1413,8 +1438,10 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
     if (!qualifier) continue;
 
     // The smallest variant is an arbitrary but stable choice of canonical form;
-    // all that matters is that both sides pick the same one.
-    const key = canonicalToken(qualifier);
+    // all that matters is that both sides pick the same one. A product-type
+    // noun standing in for a unit keys to the unit, so `46 Smartwatch` and
+    // `46mm` land in the same slot.
+    const key = SIZE_NOUNS[canonicalToken(qualifier)] ?? canonicalToken(qualifier);
     if (!slots.has(key)) slots.set(key, new Set());
     slots.get(key)!.add(value);
   }

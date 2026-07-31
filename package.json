@@ -33,6 +33,13 @@
     "diag:priced": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-priced.ts",
     "diag:cls": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-cls.ts",
     "diag:trending": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-trending.ts",
+    "diag:empty": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-empty.ts",
+    "metrics:matcher": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/matcher-metrics.ts",
+    "check:product": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-product.ts",
+    "audit:vocab": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-vocab.ts",
+    "report:suspicion": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/report-suspicion.ts",
+    "corpus:real": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/corpus-real.ts",
+    "pretest:scrape": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-product.ts",
     "diag:strip": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-strip.ts"
   },
   "dependencies": {

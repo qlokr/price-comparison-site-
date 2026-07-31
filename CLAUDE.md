@@ -650,6 +650,68 @@ CHURN=0 — a change worth five wrong rows on one real noon page, completely
 invisible. This is the clearest example yet of why the real cells are the
 headline.
 
+### A watch names its own body, and the word for it is an accessory word
+
+`Apple Watch Series 10 46mm Jet Black **Aluminium Case** with Black Sport Band`
+is the watch. `case` is in `ACCESSORY_TERMS`, so `accessory-word` rejected it —
+and Apple, Samsung, Honor and Huawei all title a watch that way, so **all 36
+catalogue wearables were rejected against their own listings**. Measured on a
+live amazon.sa page for `Apple Watch Series 11 46mm GPS`: 48 rows, **0
+accepted**, the genuine 1,579 SAR row among the ones thrown away.
+
+Jarir hid it. It writes `…46 Smartwatch**,** GPS, Jet Black Aluminum Case`, and
+`identityPrefix` cuts at the first comma, so the material never entered the
+identity there — the category had a price on the one store that could not show
+the defect, and none on the two that could.
+
+The signal is the **material one position before the accessory word**
+(`BODY_MATERIALS` in `priceFetcher.ts`), the same one-position shape as
+`isBrandPhrase`. A genuine accessory names its own construction — `armor`,
+`rugged`, `silicone`, `tempered` — never what the *device* is milled from. On
+that same live page, all 30 accessory rows still reject: `Rugged Armor Pro 2 …
+Case with Band Strap`, `Case with Screen Protector for Apple Watch Series
+11/10`, `3 Pack PC Case Screen Protector`. The backstop for the one shape that
+is genuinely both — a milled aluminium case sold *for* a watch — is
+`looksLikeCompatibilityItem`, which reads the `for` against the query tokens.
+
+**It exposed a conflation that `accessory-word` had been covering by accident.**
+`Xiaomi Watch S4 46mm` now accepts amazon's `Watch Series 11 GPS 46mm
+Smartwatch with Jet Black Aluminium Case` at 0.80 — amazon states the brand in
+a separate field, `s4` tokenises to `s` + `4`, and `watch` is not in
+`CATEGORY_NOUNS`, so the row's only missing discriminating token is the `4` and
+`no-identity` needs *all* of them missing. Four wrong rows on that page, against
+twenty wrong rows removed elsewhere. Accidental cover is not cover — the same
+lesson `price-sanity` learned when it was doing identity's job for the Galaxy
+A36 — but the fix is not free and is recorded under **Knowingly unfixed**.
+
+### The unit the store dropped, and the noun left standing in its place
+
+Jarir writes `Apple Watch Series 11 **46 Smartwatch**, GPS, …`. The catalogue
+writes `Apple Watch Series 11 46mm GPS`. One side keyed `mm:46`, the other
+`smartwatch:46` — two slots that can never meet, and absence is silence, so
+**nothing compared the case sizes at all**. On the live Jarir page: all 20 rows
+of the 46mm watch were accepted for a **42mm** query, at 1,929 SAR against a
+product that sells for 1,799.
+
+`SIZE_NOUNS` in `tokenVariants.ts` maps the noun to the unit it is standing in
+for, so both sides key `mm`. It ships with one entry, and the constraint on
+adding a second is the whole rule: **only a noun that can never be followed by a
+generation**. `smartwatch` qualifies — every generation the catalogue stocks is
+written *before* it (`Watch Series 11`, `Galaxy Watch8`). Bare `watch` does
+**not**: `Galaxy Watch 8` puts a generation exactly where `46 Smartwatch` puts a
+size, and mapping it would compare an 8 against a 44 and empty the category from
+the other side. Both directions are pinned in `test-scrape.ts`.
+
+This shipped in the same commit as the material rule above, and had to. Fixing
+`accessory-word` alone admits the amazon and noon watch listings, where the size
+is the only difference between two SKUs 200 SAR apart — a wrong-size price is
+what you get for fixing the empty cell on its own.
+
+No Arabic entry, and that is a real gap rather than an oversight: «ساعة ذكية» is
+two tokens against a one-token key, the same limitation `vocab-exemptions.tsv`
+records for «جي تي». An Arabic title writing «46 ملم» is unaffected; it has its
+unit.
+
 ### A letter that is really half a brand name
 
 Jarir sells the wheel as `Logitech **G** Driving Force G29 Racing Wheel`.
@@ -1180,6 +1242,18 @@ cell looked like a fresh over-rejection until the full title turned out to end
 
 ### Knowingly unfixed
 
+- **`Xiaomi Watch S4 46mm` ← amazon's unbranded `Watch Series 11 GPS 46mm`.**
+  Four wrong rows on one real page, newly visible now that `accessory-word` no
+  longer rejects a watch for naming its own case. Nothing in the title
+  contradicts the query: amazon puts the brand in a separate field, `s4` splits
+  into `s` + `4`, and `watch` is not a `CATEGORY_NOUNS` entry, so `no-identity`
+  sees one discriminating token present and stays silent. Two candidate fixes,
+  both too large to bundle with the rule that exposed it: adding `watch` to
+  `CATEGORY_NOUNS` (which `check:product` then flags as a bad `baseModel` on
+  ~15 wearables, so their `baseModel` has to move first), or letting the brand
+  *conflict* rule infer an unstated brand through `BRAND_EXCLUSIVE_TOKENS` the
+  way the confidence rule already does — a change across 108 brands and 443
+  tokens that needs its own real-cell measurement.
 - **The remaining corpus sibling pairs**, all the "absence" half of the
   line-word class: the query names something (`ANC`, `True`, `HS80`) and the
   listing simply does not. Rejecting on absence is what manufactures empty
@@ -1574,6 +1648,134 @@ Three rules, each load-bearing:
   under the others. The fetch stops only when the last waiter goes. Note
   `addEventListener("abort", …)` does **not** fire on an already-aborted signal — that is
   checked explicitly, and missing it meant an abandoned request ran to completion anyway.
+
+## Before you add a product or a word: four commands
+
+Every defect above has the same shape — a rule that worked until a product
+arrived it had never seen (`5G`, «ون بلس», `Logitech G`, `43"` vs `50 Inch`,
+`2T` vs `2TB`, `i5` splitting into `i`+`5`). Each was found weeks late, by a
+screenshot. These catch the next one on the commit that causes it.
+
+```bash
+npm run check:product            # the gate — also runs before test:scrape
+npm run check:product -- iphone  # one product, or any id substring
+npm run audit:vocab              # dead rules, tokenisation, bilingual table
+npm run corpus:real              # the matcher against real store titles
+npm run report:suspicion         # where the next defect probably is
+npm run metrics:matcher          # the four numbers that must not move
+```
+
+### `check:product` — six checks, and what a failure means
+
+Run it before adding a catalogue row; `pretest:scrape` runs it for you, so
+`npm run test:scrape` cannot pass with a bad product.
+
+| failure | what it means |
+| --- | --- |
+| **self-match** | the product does not match its own name. Dead data — an empty cell on every store. In practice always a `baseModel` the name never states. |
+| **arabic-parity** | `nameAr` does not resolve to the product. **Latent exposure, not an active defect** — see below; it was a guaranteed empty cell only while amazon.sa answered in Arabic, which it no longer does. Usually a `baseModel` with no Arabic form. |
+| **sibling** | it matches, or is matched by, another product of the same brand and family. A wrong price. Checked **both directions** against every peer, not one — the generated corpus only compares within a category, and the worst real conflations cross categories (`Galaxy S25 FE` ← `Galaxy Buds FE`). |
+| **base-model** | the required token is a `CATEGORY_NOUNS` entry (`processor`, `pad`, `keyboard`), so every competitor in the category satisfies it, or it appears in neither the name, `nameAr` nor the keywords. |
+| **price** (warn) | `basePrice` is >3× or <⅓ its `category/type` median. Never displayed, but `explainPriceSanity` and `CATEGORY_PRICE_FLOOR` divide by it — a 10× typo does not show up as a wrong price, it shows up as a working guard going quiet. |
+| **notation** (warn) | the name carries a mark `normalize()` erases with nothing to spell it out. This is the `43"` class: 85 products lost their screen size for weeks, and `S25+`/`S25` reduced to the same string. |
+
+**The baseline is not an exemption list.** `check-product-baseline.tsv` holds
+605 known failures, so the gate answers *did this commit make it worse*. Every
+line is a product that will show a wrong or missing price somewhere. Shrink it;
+never grow it to turn a run green. A baselined entry that starts passing fails
+the run too (`FIXED`), so the file cannot rot.
+
+### amazon.sa answers the English URL in English — the old premise is false
+
+This file says in several places that amazon.sa answers an English URL with an
+**Arabic** title, and treats that as the reason Arabic parity is urgent. It is
+no longer true, and the stale note has already misdirected work once.
+
+Measured across the five amazon captures in `tmp/captures`, including one taken
+today: **237 rows, 0 with an Arabic title.** The `/-/en/` prefix does what it
+says. The premise was accurate when `toLatinQuery` was written — the fix landed,
+and the note describing the problem outlived it.
+
+What follows from that, and what does not:
+
+- **The 512 `arabic-parity` entries in `check-product-baseline.tsv` are latent
+  exposure, not 512 empty cells.** No enabled store currently answers in Arabic,
+  so no user-reachable path reads `nameAr` against a store title. They become
+  live the moment a store starts serving Arabic titles, or an Arabic-titled
+  store is enabled — which is why the entries stay in the baseline and the gate
+  keeps counting them.
+- **The bilingual rule for vocabulary stands unchanged.** Every defect it was
+  written for — «ون بلس», `A17 برو`, «ابل واتش سيريز 10» — was real when it was
+  found, and the site's own search, the catalogue and every `nameAr` are Arabic
+  regardless of what a store returns. The justification is the product, not
+  amazon's current locale behaviour.
+- **Do not spend a live probe re-confirming this.** It is measured, on captures
+  in the repo, and re-checkable offline.
+
+### A vocabulary addition needs its Arabic form in the same commit
+
+`audit:vocab` fails on an English entry with no Arabic counterpart, in any list
+whose rule **compares** the query against the listing. Four English-only entries
+have shipped green on an all-English suite and failed live in the language
+amazon.sa actually serves. Write the Arabic assertion first.
+
+A gap that genuinely cannot be closed goes in `vocab-exemptions.tsv` **with a
+reason** — «جي تي» is two tokens against a one-token key, and that is a real
+limitation. Recording it is not the same as tolerating it; an unrecorded gap
+fails the run.
+
+A list where the rule only asks "is this token in the set" (`CONDITION_TERMS`,
+`ACCESSORY_TERMS`, `NOISE_TOKENS`, `CATEGORY_NOUNS`) needs no pair: an Arabic
+member fires on an Arabic title by itself. That distinction is in the script,
+and getting it wrong in the strict direction reports 70 working entries.
+
+### A rule with zero fires is suspect until explained
+
+`audit:vocab` counts every rule's rejections across the generated corpus and
+every captured store row, and every vocabulary entry against the tokens of every
+catalogue name, spec and captured title. Zero is not proof of a bug. It is a
+question that always deserves an answer, and **three real defects have had
+exactly this signature**.
+
+Two kinds, and the first is the one that keeps recurring:
+
+- **unreachable** — `tokenizeForMatch` splits the entry, so the rule reading it
+  can never see it. `5g` and `4g` in `NOISE_TOKENS` and `i3`/`i5`/`i7`/`i9` in
+  `COMPONENT_MARKERS` are still in this state today; each is handled by a
+  workaround elsewhere (`networkTokenIndexes`, the `corei` special case) and the
+  entry itself has never once matched. Recorded in `vocab-exemptions.tsv` under
+  `roundtrip:`; a **new** one fails the run.
+- **dead** — survives tokenisation but appears in no real text we hold. Mostly
+  alternate spellings kept deliberately; read the list rather than trusting it.
+
+### Never conclude absence from truncated output
+
+Three wrong diagnoses in this project came from reading the first five rows.
+Every tool here prints `showing N of M`, and `corpus:real -- --accepted` prints
+whole titles. If a report says a rule never fires, check the tool is measuring
+the same thing the app runs — counting through `explainMatch` instead of
+`scoreMatch` reported `no-identity` and `low-score` as zero-fire, which looks
+exactly like the real defect.
+
+### Two corpora, and the real one is the headline
+
+`corpus:matcher` generates both sides from the catalogue, so it can only test
+vocabulary the catalogue already contains — and it missed **every** defect
+listed in this file. `corpus:real` reads the same matcher against real captured
+store titles, with their commas, third-party sellers and bundles.
+
+```
+generated   1295 cases,   6 wrong   (sibling conflations)
+real       24446 cases, 198 accepted, 49 of those wrong  (24.7%)
+            546 real store titles across 17 captured pages
+            amazon 24/66 · noon 14/50 · extra 11/62 · jarir 0/20
+```
+
+Report both counts on every change. A rule that lowers the generated count while
+dropping a real cell is a regression with every suite green. `corpus:real` grows
+by copying a probe into `tmp/captures/<store>-<slug>.html`; classify the newly
+accepted rows with `corpus:real -- --accepted` into `real-corpus-truth.tsv`, and
+never seed that file from the matcher's own verdict.
 
 ## Launch-traffic settings, and when to revert them
 

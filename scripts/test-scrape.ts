@@ -19,6 +19,7 @@ import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
 import { conditionMarker, cpuFamily, extractComponents, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
+import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
 
 let pass = 0;
@@ -1791,6 +1792,92 @@ check(
     "the same generation still matches, case size and all",
     explainMatch("Apple Watch Series 10 46mm GPS", "Apple Watch Series 10 46mm GPS Jet Black Aluminium"),
     null,
+  );
+
+  /**
+   * A watch names its own chassis, and the word for it is an accessory word.
+   *
+   * `Apple Watch Series 10 46mm Jet Black **Aluminium Case** with Sport Band`
+   * is the watch. Every one of the 36 catalogue wearables was rejected against
+   * that shape by `accessory-word` — a whole category with no price wherever
+   * the store does not put a comma before the material, which is amazon and
+   * noon. The material one position before the accessory word is the signal.
+   *
+   * The two halves are one commit on purpose: admitting these listings is what
+   * puts the case size back in play, and the size slot below is what stops a
+   * 42 answering a 46 once they are in.
+   */
+  const wearables = PRODUCTS.filter((p) => p.category === "wearables");
+  check("the catalogue still has the wearables this was measured on", wearables.length, 36);
+  const bodies = [
+    // Phrasings taken verbatim from real Jarir cells, minus the comma amazon
+    // and noon do not write.
+    "Jet Black Aluminum Case Black Sport Band",
+    "Natural Titanium Case Anchor Blue Ocean Band",
+    "Black Aluminum Alloy Case Black Silicon Strap",
+    "Stainless Steel Case Milanese Loop",
+  ];
+  const bodyRejects = wearables.filter((product) =>
+    bodies.some((body) =>
+      explainMatch(product.name, `${product.name} Smartwatch ${body}`, product.baseModel)?.startsWith(
+        "accessory-word",
+      ),
+    ),
+  );
+  check("no wearable is rejected as an accessory for naming its own body", bodyRejects.length, 0);
+
+  /**
+   * ...and the genuine accessory rows still reject, against every one of them.
+   * None carries a body material: a case names its own construction (`armor`,
+   * `rugged`, `silicone`), never what the watch is milled from.
+   */
+  const accessoryRows = [
+    "Spigen Rugged Armor Pro 2 Case for Apple Watch 46mm Black",
+    "Case with Screen Protector for Apple Watch Series 10 46mm",
+    "Screen Protector for Samsung Galaxy Watch8 40mm 2 Pack",
+    "Charger Cable for Apple Watch Series 11 46mm Magnetic",
+    "Protective Cover Case for Garmin Fenix 8 47mm Clear TPU",
+  ];
+  const accessoryLeaks = wearables.flatMap((product) =>
+    accessoryRows
+      .filter((row) => explainMatch(product.name, row, product.baseModel) === null)
+      .map((row) => `${product.id}: ${row}`),
+  );
+  check(
+    `accessory rows still reject on all ${wearables.length} wearables${accessoryLeaks.length ? ` — ${accessoryLeaks[0]}` : ""}`,
+    accessoryLeaks.length,
+    0,
+  );
+
+  /**
+   * The unit the store dropped and the noun it left standing there.
+   *
+   * Jarir writes `Apple Watch Series 11 **46 Smartwatch**, GPS, …`, so the size
+   * keyed `smartwatch:46` while the catalogue's `46mm` keyed `mm:46` — two
+   * slots that never meet, and absence is silence, so nothing compared the case
+   * sizes at all. Both directions, because a slot rule that fires one way only
+   * trades a wrong price for an empty cell.
+   */
+  for (const [query, listing, expected] of [
+    ["Apple Watch Series 11 46mm GPS", "Apple Watch Series 11 46 Smartwatch GPS Jet Black Aluminum Case", true],
+    ["Apple Watch Series 11 42mm GPS", "Apple Watch Series 11 46 Smartwatch GPS Jet Black Aluminum Case", false],
+    ["Apple Watch Series 11 46mm GPS", "Apple Watch Series 11 42 Smartwatch GPS Rose Gold Aluminum Case", false],
+    ["Samsung Galaxy Watch8 40mm", "Samsung Galaxy Watch8 40 Smartwatch GPS Graphite Aluminum Case", true],
+    ["Samsung Galaxy Watch8 44mm", "Samsung Galaxy Watch8 40 Smartwatch GPS Graphite Aluminum Case", false],
+  ] as const) {
+    check(`"${listing}" ${expected ? "answers" : "does not answer"} "${query}"`, explainMatch(query, listing) === null, expected);
+  }
+
+  /**
+   * And the noun that must **not** map to a unit. `Galaxy Watch 8` puts a
+   * generation exactly where `46 Smartwatch` puts a size, so mapping bare
+   * `watch` would compare an 8 against a 44 and empty the category from the
+   * other side.
+   */
+  check(
+    "a generation after bare `watch` is still a generation",
+    explainMatch("Samsung Galaxy Watch8 44mm", "Samsung Galaxy Watch 8 44mm Smartwatch Graphite") === null,
+    true,
   );
   /**
    * The rule must not fire on a slot the listing leaves out. Jarir's iPad mini

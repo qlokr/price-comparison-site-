@@ -949,8 +949,31 @@ export function explainMatch(
 
   const queryWantsAccessory = tokens.some(isAccessoryWord);
   if (!queryWantsAccessory) {
-    const accessoryWord = identityTokens.find(isAccessoryWord);
-    if (accessoryWord) return `accessory-word: listing says "${accessoryWord}"`;
+    /**
+     * ...unless the word before it names the body the product is made of.
+     *
+     * `case` is an accessory word, and it is also how every watch on the market
+     * names its own chassis: `Apple Watch Series 10 46mm Jet Black **Aluminium
+     * Case** with Black Sport Band` is the watch, not a case for it. Apple,
+     * Samsung, Honor and Huawei all title them this way, so the rule rejected
+     * 39 catalogue wearables against their own listings — a whole category with
+     * no price on the two stores that do not put a comma before the material.
+     *
+     * The signal is the material, one position wide, exactly the `isBrandPhrase`
+     * shape. A genuine case never states what the *device* is made of: the
+     * accessory rows this had to keep rejecting — `Spigen Rugged Armor Pro 2`,
+     * `Case with Screen Protector` — name a construction (`armor`, `silicone`,
+     * `rugged`) and never `aluminium`/`titanium`/`stainless`.
+     *
+     * The backstop for the one shape that *is* both — a milled aluminium case
+     * sold *for* a watch — is `looksLikeCompatibilityItem` below, which reads
+     * the `for` and the query tokens around it.
+     */
+    const accessoryIndex = identityTokens.findIndex(
+      (token, index) => isAccessoryWord(token) && !BODY_MATERIALS.has(identityTokens[index - 1] ?? ""),
+    );
+    if (accessoryIndex >= 0)
+      return `accessory-word: listing says "${identityTokens[accessoryIndex]}"`;
     // Catches accessories that never name their own type — a privacy filter
     // "…لجهاز ماك بوك" otherwise satisfies a MacBook query at SAR 135.
     if (looksLikeCompatibilityItem(candidateName, queryTokensRaw))
@@ -1470,7 +1493,7 @@ export function explainMatch(
  * while the English tests passed. `MODEL_QUALIFIERS` and `BRAND_TOKENS` are
  * built the same way for the same reason.
  */
-const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(word)));
+export const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(word)));
 
 /**
  * Words that follow Intel's `Core` and mark it as a chip name.
@@ -1484,7 +1507,7 @@ const CHIP_SUFFIXES = new Set(["pro", "max"].flatMap((word) => tokenVariants(wor
  * The two are trivially separable by what comes next: Intel's `Core` is always
  * followed by the CPU line, the variant's never is.
  */
-const CPU_LINE_WORDS = new Set([
+export const CPU_LINE_WORDS = new Set([
   "i", "celeron", "pentium", "ultra", "duo", "quad", "m",
   /**
    * ...and the architectures a *core count* is followed by.
@@ -1526,11 +1549,28 @@ function isChipSuffix(tokens: string[], index: number): boolean {
  * phrase. Everything else the catalogue sells transliterates to a brand name
  * with no qualifier in it.
  */
-const BRAND_PHRASES = new Set(["ون بلس"]);
+export const BRAND_PHRASES = new Set(["ون بلس"]);
 
 function isBrandPhrase(tokens: string[], index: number): boolean {
   return index > 0 && BRAND_PHRASES.has(`${tokens[index - 1]} ${tokens[index]}`);
 }
+
+/**
+ * Materials a product's own body is made of, which turn the accessory word
+ * after them into part of the product's name (see the `accessory-word` rule).
+ *
+ * A membership test against the listing only, so an Arabic entry fires on an
+ * Arabic title by itself and no pairing is required — the same footing as
+ * `ACCESSORY_TERMS` and `CONDITION_TERMS`.
+ *
+ * `stainless` and `steel` are both listed because the token immediately before
+ * `case` is whichever the store stopped at: `Stainless Steel Case` gives
+ * `steel`, `Stainless Case` gives `stainless`.
+ */
+const BODY_MATERIALS = new Set([
+  "aluminium", "aluminum", "titanium", "stainless", "steel", "alloy", "ceramic", "polished",
+  "الومنيوم", "تيتانيوم", "ستانلس", "ستيل", "سبيكه", "سيراميك", "مصقول",
+]);
 
 /**
  * Query tokens that actually identify the product.
