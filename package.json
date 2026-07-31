@@ -38,6 +38,7 @@
     "check:product": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-product.ts",
     "audit:vocab": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-vocab.ts",
     "report:suspicion": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/report-suspicion.ts",
+    "capture:pages": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/capture-pages.ts",
     "audit:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-coverage.ts",
     "corpus:real": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/corpus-real.ts",
     "pretest:scrape": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-product.ts",

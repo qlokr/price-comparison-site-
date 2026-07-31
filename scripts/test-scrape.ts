@@ -1819,7 +1819,7 @@ check(
   ];
   const bodyRejects = wearables.filter((product) =>
     bodies.some((body) =>
-      explainMatch(product.name, `${product.name} Smartwatch ${body}`, product.baseModel)?.startsWith(
+      explainMatch(product.name, `${product.name} Smartwatch ${body}`, true, product.baseModel)?.startsWith(
         "accessory-word",
       ),
     ),
@@ -1840,7 +1840,7 @@ check(
   ];
   const accessoryLeaks = wearables.flatMap((product) =>
     accessoryRows
-      .filter((row) => explainMatch(product.name, row, product.baseModel) === null)
+      .filter((row) => explainMatch(product.name, row, true, product.baseModel) === null)
       .map((row) => `${product.id}: ${row}`),
   );
   check(
