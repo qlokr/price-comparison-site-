@@ -1789,6 +1789,43 @@ of empty cells than the matcher**: of 20 probes, **8 were class (d)** — the
 correct row was simply not on the page — against 3 over-rejections and 3 wrong
 selections. Read `try:store` before assuming a guard is at fault.
 
+### An empty cell is usually the store's answer, not the matcher's fault
+
+`npm run audit:probes` classifies every capture taken **with that product's own
+query**, which is the case `diag:empty` correctly calls undecidable for an
+arbitrary capture and which is decidable here. Measured over 37 probes, **15
+produced no accepted row**, and the split is not what the guard-by-guard
+debugging of this file would predict:
+
+| | n | ours? |
+| --- | --- | --- |
+| store does not stock it — page of on-brand near-neighbours | 10 | no |
+| store's search returned unrelated stock | 3 | measured below |
+| store's search ranked accessories over the device | 2 | yes, but not via the query |
+
+**Shortening the outbound query was tested and made it worse, 3 times out of 3.**
+`WD Blue SN580 NVMe SSD 1TB` → 49 rows of *blue-coloured* products; the shorter
+`WD SN580` → 45 rows of **water dispensers**, because eXtra reads `WD` as one.
+`Dell UltraSharp U2723QE 27" 4K` → 5 monitors; `Dell U2723QE` → 1 HP desktop.
+`Samsung 65" Neo QLED 4K QN90D` → 48 televisions; `Samsung QN90D` → 2, both
+8K and neither 65". The long query is the better query at every store tested,
+and an off-topic page is mostly what these engines return when they have **no
+match at all** — so two of the three "search missed our query" cells are really
+"not stocked", and the third is unresolved.
+
+The genuinely unreachable case is the accessory flood, and no query text fixes
+it: amazon answers `Apple AirPods Pro 2 (USB-C)` with 46 rows of which 19 name
+no accessory type and **not one is an AirPods Pro**. noon answers `Xiaomi Pad 7
+128GB` with 48 rows of which exactly **one** is a tablet, and that one is the
+Pro at a different capacity. Both stores sell the product.
+
+**The lever for those is `store-skus.ts`, not the matcher and not the query.**
+A known SKU calls the product page directly and every search-path failure mode
+becomes structurally impossible — which is what `discover:skus` exists to fill.
+Before opening a guard because a cell is empty, run `audit:probes`: two thirds
+of empty cells are a store not carrying the product, and no rule change reaches
+them.
+
 ### Rank a rule by products affected, not by cells
 
 `audit:vocab` and the rule×category table both *count* rejections, and a raw count

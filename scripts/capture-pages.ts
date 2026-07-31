@@ -27,22 +27,37 @@ import { STORE_SCRAPE_CONFIG, isStoreScrapingEnabled } from "../src/lib/scrape/s
 import { toLatinQuery } from "../src/lib/scrape/tokenVariants.ts";
 import type { StoreId } from "../src/lib/types.ts";
 
+/**
+ * `store:product-id` sends the product's own name, exactly as the app does.
+ * `store:product-id:some other text` sends that text instead and files the
+ * capture under a suffixed name — the only way to compare what a store returns
+ * for a shorter query against what it returns for ours, since a different query
+ * is by definition a different response and cannot be replayed from disk.
+ */
 const jobs = process.argv.slice(2).map((arg) => {
-  const [store, id] = arg.split(":");
+  const [store, id, ...rest] = arg.split(":");
   const product = PRODUCTS.find((p) => p.id === id);
   if (!product) throw new Error(`no catalogue product "${id}"`);
   if (!STORE_SCRAPE_CONFIG[store as StoreId]) throw new Error(`no store "${store}"`);
-  return { store: store as StoreId, product };
+  const override = rest.join(":").trim();
+  return { store: store as StoreId, product, override: override || undefined };
 });
 
 console.log(`# ${jobs.length} pages to capture`);
 let ok = 0;
 let skipped = 0;
 
-for (const { store, product } of jobs) {
+for (const { store, product, override } of jobs) {
   const config = STORE_SCRAPE_CONFIG[store];
   const ext = config.jsonSearch ? "json" : "html";
-  const out = resolve("tmp", "captures", `${store}-${product.id}.${ext}`);
+  /**
+   * An override capture is filed outside `tmp/captures/` on purpose: the
+   * corpora treat every file there as a page fetched with the product's own
+   * query, and a short-query page would silently change what they measure.
+   */
+  const out = override
+    ? resolve("tmp", "probes", `${store}-${product.id}-short.${ext}`)
+    : resolve("tmp", "captures", `${store}-${product.id}.${ext}`);
 
   // Never spend a request on a page already on disk.
   if (existsSync(out)) {
@@ -58,7 +73,7 @@ for (const { store, product } of jobs) {
 
   // The app asks every store on its English locale, so the query goes out in
   // English too. Same call `buildSearchUrl` makes.
-  const query = toLatinQuery(product.name);
+  const query = override ?? toLatinQuery(product.name);
   const slug = query.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
   const url = config.jsonSearch
     ? config.jsonSearch.url.replaceAll("{query}", encodeURIComponent(query))
@@ -86,7 +101,7 @@ for (const { store, product } of jobs) {
       return { status: response.status, text: await response.text() };
     }, decision.crawlDelaySeconds ? decision.crawlDelaySeconds * 1000 : 0);
 
-    mkdirSync(resolve("tmp", "captures"), { recursive: true });
+    mkdirSync(resolve("tmp", override ? "probes" : "captures"), { recursive: true });
     writeFileSync(out, body.text);
     console.log(
       `ok    ${store} ${product.id} — ${body.status} · ${(body.text.length / 1024).toFixed(1)} KB · ${Date.now() - startedAt}ms · «${query}»`,
