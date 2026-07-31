@@ -36,6 +36,15 @@ const medium=rows.filter(r=>r.level==="medium");
 console.log(`labelled «تطابق محتمل» (medium): ${medium.length}, of which wrong: ${medium.filter(r=>r.verdict==="wrong").length}`);
 const high=rows.filter(r=>r.level==="high");
 console.log(`badge-eligible (high): ${high.length}, of which wrong: ${high.filter(r=>r.verdict==="wrong").length}`);
+// Per store, because "the wrong-match rate did not move" is a claim about each
+// store's own pages: one store regressing while another improves nets to zero.
+console.log("\nwrong rate per store (all classified cells)");
+for(const s of STORES){
+  const mine=rows.filter(r=>r.storeId===s);
+  const wrong=mine.filter(r=>r.verdict==="wrong").length;
+  const pct=mine.length?((wrong/mine.length)*100).toFixed(1):"0.0";
+  console.log(`  ${s.padEnd(7)} cells=${String(mine.length).padStart(3)}  wrong=${String(wrong).padStart(2)}  ${pct}%`);
+}
 console.log("\n-- LOW cells (would be withheld) --");
 for(const r of withheld) console.log(`  ${r.verdict.padEnd(7)} ${r.pid.padEnd(28)} ${r.storeId.padEnd(6)} unstated=${r.unstated.padEnd(12)} ${r.name}`);
 console.log("\n-- MEDIUM cells --");

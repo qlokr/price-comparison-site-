@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cached } from "./cache";
+import { cached, forget } from "./cache";
 import { MockProductDataSource } from "./sources/mock-source";
 import type {
   ProductDataSource,
@@ -78,7 +78,22 @@ export async function searchProducts(options: SearchOptions): Promise<SearchResu
 }
 
 export async function getTrending(limit = 8): Promise<ProductWithOffers[]> {
-  return cached(`trending:${limit}`, () => getDataSource().trending(limit));
+  const key = `trending:${limit}`;
+  const items = await cached(key, () => getDataSource().trending(limit));
+
+  /**
+   * An empty strip is not cached.
+   *
+   * `trending()` returns only products with a usable price, so `[]` means
+   * either the catalogue genuinely has none warmed yet or — far more often —
+   * one price-cache read ran out of budget. The two are indistinguishable here,
+   * and memoising the second for `SEARCH_CACHE_TTL_SECONDS` turns a 300ms blip
+   * into five minutes with no trending section at all, for every visitor served
+   * by that instance. Retrying costs one cache read; keeping it costs the
+   * section.
+   */
+  if (items.length === 0) forget(key);
+  return items;
 }
 
 export async function getProduct(productId: string): Promise<ProductWithOffers | null> {

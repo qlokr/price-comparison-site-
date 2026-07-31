@@ -266,52 +266,26 @@ h3 {
 }
 
 /**
- * The chip row: snap, and a fade that says "there is more this way".
- *
- * `proximity` rather than `mandatory`. Chips are ~90-160px in a 390px viewport,
- * so mandatory snapping fights a flick that was meant to travel several chips
- * and can leave a thumb unable to stop where it wants. Proximity tidies up a
- * scroll that already ended near a chip and otherwise keeps out of the way.
- *
- * The fade is a `mask-image`, not an overlay gradient. An overlay has to know
- * the colour behind it, which here is `--bg` on the home page and
- * `--surface-raised` inside a card, and would need re-stating for dark mode;
- * a mask fades to transparent whatever is behind it and is correct in both
- * themes for free.
- *
- * Applied per edge, only when that edge actually has content past it, so a row
- * that fits shows no fade at all. `mask-composite` intersects the two so a row
- * scrolled to the middle fades at both ends.
+ * The trending strip. Snap padding so a snapped card clears the page gutter
+ * instead of sitting flush against it, and a focus ring that is drawn *inside*
+ * the scroll box — an outline on a scrollable element is clipped by its own
+ * overflow on the edges that scroll, so the default `:focus-visible` ring would
+ * be invisible on exactly the two sides that matter.
  */
-.chip-row {
+.trending-strip {
+  /* Declared here rather than as a `snap-x` utility because the strip suspends
+     it from JS while it is drifting (see `TrendingStrip`), and an inline
+     `scroll-snap-type: none` has to have a stylesheet value to fall back to
+     when it is cleared. `proximity`, for the reason the chip row used it: a
+     flick meant to travel several cards should not be caught by the first. */
   scroll-snap-type: x proximity;
-  scroll-padding-inline: 0.125rem;
+  scroll-padding-inline: 0.25rem;
 }
 
-/* `to right`/`to left` are physical, so each edge is stated per direction. */
-[dir="rtl"] .chip-row-fade-start {
-  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem);
-}
-[dir="rtl"] .chip-row-fade-end {
-  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem);
-}
-[dir="ltr"] .chip-row-fade-start {
-  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem);
-}
-[dir="ltr"] .chip-row-fade-end {
-  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem);
-}
-.chip-row-fade-start.chip-row-fade-end {
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
-}
-[dir="rtl"] .chip-row-fade-start.chip-row-fade-end {
-  mask-image: linear-gradient(to left, transparent 0, #000 2.5rem),
-    linear-gradient(to right, transparent 0, #000 2.5rem);
-}
-[dir="ltr"] .chip-row-fade-start.chip-row-fade-end {
-  mask-image: linear-gradient(to right, transparent 0, #000 2.5rem),
-    linear-gradient(to left, transparent 0, #000 2.5rem);
+.trending-strip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-brand-500);
+  border-radius: 1rem;
 }
 
 /**
@@ -320,9 +294,14 @@ h3 {
  * The global `reduce` block above already forces `scroll-behavior: auto`, which
  * covers the arrow buttons' smooth scroll. Snap is the other half — a snap
  * animation is still motion the user did not ask for.
+ *
+ * The strip's automatic drift is not switched off here — it is never started,
+ * because `TrendingStrip` returns before installing its loop when the query
+ * matches. Motion the user asked not to have should not be motion that is
+ * running and being suppressed.
  */
 @media (prefers-reduced-motion: reduce) {
-  .chip-row {
+  .trending-strip {
     scroll-snap-type: none;
   }
 }

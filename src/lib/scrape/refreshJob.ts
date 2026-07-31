@@ -4,7 +4,9 @@ import { cachedQueries, lastUpdatedAt, priceTtlMs } from "./priceCache";
 import { fetchPricesFromStores } from "./priceFetcher";
 import { enabledScrapeStores } from "./storeSelectors";
 import { runSearch } from "../search";
+import { trendingCandidates } from "../searchLog";
 import { STORE_SKUS } from "../data/store-skus";
+import type { Product } from "../types";
 
 /**
  * Background refresh, so a returning visitor gets a warm cache instead of
@@ -142,52 +144,53 @@ export async function runWarmCycle(): Promise<WarmSummary> {
   const startedAt = Date.now();
   const summary: WarmSummary = { queries: 0, products: 0, priced: 0, missed: 0, tookMs: 0 };
 
-  const queries = warmQueryList();
-  if (queries.length === 0 || enabledScrapeStores().length === 0) {
+  if (enabledScrapeStores().length === 0) {
     summary.tookMs = Date.now() - startedAt;
-    console.info(
-      `[warm] nothing to do — ${queries.length} queries configured, ` +
-        `${enabledScrapeStores().length} stores enabled`,
-    );
+    console.info("[warm] nothing to do — no stores enabled");
     return summary;
   }
 
   const budget = warmMaxProducts();
+  const products: Product[] = [];
+  const seen = new Set<string>();
+  const add = (product: Product) => {
+    if (seen.has(product.id) || products.length >= budget) return;
+    seen.add(product.id);
+    products.push(product);
+  };
 
+  /**
+   * The home strip goes first, and that ordering is the whole point of this
+   * change. Those products are what the front page will *try* to render, and a
+   * card is now only shown when a store has a price for it — so anything the
+   * warm-up does not reach is a card the shopper never sees. Warming
+   * `WARM_QUERIES` while the strip drew from somewhere else meant the two lists
+   * could not converge no matter how many cycles ran.
+   *
+   * `trendingCandidates` is the same function `trending()` reads, so this is
+   * warming the identical pool rather than an approximation of it.
+   */
+  for (const product of await trendingCandidates(budget)) add(product);
+
+  const queries = warmQueryList();
   for (const query of queries) {
-    if (summary.products >= budget) {
-      console.info(`[warm] budget of ${budget} products reached — stopping early`);
-      break;
-    }
-
+    if (products.length >= budget) break;
     const { matches } = runSearch(query, {});
-    const products = matches.slice(0, Math.min(warmProductsPerQuery(), budget - summary.products));
-    summary.queries += 1;
-
-    if (products.length === 0) {
+    if (matches.length === 0) {
       console.info(`[warm] "${query}" matched no products — check the catalogue`);
       continue;
     }
+    summary.queries += 1;
+    for (const product of matches.slice(0, warmProductsPerQuery())) add(product);
+  }
 
-    let priced = 0;
-    let missed = 0;
-
-    for (const product of products) {
-      const report = await fetchPricesFromStores(product.name, {
-        skus: STORE_SKUS[product.id] ?? {},
-      });
-      priced += report.successCount;
-      missed += report.results.length - report.successCount;
-      summary.products += 1;
-    }
-
-    summary.priced += priced;
-    summary.missed += missed;
-
-    // Per-query, so the list can be tuned from what actually warms well.
-    console.info(
-      `[warm] ${JSON.stringify({ query, products: products.length, priced, missed })}`,
-    );
+  for (const product of products) {
+    const report = await fetchPricesFromStores(product.name, {
+      skus: STORE_SKUS[product.id] ?? {},
+    });
+    summary.priced += report.successCount;
+    summary.missed += report.results.length - report.successCount;
+    summary.products += 1;
   }
 
   summary.tookMs = Date.now() - startedAt;

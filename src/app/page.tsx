@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ChipRow } from "@/components/ChipRow";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { RecentSearches } from "@/components/RecentSearches";
 import { SearchBar } from "@/components/SearchBar";
+import { TrendingStrip } from "@/components/TrendingStrip";
 import { getTrending } from "@/lib/data-source";
-import { formatPrice, productImage } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import { CATEGORY_LABELS, FEATURED_CATEGORIES } from "@/lib/products";
-import { trendingChips } from "@/lib/searchLog";
+import type { Category } from "@/lib/types";
 
 export default function HomePage() {
   return (
@@ -38,42 +39,76 @@ export default function HomePage() {
           سعر المنتج في أمازون وجرير ونون وإكسترا وعلي إكسبريس، في صفحة واحدة.
         </p>
 
-        {/* Streamed: the strip reads the trending counters, and the search
-            field must paint without waiting on them. `null` rather than a
-            skeleton because the strip is optional decoration — reserving space
-            for something that may legitimately never arrive is what creates a
-            gap on a page that has nothing to put in it. */}
-        <Suspense fallback={null}>
-          <PopularStrip />
-        </Suspense>
-
         <RecentSearches />
       </section>
 
-      {/* ------------------------------------------------------ categories */}
+      {/* ------------------------------------------------------ categories
+          Twelve cards became **one panel**, and that is the whole idea rather
+          than a restyle. The section used to be a 4×3 grid of `rounded-2xl
+          border surface` boxes — byte for byte the product card's own
+          container — so the page read as one repeated block from the hero to
+          the footer and nothing announced that these are *filters* while those
+          are *products*. One bordered surface holding hairline-separated cells
+          is a different kind of object: a list of ways in, not a shelf.
+
+          The layout is not uniform, because the categories are not. The first
+          four in `FEATURED_CATEGORIES` — phones, laptops, tablets, audio — are
+          the array's own stated priority order and between them cover most of
+          what this catalogue is for, so they get a tile each with the icon set
+          above the label. The remaining eight are the long tail and get a
+          compact row apiece under a rule. A uniform grid states that all twelve
+          matter equally, which is the one thing we know is untrue.
+
+          Everything stays a real `<Link>` in a real `<ul>`; the hierarchy is
+          presentation only. */}
       <section className="mt-12">
         <h2 className="text-lg font-bold">الفئات</h2>
-        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-          {FEATURED_CATEGORIES.map((category) => {
-            const label = CATEGORY_LABELS[category];
-            return (
-              <li key={category}>
+
+        {/* The seams are `gap-px` over a border-coloured panel, not borders on
+            the cells. Cell borders need to know which cell starts a row, and
+            that answer changes with the breakpoint — every `nth-child` rule
+            that gets it right at four columns doubles a line at two. A 1px grid
+            gap is correct at every width without being told anything, and it
+            cannot draw a seam against the panel's own edge. */}
+        <div className="mt-4 overflow-hidden rounded-2xl border bg-[var(--border)]">
+          <ul className="grid grid-cols-2 gap-px sm:grid-cols-4">
+            {FEATURED_CATEGORIES.slice(0, 4).map((category) => (
+              <li key={category} className="grid">
                 <Link
-                  href={`/results/${encodeURIComponent(label.ar)}?category=${category}`}
-                  className="flex items-center gap-3 rounded-2xl border surface p-3.5 transition hover:border-brand-400 hover:shadow-sm"
+                  href={categoryHref(category)}
+                  className="group flex flex-col items-center gap-2 bg-[var(--surface-raised)] p-4 text-center transition-colors hover:bg-brand-50 focus-visible:bg-brand-50 dark:hover:bg-ink-800 dark:focus-visible:bg-ink-800"
                 >
-                  <span
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-lg"
-                    aria-hidden
-                  >
-                    {label.icon}
+                  <CategoryIcon
+                    category={category}
+                    className="h-7 w-7 text-muted transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-300"
+                  />
+                  <span className="text-[13px] font-bold leading-tight">
+                    {CATEGORY_LABELS[category].ar}
                   </span>
-                  <span className="truncate text-sm font-bold">{label.ar}</span>
                 </Link>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+
+          <ul className="mt-px grid grid-cols-2 gap-px sm:grid-cols-4">
+            {FEATURED_CATEGORIES.slice(4).map((category) => (
+              <li key={category} className="grid">
+                <Link
+                  href={categoryHref(category)}
+                  className="group flex items-center gap-2.5 bg-[var(--surface-raised)] p-3 transition-colors hover:bg-brand-50 focus-visible:bg-brand-50 dark:hover:bg-ink-800 dark:focus-visible:bg-ink-800"
+                >
+                  <CategoryIcon
+                    category={category}
+                    className="h-5 w-5 shrink-0 text-muted transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-300"
+                  />
+                  <span className="truncate text-[13px] font-semibold">
+                    {CATEGORY_LABELS[category].ar}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       {/* -------------------------------------------------------- trending */}
@@ -92,107 +127,70 @@ export default function HomePage() {
   );
 }
 
+const categoryHref = (category: Category) =>
+  `/results/${encodeURIComponent(CATEGORY_LABELS[category].ar)}?category=${category}`;
+
+/** How many cards the strip aims for. It ships fewer rather than padding. */
+const STRIP_LENGTH = 12;
+
 /**
- * «الأكثر بحثاً» — real counts once there are enough of them.
+ * The strip's data.
  *
- * Renders nothing at all rather than an empty container, so the hero keeps its
- * shape when the strip has nothing to say.
+ * `getTrending` now returns **only** products a store has a usable price for,
+ * so there is no «السعر غير متاح» branch left to render — a card without a
+ * price cannot reach here. If four products qualify, four cards ship; the
+ * section renders nothing at all rather than an empty rail.
+ *
+ * Formatting happens on this side of the boundary. `TrendingStrip` is a client
+ * component and would otherwise need `formatPrice`, the offer types and the
+ * comparability rules shipped to the browser to render one number.
  */
-async function PopularStrip() {
-  const chips = await trendingChips(10);
-  if (chips.length === 0) return null;
-
-  return (
-    <div className="mt-5">
-      <h2 className="text-xs font-bold text-muted">الأكثر بحثاً</h2>
-      <div className="mt-2">
-        <ChipRow
-          label="الأكثر بحثاً"
-          items={chips.map(({ term }) => ({
-            term,
-            href: `/results/${encodeURIComponent(term)}`,
-          }))}
-        />
-      </div>
-    </div>
-  );
-}
-
 async function Trending() {
-  const items = await getTrending(8);
+  const items = await getTrending(STRIP_LENGTH);
+  if (items.length === 0) return null;
 
   return (
-    <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map(({ product, bestOffer, maxSaving }) => (
-        <li key={product.id}>
-          <Link
-            href={`/results/${encodeURIComponent(product.name)}`}
-            className="flex h-full flex-col rounded-2xl border surface p-3.5 transition hover:border-brand-400 hover:shadow-sm"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- locally generated SVG data URI */}
-            <img
-              src={productImage(product.id, product.brand, product.category)}
-              alt=""
-              width={56}
-              height={56}
-              loading="lazy"
-              className="h-14 w-14 rounded-xl"
-            />
-            <span className="mt-2.5 text-[11px] text-muted">{product.type}</span>
-            <span className="clamp-2 mt-0.5 text-sm font-bold leading-snug">
-              <bdi>{product.name}</bdi>
-            </span>
-
-            <span className="mt-auto block pt-3">
-              {bestOffer ? (
-                <>
-                  <span className="block text-[11px] text-muted">يبدأ من</span>
-                  <span className="ltr-nums block text-base font-extrabold tabular-nums text-deal-700 dark:text-deal-300">
-                    {formatPrice(bestOffer.total)}{" "}
-                    <span className="text-xs font-semibold text-muted">ر.س</span>
-                  </span>
-                  {maxSaving > 0 && (
-                    <span className="ltr-nums mt-1 inline-block rounded-full bg-deal-100 px-2 py-0.5 text-[11px] font-bold text-deal-800 dark:bg-deal-800/25 dark:text-deal-200">
-                      وفّر {formatPrice(maxSaving)} ر.س
-                    </span>
-                  )}
-                </>
-              ) : (
-                // No fetched price. "غير متوفر" would claim the stores don't
-                // stock it, which we do not know.
-                <span className="text-xs font-semibold text-muted">السعر غير متاح</span>
-              )}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <TrendingStrip
+      items={items.map(({ product, bestOffer, maxSaving }) => ({
+        id: product.id,
+        name: product.name,
+        type: product.type,
+        brand: product.brand,
+        href: `/results/${encodeURIComponent(product.name)}`,
+        price: formatPrice(bestOffer!.total),
+        saving: maxSaving > 0 ? formatPrice(maxSaving) : "",
+      }))}
+    />
   );
 }
 
 /**
- * The trending grid's placeholder, sized to the card it is replaced by.
+ * The strip's placeholder, sized to the card it is replaced by.
  *
- * Measured before this: the skeleton was **158px** and the real card **230px**,
- * so every row of the grid jumped 72px when the data arrived — the whole of the
- * home page's layout shift. The boxes below mirror the real card's structure
- * (thumbnail, type, two clamped title lines, then the price block pinned to the
- * bottom) rather than approximating the total with a min-height, so the two
- * stay matched when the card changes.
+ * Same rule as the grid skeleton this replaces: mirror the real card's box
+ * rather than approximate it. The card is a hard `h-[11.5rem] w-[15rem]`, so
+ * the skeleton states the same two numbers and the swap cannot shift anything —
+ * which is also why the strip does not need to be measured for CLS separately
+ * from the page.
  */
 function TrendingSkeleton() {
   return (
-    <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, index) => (
-        <li key={index} className="flex h-full flex-col rounded-2xl border surface p-3.5">
-          <div className="skeleton h-14 w-14 rounded-xl" />
-          <div className="skeleton mt-2.5 h-3 w-16 rounded-full" />
-          <div className="skeleton mt-1.5 h-4 w-full rounded-full" />
-          <div className="skeleton mt-1.5 h-4 w-2/3 rounded-full" />
-          <div className="mt-auto pt-3">
-            <div className="skeleton h-3 w-12 rounded-full" />
-            <div className="skeleton mt-1.5 h-6 w-24 rounded-full" />
-            <div className="skeleton mt-1.5 h-5 w-28 rounded-full" />
+    <ul className="no-scrollbar mt-4 flex gap-3 overflow-x-hidden pb-2" aria-hidden>
+      {Array.from({ length: STRIP_LENGTH }).map((_, index) => (
+        <li
+          key={index}
+          className="flex h-[11.5rem] w-[15rem] shrink-0 flex-col rounded-2xl border surface p-4"
+        >
+          <div className="flex items-center gap-2">
+            <div className="skeleton h-6 w-6 rounded-md" />
+            <div className="skeleton h-3 w-16 rounded-full" />
+          </div>
+          <div className="skeleton mt-2 h-4 w-full rounded-full" />
+          <div className="skeleton mt-1 h-4 w-2/3 rounded-full" />
+          <div className="skeleton mt-2 h-3 w-20 rounded-full" />
+          <div className="mt-auto">
+            <div className="skeleton h-7 w-32 rounded-lg" />
+            <div className="skeleton mt-2 h-[1.35rem] w-24 rounded-full" />
           </div>
         </li>
       ))}

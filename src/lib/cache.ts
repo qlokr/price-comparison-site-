@@ -49,3 +49,8 @@ export async function cached<T>(key: string, produce: () => Promise<T>): Promise
 export function clearCache(): void {
   store.clear();
 }
+
+/** Drops one entry, for a caller that has decided its own result is not worth keeping. */
+export function forget(key: string): void {
+  store.delete(key);
+}

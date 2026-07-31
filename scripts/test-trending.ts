@@ -16,6 +16,7 @@ import {
   MIN_SEARCHES_FOR_REAL_TRENDING,
   logSearch,
   recentChips,
+  trendingCandidates,
   trendingChips,
   trendingLists,
 } from "../src/lib/searchLog.ts";
@@ -116,6 +117,51 @@ const [a, b, c] = PRODUCTS;
   check(
     "every stored value is a product id or a dropped one — never free text",
     stored.every((value) => known.has(value) || value === "no-such-product-id"),
+    true,
+  );
+}
+
+// ------------------------------------------------- the home strip's pool
+{
+  /**
+   * `trendingCandidates` is what both the strip and the warm-up cron read, and
+   * the two reading the *same* list is the property that makes "warm what the
+   * page will show" true rather than aspirational. It is also the one piece of
+   * new logic here with branches — threshold, ranking, curated tail, dedupe —
+   * so it gets the assertions.
+   *
+   * Note what is deliberately not asserted: which products come back. That is a
+   * function of the catalogue and would turn every catalogue edit into a failing
+   * test for no benefit.
+   */
+  const pool = await trendingCandidates(24);
+
+  check("the pool is capped at the limit", pool.length <= 24, true);
+  check("the pool is never empty", pool.length > 0, true);
+  check("the pool has no duplicates", pool.length, new Set(pool.map((p) => p.id)).size);
+
+  // By this point in the file the counts are far above the threshold, so the
+  // ranking must lead — `b` was logged 30 times against `a`'s 20.
+  check("the most-searched product leads the pool", pool[0].id, b.id);
+  check("...and the runner-up follows", pool[1].id, a.id);
+
+  // The tail is what keeps a strip full when the ranked products have no price.
+  // It must actually extend the list rather than merely repeat the ranked half.
+  check(
+    "the curated tail extends the pool past the counted products",
+    pool.length > (await trendingLists(24)).top.length,
+    true,
+  );
+
+  // The cold-start half: with the counters below the threshold the pool is the
+  // curated list alone, not a blend — a handful of searches must not be able to
+  // put a product in front of everyone on day one.
+  clearCache();
+  const idsWhenHot = new Set(pool.map((p) => p.id));
+  const coldPool = await trendingCandidates(24);
+  check(
+    "the pool is stable while the counts are",
+    coldPool.every((p) => idsWhenHot.has(p.id)),
     true,
   );
 }

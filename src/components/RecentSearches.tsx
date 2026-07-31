@@ -19,6 +19,17 @@ import { readRecentSearches, resultsHref } from "./SearchBar";
  * there is no history to show and inventing placeholder chips would be the stat
  * row again in a different costume.
  */
+/**
+ * The cap, and why it is small.
+ *
+ * `ChipRow` already drops whatever does not fit, so this is not what stops the
+ * row overflowing — it stops the row being *built* from twelve entries when a
+ * desktop viewport can show all twelve. Six recent searches is a useful memory;
+ * twelve is a history page, and a wall of chips under the search field competes
+ * with the field itself.
+ */
+const MAX_CHIPS = 6;
+
 export function RecentSearches() {
   const [terms, setTerms] = useState<string[]>([]);
 
@@ -30,12 +41,21 @@ export function RecentSearches() {
 
   return (
     <div className="settle mt-5">
-      <h2 className="text-xs font-bold text-muted">آخر عمليات البحث</h2>
+      {/* The clock moved here from every chip. Repeated once per chip it was
+          pure repetition — the heading already says these are recent searches,
+          so the icon restated it five more times and spent ~20px of each chip's
+          width doing it, on the row whose whole problem was width. Once, beside
+          the label, it marks the section and costs the chips nothing. */}
+      <h2 className="flex items-center gap-1.5 text-xs font-bold text-muted">
+        <ClockIcon />
+        آخر عمليات البحث
+      </h2>
       <div className="mt-2">
         <ChipRow
           label="آخر عمليات البحث"
-          icon={<ClockIcon />}
-          items={terms.map((term) => ({ term, href: resultsHref(term) }))}
+          items={terms
+            .slice(0, MAX_CHIPS)
+            .map((term) => ({ term, href: resultsHref(term) }))}
         />
       </div>
     </div>

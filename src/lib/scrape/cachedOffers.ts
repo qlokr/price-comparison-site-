@@ -122,6 +122,20 @@ function emptyFor(): StoreOffer[] {
  */
 export async function cachedOffersForMany(
   products: Product[],
+  /**
+   * Overrides `CACHE_READ_BUDGET_MS` for callers whose latency is not the
+   * page's.
+   *
+   * The default budget protects the *shell*: past it a results page renders
+   * without prices and `/api/prices` streams them in, so the cost of waiting is
+   * paid by the visitor looking at a blank grid. The home strip has no such
+   * fallback — it renders only products that already have a price, so a read
+   * that runs out of budget does not make the strip late, it makes the strip
+   * **disappear**. It is also inside a `<Suspense>` boundary behind a skeleton
+   * of exactly its own size, so being late costs nothing measurable and being
+   * absent costs the whole section.
+   */
+  budgetMs = readBudgetMs(),
 ): Promise<Map<string, StoreOffer[]>> {
   const result = new Map<string, StoreOffer[]>();
   if (products.length === 0) return result;
@@ -138,12 +152,12 @@ export async function cachedOffersForMany(
    */
   const lookups = await Promise.race([
     readManyPrices(pairs),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), readBudgetMs())),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), budgetMs)),
   ]);
 
   if (!lookups) {
     console.warn(
-      `[cache] page read exceeded ${readBudgetMs()}ms — rendering without prices, stream will fill`,
+      `[cache] page read exceeded ${budgetMs}ms — rendering without prices, stream will fill`,
     );
     for (const product of products) result.set(product.id, emptyFor());
     return result;

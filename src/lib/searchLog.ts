@@ -5,6 +5,8 @@ import { Redis } from "@upstash/redis";
 import { cached } from "./cache";
 import { PRODUCTS_BY_ID } from "./products";
 import { globalSingleton } from "./scrape/globalStore";
+import { runSearch } from "./search";
+import type { Product } from "./types";
 
 /**
  * What people actually search for, counted — and nothing else.
@@ -55,9 +57,19 @@ export const MIN_SEARCHES_FOR_REAL_TRENDING = 20;
 /** Most recent distinct products, and the cap on what is kept at all. */
 export const RECENT_CAP = 12;
 
+/**
+ * The ranking window, **3 days by default**.
+ *
+ * Measured rather than chosen: on the traffic in hand a today-only window held
+ * **0 searches** while the same data over 3 days held **100 across 19
+ * products**. A 1-day window is not a fresher ranking, it is an empty one for
+ * most of every morning — the strip would fall back to the curated list daily
+ * and real counts would only ever appear late in a busy day. 3 days clears the
+ * cold-start threshold with room and still forgets a spike within the week.
+ */
 function windowDays(): number {
-  const parsed = Number(process.env.TRENDING_WINDOW_DAYS ?? 7);
-  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 90 ? Math.floor(parsed) : 7;
+  const parsed = Number(process.env.TRENDING_WINDOW_DAYS ?? 3);
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 90 ? Math.floor(parsed) : 3;
 }
 
 const dayKey = (offset = 0) =>
@@ -242,6 +254,58 @@ export async function trendingChips(limit = 8): Promise<TrendingChip[]> {
   return chips.length > 0
     ? chips
     : COLD_START_TERMS.slice(0, limit).map((term) => ({ term, fallback: true }));
+}
+
+/**
+ * How many products each curated query contributes to the tail below.
+ *
+ * Three, not one: the tail exists to keep the strip full when the trending
+ * products happen not to be priced, and a single product per term is the same
+ * bet on eight cells instead of one.
+ */
+const CURATED_PER_TERM = 3;
+
+/**
+ * The ordered pool the home strip draws from, **before prices are consulted**.
+ *
+ * Real counts lead. The curated queries follow as a tail rather than as an
+ * either/or, because the two lists fail in different ways: real trending can be
+ * perfectly ranked and still leave a half-empty strip when none of those
+ * products has a cached price, and the curated list is never evidence. Ranked
+ * first, topped up second, filtered on price by the caller.
+ *
+ * The tail is `COLD_START_TERMS` resolved through the same `runSearch` the
+ * results page uses, which is what lets the warm-up cron warm **exactly** what
+ * the strip will try to render — see `runWarmCycle`. A pool built any other way
+ * would be warming one set of products and rendering another.
+ *
+ * Deliberately not the whole catalogue. Reading every product's prices to find
+ * the priced ones is 3,405 cache keys and over a second per read; the pool is
+ * bounded at `limit`, so the strip costs one small `MGET`.
+ */
+export async function trendingCandidates(limit = 24): Promise<Product[]> {
+  const { top, total } = await trendingLists(limit);
+  const out: Product[] = [];
+  const seen = new Set<string>();
+
+  const push = (product: Product | undefined) => {
+    if (!product || seen.has(product.id) || out.length >= limit) return;
+    seen.add(product.id);
+    out.push(product);
+  };
+
+  // Below the threshold the counts are noise, so they are not consulted at all
+  // rather than being blended with the curated list at low weight.
+  if (total >= MIN_SEARCHES_FOR_REAL_TRENDING) {
+    for (const id of top) push(PRODUCTS_BY_ID.get(id));
+  }
+
+  for (const term of COLD_START_TERMS) {
+    if (out.length >= limit) break;
+    for (const product of runSearch(term, {}).matches.slice(0, CURATED_PER_TERM)) push(product);
+  }
+
+  return out;
 }
 
 /** Recently searched products, newest first. Empty when there is no history. */
