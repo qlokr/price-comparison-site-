@@ -500,8 +500,19 @@ export function isPlausibleMatch(
    * different configuration — see the two-pass search in `parseSearchHtml`.
    */
   requireCapacity = true,
+  /**
+   * Forwarded, and it used not to be.
+   *
+   * Three assertions in `test-scrape.ts` passed a `baseModel` here as a fourth
+   * argument to a three-argument function, so JavaScript discarded it and the
+   * required-token rule never ran in any of them — the same argument-order
+   * class as the one that hit `explainMatch`, found by typechecking the scripts
+   * for the first time. Nothing in `src/` calls this, so no price was ever
+   * wrong because of it; three tests were simply not testing what they said.
+   */
+  baseModel?: string,
 ): boolean {
-  return explainMatch(queryText, candidateName, requireCapacity) === null;
+  return explainMatch(queryText, candidateName, requireCapacity, baseModel) === null;
 }
 
 /**

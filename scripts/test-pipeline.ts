@@ -259,6 +259,7 @@ check(
   await writePrice("amazon", product.name, {
     storeId: "amazon",
     name: "جوال ابل ايفون 16 (128 جيجابايت)",
+    exactVariant: true,
     price: 3199,
     currency: "SAR",
     sourcePrice: 3199,

@@ -1,3 +1,4 @@
+import type { StoreId } from "../src/lib/types.ts";
 import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { readManyPrices } from "../src/lib/scrape/priceCache.ts";
@@ -7,15 +8,16 @@ for(const line of readFileSync("scripts/cell-truth.tsv","utf8").split("\n")){
   if(!line.trim()||line.startsWith("#"))continue;
   const [id,store,v]=line.split("\t"); truth.set(`${id}|${store}`,v);
 }
-const STORES=["amazon","jarir","noon"];
+const STORES: StoreId[]=["amazon","jarir","noon"];
 const pairs=PRODUCTS.flatMap(p=>STORES.map(s=>({storeId:s,query:p.name})));
 const hits=await readManyPrices(pairs);
 const byName=new Map(PRODUCTS.map(p=>[p.name,p]));
-const tally={};
+const tally: Record<string, number>={};
 const rows=[];
 for(const [i,hit] of hits.entries()){
   if(!hit||!hit.entry.offer)continue;
-  const {storeId,query}=pairs[i]; const p=byName.get(query); const o=hit.entry.offer;
+  const {storeId,query}=pairs[i]!; const p=byName.get(query); const o=hit.entry.offer;
+  if(!p)continue;
   const relax=capacityPasses(p.category).includes(false);
   const r=scoreMatch(query,o.name,relax?o.exactVariant!==false:true,p.baseModel);
   const verdict=truth.get(`${p.id}|${storeId}`)??"right";

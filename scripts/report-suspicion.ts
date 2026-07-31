@@ -64,7 +64,8 @@ try {
       : config.extractFromHtml
         ? config.extractFromHtml(raw)
         : htmlCandidateRows(raw, config, 200);
-    if (rows.length > 0) captures.push({ file: `tmp/captures/${file}`, storeId, rows });
+    if (rows.length > 0)
+      captures.push({ file: `tmp/captures/${file}`, storeId, rows: rows.map((r) => ({ ...r })) });
   }
 } catch {
   // reported below
