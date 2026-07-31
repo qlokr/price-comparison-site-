@@ -1755,6 +1755,40 @@ Two kinds, and the first is the one that keeps recurring:
 - **dead** — survives tokenisation but appears in no real text we hold. Mostly
   alternate spellings kept deliberately; read the list rather than trusting it.
 
+### Three ways a rule read a spec as a model
+
+All three came out of one 20-request sweep across the categories the captures
+under-represented, and all three had the same signature: a **correct** row on a
+**live** page, rejected by a rule doing exactly what it was told.
+
+- **An ordinal is a generation.** amazon writes `2024 iPad mini (Wi-Fi, 256GB) -
+  Blue (**7th** generation)`, and `modelSuffixes` read `7th` as a suffix the
+  query never asked for — the `16e` rule. All eight genuine rows on the page
+  went, the product's whole amazon presence. Nothing is lost by ignoring it:
+  `7th` still tokenises to `7` + `th`, so `numberSlots` keys the 7 and the
+  `6Th Generation` row is still rejected on `model-number`.
+- **A spaced unit is not a designator.** noon writes `dyson V15 Detect Absolute
+  Cordless Vacuum **0.77 L 660 W** V15`, and the `W` read as a standalone model
+  letter. Only `w` and `l` are exempt, never `NUMERIC_UNITS` wholesale: that set
+  contains `v`, and `v` is how Sony writes a camera generation — `Alpha 7 V`
+  must keep rejecting an `a7 IV` query. The test is "the previous word **ends**
+  in a digit", because each word is normalised alone and `0.77` arrives as
+  `0 77`.
+- **A colour or a form factor is not an identity.** `WD Blue SN580` required
+  `blue` and eXtra answered with 49 *blue-coloured* products, a steam iron among
+  them. `Samsung 990 PRO NVMe SSD` required `nvme`, which Jarir's own listing
+  does not print. `check:product` now rejects that class as well as
+  `CATEGORY_NOUNS`; it flagged 24 products on the first run.
+
+Two shapes worth carrying forward. **Accidental cover is not cover** — twice
+here a rule was the only thing rejecting a defect it had no business knowing
+about (`10th` rejecting a Magic Keyboard Folio, `compact` rejecting a SmallRig
+handgrip), and fixing the rule exposed the real hole underneath. Expect one and
+budget for it in the same commit. And **a store's own search is a bigger source
+of empty cells than the matcher**: of 20 probes, **8 were class (d)** — the
+correct row was simply not on the page — against 3 over-rejections and 3 wrong
+selections. Read `try:store` before assuming a guard is at fault.
+
 ### Rank a rule by products affected, not by cells
 
 `audit:vocab` and the rule×category table both *count* rejections, and a raw count
@@ -1788,10 +1822,17 @@ store titles, with their commas, third-party sellers and bundles.
 
 ```
 generated   1295 cases,   6 wrong   (sibling conflations)
-real       24446 cases, 198 accepted, 49 of those wrong  (24.7%)
-            546 real store titles across 17 captured pages
-            amazon 24/66 · noon 14/50 · extra 11/62 · jarir 0/20
+real       36881 cases, 306 accepted, 93 of those wrong  (30.4%)
+            1084 real store titles across 37 captured pages
+            amazon 33/84 · noon 39/110 · extra 15/74 · jarir 6/38
 ```
+
+The rate **rose** from 24.7% while the matcher got better, and that is the
+measurement working. The 24.7% was 11 categories; the 30.4% is 15. Four
+categories had zero classified rows and therefore an unknown rate, not a good
+one — `audit:coverage` prints which. Never compare two rates across different
+capture sets; compare a before and an after on the *same* set, which is what
+`corpus:real --diff` is for.
 
 Report both counts on every change. A rule that lowers the generated count while
 dropping a real cell is a regression with every suite green. `corpus:real` grows
