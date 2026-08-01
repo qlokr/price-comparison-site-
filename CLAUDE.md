@@ -1392,6 +1392,35 @@ without them:
   under one brand — on **dominance, not exclusivity**, because
   `Microsoft Xbox Series X 2TB **Galaxy** Black` is one colour name that
   disqualified the most Samsung-specific word there is.
+- **A panel technology is not a maker, and `qled` was the proof.** The
+  catalogue writes Samsung's televisions as `Samsung 55" QLED 4K Q60D` and
+  everyone else's under their own marketing word — Hisense `ULED`, TCL
+  `QD-Mini LED` — so the dominance test saw `qled` under one brand and read it
+  as *evidence of Samsung*. Counting only titles that **lead** with a known
+  brand, i.e. that maker's own listing:
+
+  ```
+  qled -> samsung 13 · hisense 10 · tcl 7 · skyworth 6 · seren 1 · haier 1
+  ```
+
+  Samsung's share is 34%. That inference is what let amazon's unbranded
+  `55 inch QLED 4K Smart TV 55E7Q,HSR` — a **Hisense**, confirmed by its own
+  URL slug — confirm a brand it never stated, reach `high`, and take
+  «السعر الأرخص» at 1,499 SAR against a 2,499 reference.
+
+  The exclusion is **derived, not listed**, exactly like the map it filters:
+  any token the catalogue uses inside a `specs.display` string is describing
+  the panel. That drops `qled`, `qned`, `crystal`, `neo`, `oled`, `retina`,
+  `liquid`, `mini` and `led`, and correctly keeps `galaxy`, `frame`, `bravia`,
+  `uled` and `nanocell` — those are named in products, never in a display spec.
+  Both directions are pinned; loosening re-badges the Hisense, tightening
+  re-creates the "most of amazon unconfirmed" failure above.
+
+  **The direction is safe by construction.** Removing a token can only move a
+  row from `high` to `medium`, never the other way, so the worst case is a
+  correct price shown under «تطابق محتمل» rather than headlined. Measured over
+  the captured corpus: **17 rows lose brand confirmation, every one
+  hand-classified wrong, zero correct cells demoted.**
 - **`n/a` is not `unstated`.** `numberSlots` skips component tokens, so
   `RTX 4070` and `M4` never reach a slot and `code` was permanently unstated for
   every graphics card and every Apple-silicon laptop — nine correct cells
@@ -1466,8 +1495,12 @@ cell looked like a fresh over-rejection until the full title turned out to end
   `generation: listing says a 61, query wants a 6` — a different rule, reading
   the raw tokens, entirely unaffected by how codes are extracted. Pinned by a
   test so the next reader does not repeat the attempt.
-- **amazon's Hisense `55E7Q` answers a Samsung `Q60D` query at 1,499 SAR** and
-  takes «السعر الأرخص». Confirmed Hisense by the URL slug
+- **amazon's Hisense `55E7Q` still answers a Samsung `Q60D` query at 1,499
+  SAR** — but no longer takes «السعر الأرخص». It is `medium` now
+  (`unstated: brand`), so it renders under «تطابق محتمل» and is excluded from
+  the badge and the saving delta; see the `qled` note under **Confidence**.
+  What remains unfixed is the *acceptance*, not the headline.
+  Confirmed Hisense by the URL slug
   (`/-/en/Hisense-55E7Q-…/dp/B0F1MPWV27`); the title states no brand at all.
   Every guard is silent for a reason and none is loosenable: brand, because
   absence is silence and amazon genuinely puts the maker in a separate field;

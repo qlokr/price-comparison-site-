@@ -1043,6 +1043,42 @@ export function allowRefurbished(): boolean {
  * `gaming` are shared by dozens and name nothing.
  */
 export const BRAND_EXCLUSIVE_TOKENS: Map<string, string> = (() => {
+  /**
+   * A word that describes a **screen** is a technology, not a maker.
+   *
+   * `QLED` is the whole reason this exists. The catalogue writes Samsung's
+   * televisions as `Samsung 55" QLED 4K Q60D` and everyone else's under their
+   * own marketing word — Hisense `ULED`, TCL `QD-Mini LED` — so the dominance
+   * test saw `qled` under one brand and read it as **evidence of Samsung**. In
+   * the world it is a panel type every manufacturer sells. Counting only
+   * titles that *lead* with a known brand, i.e. that maker's own listing:
+   *
+   *     qled -> samsung 13 · hisense 10 · tcl 7 · skyworth 6 · seren 1 · haier 1
+   *
+   * Samsung's share is 34%. That mis-inference is what let amazon's unbranded
+   * `55 inch QLED 4K Smart TV 55E7Q,HSR` — a **Hisense**, confirmed by its own
+   * URL slug — confirm "brand" against a Samsung query, reach `high`
+   * confidence, and take «السعر الأرخص» at 1,499 SAR.
+   *
+   * Derived, not listed, exactly like the map it filters: any token the
+   * catalogue uses in a `specs.display` string is describing the panel. That
+   * removes `qled`, `qned`, `crystal`, `neo`, `oled`, `retina`, `liquid`,
+   * `mini` and `led`, and correctly leaves `galaxy`, `frame`, `bravia`,
+   * `uled` and `nanocell` alone — those are named in products, never in a
+   * display spec.
+   *
+   * The direction is safe by construction: removing a token can only move a
+   * row from `high` to `medium`, never the other way, so the worst case is a
+   * correct price shown under «تطابق محتمل» instead of headlined. Measured
+   * over the captured corpus, **17 rows lose brand confirmation and every one
+   * is hand-classified wrong; zero correct cells are demoted.**
+   */
+  const displayVocab = new Set(
+    PRODUCTS.flatMap((product) =>
+      tokenizeForMatch(String(product.specs?.display ?? "")).map(canonicalToken),
+    ),
+  );
+
   const usage = new Map<string, Map<string, number>>();
   for (const product of PRODUCTS) {
     const brand = normalize(product.brand);
@@ -1058,6 +1094,8 @@ export const BRAND_EXCLUSIVE_TOKENS: Map<string, string> = (() => {
     // A single letter or a bare number is never evidence of a maker, however
     // exclusive the catalogue happens to make it look.
     if (token.length < 3 || /^\d+$/.test(token)) continue;
+    // ...and neither is the name of a panel technology. See above.
+    if (displayVocab.has(token)) continue;
 
     /**
      * **Dominance, not strict exclusivity.** `galaxy` names 52 Samsung products

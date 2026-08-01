@@ -17,7 +17,7 @@ import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHt
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { conditionMarker, cpuFamily, extractComponents, modelCodes, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
@@ -3053,6 +3053,29 @@ for (const [query, listing, want] of [
   ["Samsung Galaxy S25 128GB", "سامسونج جالكسي S25 ثنائي الشريحة 128 جيجابايت", "high"],
   // A product whose identity is words only states no code — `n/a`, not missing.
   ["Bose Ultra Open Earbuds", "Bose Ultra Open Earbuds, Bluetooth, USB-C, Built-in Microphone, Black", "high"],
+  /**
+   * A panel technology is not a maker.
+   *
+   * This row is amazon's, and it is a **Hisense** — confirmed by its own URL
+   * slug, `/-/en/Hisense-55E7Q-.../dp/B0F1MPWV27`. It states no brand at all,
+   * and it used to confirm one: the catalogue writes QLED only under Samsung,
+   * so `qled` looked Samsung-exclusive and carried the row to `high` and to
+   * «السعر الأرخص» at 1,499 SAR against a 2,499 reference.
+   *
+   * Counting titles that lead with a known brand, `qled` appears under six
+   * makers and Samsung's share is 34%.
+   */
+  [
+    'Samsung 55" QLED 4K Q60D',
+    "55 inch QLED 4K Smart TV 55E7Q,HSR 120Hz Quantum Dot Colour,Dolby Vision.Atmos,Game Mode Plus",
+    "medium",
+  ],
+  // ...while a listing that actually states the brand is unaffected.
+  [
+    'Samsung 55" QLED 4K Q60D',
+    "Samsung 55-Inch QLED 4K TV, 4K Upscaling, Secured By Knox, Model Year 2025 - QA55QEF1AUXSA",
+    "high",
+  ],
 ] as const) {
   check(
     `confidence ${want}: "${listing.slice(0, 40)}"`,
@@ -3066,6 +3089,20 @@ for (const [query, listing, want] of [
  * no price at all. `isComparableOffer` is the single predicate both grids use —
  * two copies is how they end up disagreeing about which card is green.
  */
+/**
+ * The words the derivation must keep, pinned in both directions. A screen
+ * technology is dropped; a product line that happens to be one brand's is not.
+ * Getting this wrong in the loose direction re-badges the Hisense; in the
+ * strict direction it marks most of amazon unconfirmed, which is the measured
+ * failure `BRAND_EXCLUSIVE_TOKENS` was created to avoid.
+ */
+for (const panel of ["qled", "qned", "crystal", "neo", "oled"]) {
+  check(`${panel} is a panel technology, not a maker`, BRAND_EXCLUSIVE_TOKENS.has(panel), false);
+}
+for (const [line, brand] of [["galaxy", "samsung"], ["frame", "samsung"], ["bravia", "sony"], ["uled", "hisense"], ["cloud", "hyperx"], ["airpods", "apple"]] as const) {
+  check(`${line} still names ${brand}`, BRAND_EXCLUSIVE_TOKENS.get(line), brand);
+}
+
 check("a medium offer cannot take the cheapest badge", isComparableOffer({ confidence: "medium" }), false);
 check("a low offer cannot take the cheapest badge", isComparableOffer({ confidence: "low" }), false);
 check("a high offer can", isComparableOffer({ confidence: "high" }), true);
