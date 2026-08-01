@@ -1,0 +1,393 @@
+# Real-title corpus baseline — see scripts/corpus-real.ts.
+# Regenerate with: npm run corpus:real -- --write-baseline
+# The gate (npm run corpus:real -- --gate) diffs against this case by case,
+# so a changed capture set shows up as added/dropped cases, never as a rate.
+#
+# 48776 cases, 357 classified, 105 wrong, from 1187 titles across 40 captured pages.
+#
+# Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
+# classified rows has an UNKNOWN wrong-rate, not a zero one — four of
+# fifteen were in that state when this mechanism was added.
+#
+# 357 cases stored (classified or accepted). The other
+# 48419 are unclassified rejections, which cannot move the gate.
+#
+# Totals the gate compares directly. "accepted" is what catches a matcher
+# that loosened: newly-accepted rows arrive as *new* cases and so escape the
+# case-by-case diff entirely, which is the one direction that puts a wrong
+# price in front of a shopper. Only compared when the capture set is
+# identical — a new capture legitimately adds accepted rows.
+#meta	pages=40	titles=1187	cases=48776	accepted=318
+# category        cases  accepted  classified  wrong
+# accessories      4737        17          34     10
+# cameras           642        13          13      5
+# components       1228         5           5      4
+# gaming           1759        34          34     13
+# headphones       2769        22          22     16
+# home              536        11          11      4
+# keyboards        1697         6           6      3
+# laptops          7153         9           9      1
+# mice             1345        27          27      0
+# monitors         2122         2           2      1
+# smartphones     11692        81          81      2
+# storage          2118         6           6      3
+# tablets          5107        14          16      5
+# tv               2259        42          42     34
+# wearables        3612        29          49      4
+galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	accept	match
+airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
+airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	accept	match
+airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone orange	accept	accept	match
+airpods-max-usbc|amazon|airpods max wireless headphones active noise cancelling at pro level transparency mode personalized 3d audio usb c charging case blue	accept	accept	match
+beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats white	accept	accept	match
+beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats black	accept	accept	match
+apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
+apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
+apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
+apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
+huawei-watch-gt5-pro-46|amazon|watch gt 5 pro 46 mm smartwatch sharp edged design pro level sports watch health tracking ecg monitoring up to 14 days battery life gps bluetooth call ios android compatible titanium	accept	accept	match
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
+apple-silicone-case-magsafe|amazon|compatible with apple watch series 11 10 46mm case 2pcs silicone protective case cover anti scratch shockproof protective shell bezel bumper frame for iwatch 10 11 46mm accessories	reject	accept	match
+apple-clear-case-magsafe|amazon|2 pack hard clear case with tempered glass screen protector for apple watch ultra thin anti scratch protective cover for iwatch compatible with 46mm apple watch series 11 2025 series 10	reject	accept	match
+amazon-echo-show-8|amazon|echo show 8 newest gen vibrant hd 8 7 display with spatial audio and alexa graphite	accept	accept	match
+amazon-echo-show-8|amazon|echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa charcoal	accept	accept	match
+amazon-echo-show-8|amazon|echo show 8 2nd gen 8 hd smart display with bluetooth and alexa use your voice to control smart home devices play the quran or music and more speaks english khaleeji white	accept	accept	match
+amazon-echo-show-8|amazon|echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa glacier white	accept	accept	match
+amazon-echo-show-8|amazon|echo show 8 2nd gen white bundle with ring video doorbell 2nd gen	reject	accept	match
+amazon-echo-show-8|amazon|adjustable magnetic speaker holder with anti slip base rotatable mount bracket universal stand compatible with amazon echo show 8 echo show 10 and more smart display devices	reject	accept	match
+amazon-echo-show-8|amazon|amazon echo show 8 3 generation benutzerhandbuch	reject	accept	match
+amazon-echo-show-8|amazon|amazon echo show 8 das detaillierteste handbuch für das amazon echo show 8 anleitungen einstellung ifttt skills lustiges	reject	accept	match
+amazon-echo-show-8|amazon|video doorbell 3 by amazon echo show 8 white	accept	accept	match
+galaxy-s25-fe-128|amazon|galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp camera 6 7 display slim lighter design exclusive 6 months extended manufacturer warranty ksa version	accept	accept	match
+galaxy-s25-fe-128|amazon|galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	accept	accept	match
+galaxy-s25-256|amazon|galaxy s25 ai phone 256gb storage 12gb ram mint android smartphone 50mp camera 6 month extended manufacturer warranty ksa version	accept	accept	match
+galaxy-s25-256|amazon|galaxy s25 ai phone 256gb storage 12gb ram mint android smartphone 50mp camera long battery life ksa version	accept	accept	match
+galaxy-s25-128|amazon|galaxy s25 cell phone 128gb ai smartphone unlocked android ai camera fast processor proscaler display long battery life 2025 navy international version	accept	accept	match
+galaxy-s25-128|amazon|galaxy s25 128gb silver shadow	accept	accept	match
+galaxy-s25-128|amazon|galaxy s25 sm s931b dual sim 128gb rom 12gb ram gsm only no cdma factory unlocked 5g smartphone icyblue international version	accept	accept	match
+galaxy-s25-128|amazon|galaxy s25 128gb	accept	accept	match
+galaxy-s24-128|amazon|galaxy s24 128gb gray 8gb ram android smartphone 50mp camera no manufacturer warranty international version	accept	accept	match
+galaxy-a36-128|amazon|galaxy a36 5g android smartphone 128gb storage 8gb ram awesome lime 6x os upgrades large display octa core processor ksa version	accept	accept	match
+galaxy-a36-128|amazon|galaxy a36 enterprise edition dual sim 128gb rom 6gb ram gsm only no cdma factory unlocked 5g smartphone awesome black international version	accept	accept	match
+galaxy-a26-128|amazon|galaxy a26 dual sim 128gb rom 6gb ram gsm only no cdma factory unlocked 5g smartphone mint international version	accept	accept	match
+galaxy-a26-128|amazon|galaxy a26 5g android smartphone 128gb storage 6gb ram white 50mp camera large display long battery life ksa version	accept	accept	match
+galaxy-a16-128|amazon|galaxy a16 android smartphone dual sim mobile phone 4gb ram 128gb storage gray ksa version	accept	accept	match
+galaxy-a16-128|amazon|galaxy a16 android smartphone dual sim mobile phone 4gb ram 128gb storage black ksa version	accept	accept	match
+galaxy-a16-128|amazon|galaxy a16 5g android smartphone dual sim mobile phone 4gb ram 128gb storage blue black ksa version	accept	accept	match
+galaxy-a06-64|amazon|galaxy a06 lte android smartphone dual sim mobile phone 4gb ram 64gb storage light blue ksa version	accept	accept	match
+galaxy-buds-fe|amazon|galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp camera 6 7 display slim lighter design exclusive 6 months extended manufacturer warranty ksa version	reject	accept	match
+galaxy-buds-fe|amazon|galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	reject	accept	match
+galaxy-buds-fe|amazon|galaxy s23 fe 5g dual sim android smartphone 8gb ram 128gb storage graphite ksa version	reject	accept	match
+galaxy-buds-fe|amazon|galaxy s21 fe dual sim 128gb rom 6gb ram gsm cdma factory unlocked 5g smartphone graphite international version	reject	accept	match
+xbox-series-x-1tb|amazon|blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	accept	match
+nintendo-switch-oled|amazon|cloud alpha gaming headset dual chamber drivers legendary comfort aluminum frame detachable microphone works on pc ps4 ps5 xbox one xbox series x s nintendo switch and mobile red	reject	accept	match
+nintendo-switch-oled|amazon|hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	reject	accept	match
+hyperx-cloud-stinger-2|amazon|cloud stinger 2 gaming headset dts headphone x spatial audio lightweight over ear headset with mic swivel to mute function 50mm drivers pc compatible black	accept	accept	match
+logitech-g735-wireless|amazon|cloud alpha wireless gaming headset for pc 300 hour battery life dts headphone x spatial audio memory foam dual chamber drivers noise canceling mic durable aluminum frame red black	reject	accept	match
+logitech-g735-wireless|amazon|cloud jet gaming wireless headset black	reject	accept	match
+hyperx-cloud-iii-wireless|amazon|cloud iii wireless gaming headset for pc ps5 ps4 up to 120 hour battery 2 4ghz wireless 53mm angled drivers memory foam durable frame 10mm microphone black	accept	accept	match
+hyperx-cloud-iii-wireless|amazon|cloud 3 iii headset for pc ps5 xbox series x s 53mm angled drivers dts memory foam 10mm ultra clear microphone usb c usb a 3 5mm black red al3b	reject	accept	match
+hyperx-cloud-iii-wireless|amazon|hyp erx cloud iii mic upgraded mic replacement fits for hyp erx cloud iii wired wireless gaming headphone detachable noise cancellation backup microphone for crystal gaming voice chat	reject	accept	match
+hyperx-cloud-3-wired|amazon|cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm black red	accept	accept	match
+hyperx-cloud-3-wired|amazon|cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm pink	accept	accept	match
+hyperx-cloud-3-wired|amazon|cloud iii wired gaming headset pc ps5 xbox series x s angled 53mm drivers dts memory foam durable frame ultra clear 10mm mic usb c usb a 3 5mm white	accept	accept	match
+hyperx-cloud-3-wired|amazon|cloud 3 iii headset for pc ps5 xbox series x s 53mm angled drivers dts memory foam 10mm ultra clear microphone usb c usb a 3 5mm black red al3b	accept	accept	match
+hyperx-cloud-3-wired|amazon|hyp erx cloud iii mic upgraded mic replacement fits for hyp erx cloud iii wired wireless gaming headphone detachable noise cancellation backup microphone for crystal gaming voice chat	reject	accept	match
+hyperx-cloud-3-wired|amazon|hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	accept	accept	match
+hyperx-cloud-3-wireless-s|amazon|cloud iii s wireless gaming headset for multi platform 2 4ghz bluetooth battery life up to 120 hours 200 hours bluetooth 53mm angled drivers 10mm detachable mic black	accept	accept	match
+hyperx-cloud-3-wireless-s|amazon|cloud iii s wireless gaming headset for multi platform 2 4ghz battery life up to 120 hours 200 hours bluetooth 53mm angled drivers 10mm detachable mic black red	accept	accept	match
+hyperx-cloud-3-wireless-s|amazon|cloud iii s wireless white	accept	accept	match
+ipad-pro-13-m4-256|amazon|ipad pro 13 inch m4 ultra retina xdr display 256gb landscape 12mp front camera 12mp back camera lidar scanner wi fi 6e 5g cellular with esim all day battery life silver	accept	accept	match
+ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb blue 7th generation	accept	accept	match
+ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb purple 7th generation	accept	accept	match
+ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb space grey 7th generation	accept	accept	match
+ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb starlight 7th generation	accept	accept	match
+spigen-liquid-air-case|amazon|ipad air 11 inch m2 liquid retina display 256gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life blue	reject	accept	match
+spigen-liquid-air-case|amazon|ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	accept	match
+apple-pencil-pro|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
+apple-pencil-usbc|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
+samsung-q60d-55|amazon|55 inch neo qled 4k tv qn1eh quantum mini led hdr 10 motion xcelerator adpative sound airslim real qled with 100 color volume smart tv qa55qn1ehauxsa 2026 ksa version	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 55e7q hsr 120hz quantum dot colour dolby vision atmos game mode plus voice control ai light sensor 350 nits typical brightness 8 years os update	reject	accept	match
+samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv 120hz vrr dolby atmos wi fi bluetooth 5 4 3 hdmi ports	reject	accept	match
+samsung-q60d-55|amazon|55 inch neo qled tv qn85f 4k mini led nq4 ai gen2 processor quantum matrix technology plus dolby atmos neo quantum hdr smart tv qa55qn85fauxsa 2025 ksa version	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k uhd webos smart tv dolby digital audio voice control remote built in wifi bluetooth hdr airplay miracast frameless metal design black nik55meu4qled 2 year warranty	reject	accept	match
+samsung-q60d-55|amazon|75 inch qled tv q60d 4k 100 color volume with quantum dot 4k upscaling air slim design secured by knox tizen smart tv qa75q60dauxsa 2024 ksa version	reject	accept	match
+samsung-q60d-55|amazon|qled smart tv 55 inch 4k ultra hd 120hz refresh rate webos dtd55qled120hz	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 60 hz dolby atmos vision ai smooth mothion 4k upscaler vidaa voice control	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms voice control	reject	accept	match
+samsung-q60d-55|amazon|general supreme 55 qled monitor 4k uhd googletv with ai technologies gsg55qdc	reject	accept	match
+samsung-q60d-55|amazon|55 inch smart tv qled 4k display webos bluetooth wall mount magic remote dtd55qled60hz	reject	accept	match
+samsung-q60d-55|amazon|55 4k qled smart tv quantum dot colour vidaa sysytem dolby atmos smooth motion ai picture voice control smart home ready 2024 model	reject	accept	match
+samsung-q60d-55|amazon|seren 55 inch 4k qled tv webos hdmi usb frameless monitor black sret 55s4kwq1	reject	accept	match
+samsung-q60d-55|amazon|55vhswebos 55 inch 4k qled webos tv with dolby digital sound and wall bracket	reject	accept	match
+samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k uhd smart tv webos dolby atmos thinq ai 3840 2160 hdr wifi bluetooth 2 hdmi 2 usb built in receiver dual remotes 2 year warranty	reject	accept	match
+tcl-c855-75|amazon|75 inch neo qled tv qn70f 4k mini led nq4 ai gen2 processor quantum matrix technology slim motion xcelerator 144hz samsung vision ai smart tv qa75qn70fauxzn 2025 uae version	reject	accept	match
+tcl-c755-65|amazon|65 inch neo qled tv qn1ef 4k mini led nq4 ai gen2 processor 4k ai upscaling 144hz gaming tv qa65qn1efauxsa 2025 ksa version	reject	accept	match
+tcl-c755-65|amazon|65 inch neo qled tv qn70f 4k mini led gaming tv nq4 ai gen2 processor 4k ai upscaling 144hz qa65qn70fauxsa 2025 ksa version	reject	accept	match
+tcl-c755-65|amazon|65 inch neo qled 4k tv qn80h quantum mini led hdr 10 motion xcelerator 144hz dolby atmos nq4 ai gen2 processor qled with 100 color smart tv qa65qn80hauxsa 2026 ksa version	reject	accept	match
+google-chromecast-tv-4k|amazon|55 inch 4k qled smart google tv gaming 120 hz dolby audio memc vrr allm 2 32gb ram rom chromecast hdmi 2 1 premium bezel less design h55s80fux black	reject	accept	match
+google-chromecast-tv-4k|amazon|55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	accept	match
+sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless camera 33mp real time autofocus 10 fps 4k60p vari angle touch screen large capacity z battery black	accept	accept	match
+sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless interchangeable lens camera body only black ksa version with ksa warranty support	accept	accept	match
+sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless interchangeable lens camera body only black	accept	accept	match
+sony-a7-iv-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	accept	match
+sony-zv-e10-ii-kit|amazon|sa sak ac pw20 ac power adapter np fw50 dummy battery kit for sony alpha zv e10 a7 a7r a7s a7ii a7rii a7sii a6500 a6400 a6300 a6100 a6000 a5100 a5000 rx10 ii iii iv nex 3 nex 5 nex 7 camera	reject	accept	match
+sony-zv-e10-ii-kit|amazon|alpha zv e10 ii kit body lens aps c interchangeable lens vlog camera with 16 50 mm lens 26 0 mp exmor cmos sensor white uae model	accept	accept	match
+nikon-z6-iii-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	accept	match
+fujifilm-x-t5-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	accept	match
+fujifilm-x-t5-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	accept	match
+hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	accept	match
+hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	accept	match
+hyperx-cloud-iii-wireless|extra|hyperx cloud iii wireless gaming headset wireless black	accept	accept	match
+hyperx-cloud-iii-wireless|extra|hyperx cloud iii wireless gaming headset black	accept	accept	match
+hyperx-cloud-3-wired|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	accept	match
+hyperx-cloud-3-wired|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	accept	match
+hyperx-cloud-3-wireless-s|extra|hyperx cloud iii s wireless gaming headset 10mm detachable mic 2 4ghz black	accept	accept	match
+hyperx-cloud-3-wireless-s|extra|hyperx cloud iii s wireless gaming headset 10mm detachable mic 2 4ghz red and black	accept	accept	match
+iphone-16-pro-max-512|extra|apple iphone 16 pro max 5g 6 9 inch 512gb desert titanium	accept	accept	match
+iphone-16-pro-max-512|extra|apple iphone 16 pro max 5g 6 9 inch 512gb white titanium	accept	accept	match
+iphone-16-pro-max-512|extra|apple iphone 16 pro max 5g 6 9 inch 512gb black titanium	accept	accept	match
+iphone-16-pro-max-256|extra|apple iphone 16 pro max 5g 6 9 inch 256gb desert titanium	accept	accept	match
+iphone-16-pro-max-256|extra|apple iphone 16 pro max 5g 6 9 inch 256gb white titanium	accept	accept	match
+iphone-16-pro-max-256|extra|apple iphone 16 pro max 5g 6 9 inch 256gb black titanium	accept	accept	match
+iphone-16-pro-256|extra|apple iphone 16 pro 5g 6 3 inch 256gb desert titanium	accept	accept	match
+iphone-16-pro-256|extra|apple iphone 16 pro 5g 6 3 inch 256gb natural titanium	accept	accept	match
+iphone-16-pro-256|extra|apple iphone 16 pro 5g 6 3 inch 256gb white titanium	accept	accept	match
+iphone-16-pro-256|extra|apple iphone 16 pro 5g 6 3 inch 256gb black titanium	accept	accept	match
+iphone-16-pro-128|extra|apple iphone 16 pro 5g 6 3 inch 128gb natural titanium	accept	accept	match
+iphone-16-pro-128|extra|apple iphone 16 pro 5g 6 3 inch 128gb desert titanium	accept	accept	match
+iphone-16-pro-128|extra|apple iphone 16 pro 5g 6 3 inch 128gb white titanium	accept	accept	match
+iphone-16-pro-128|extra|apple iphone 16 pro 5g 6 3 inch 128gb black titanium	accept	accept	match
+iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb ultramarine	accept	accept	match
+iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb black	accept	accept	match
+iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb teal	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb white	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb black	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb teal	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb ultramarine	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb pink	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb black	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb pink	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb white	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb ultramarine	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb teal	accept	accept	match
+iphone-16e-128|extra|apple iphone 16e 5g 6 1 128gb white	accept	accept	match
+iphone-16e-128|extra|apple iphone 16e 5g 6 1 128gb black	accept	accept	match
+macbook-air-15-m4|extra|apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu sky blue	accept	accept	match
+macbook-air-15-m4|extra|apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu midnight	accept	accept	match
+macbook-air-15-m4|extra|apple macbook air m4 16gb 256gb ssd 15 inch 10 core gpu starlight	accept	accept	match
+macbook-air-13-m4|extra|apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu midnight	accept	accept	match
+macbook-air-13-m4|extra|apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu sky blue	accept	accept	match
+macbook-air-13-m4|extra|apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu silver	accept	accept	match
+logitech-mx-master-3s|extra|logitech mx master 3s wireless mouse graphite	accept	accept	match
+logitech-mx-master-3s|extra|logitech mx master 3s wireless mouse pale grey	accept	accept	match
+ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller 2t ssd	accept	accept	match
+ps5-pro-2tb|extra|playstation 5 pro console with ea fc 26	reject	accept	match
+ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller	accept	accept	match
+samsung-s90d-65-oled|extra|samsung 65 inch 4k smart tv oled 165 hz	accept	accept	match
+samsung-q60d-55|extra|skyworth 55 inch qled 4k google tv 120hz black	reject	accept	match
+lg-g4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
+lg-g4-65-oled|extra|lg 65 inch oled evo 4k smart tv ai c5 144 hz	reject	accept	match
+lg-c4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
+lg-qned80-65|extra|lg 65 inch qned 4k smart tv magic remote slim design	accept	accept	match
+lg-qned80-65|extra|lg 65 inch qned 4k smart tv	accept	accept	match
+lg-qned80-65|extra|lg 65 inch qned 4k smart tv 2026 144 hz vrr slim	reject	accept	match
+lg-qned80-65|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
+tcl-c755-65|extra|skyworth 65 inch 4k smart mini led 120hz	reject	accept	match
+hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 8 years os update ai	accept	accept	match
+hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 144hz 8 years os update ai	accept	accept	match
+hisense-u8n-65|extra|hisense 65 inch miniled 4k smart tv 8 years os update 165hz	accept	accept	match
+hisense-u8n-65|extra|hisense 65 inch miniled pro 4k smart tv 8 years os update 165hz	accept	accept	match
+hisense-u8n-65|extra|hisense 65 inch mini led 4k smart 165hz 8 years os update ai	accept	accept	match
+iphone-17-pro-max-512|extra|apple iphone 17 pro max 5g 6 9 inch 512gb deep blue	accept	accept	match
+iphone-17-pro-max-256|extra|apple iphone 17 pro max 5g 6 9 inch 256gb deep blue	accept	accept	match
+iphone-17-pro-256|extra|apple iphone 17 pro 5g 6 3 inch 256gb deep blue	accept	accept	match
+iphone-air-256|extra|apple iphone air 5g 6 5 inch 256gb sky blue	accept	accept	match
+iphone-15-128|extra|apple iphone 15 5g 6 1 inch 128gb blue	accept	accept	match
+xiaomi-15-256|extra|xiaomi redmi note 15 5g 256 gb glacier blue	reject	accept	match
+asus-zenbook-duo-14|extra|asus zenbook 14 clamshell intel core ultra 9 32gb 1tb 14 inch ponder blue	reject	accept	match
+ipad-11-a16-128|extra|apple ipad 11th gen wi fi 11 inch 128gb blue	accept	accept	match
+lenovo-tab-m11-128|extra|lenovo idea tab 11 inch 5g 128 gb polar blue keyboard case and pen	reject	accept	match
+airpods-max-usbc|extra|apple airpods max 2 over ear headphone blue	reject	accept	match
+jbl-tune-520bt|extra|jbl tune 520bt over ear headphones bluetooth blue	accept	accept	match
+sandisk-extreme-portable-1tb|extra|sandisk extreme portable ssd 1tb sky blue	accept	accept	match
+anker-nano-3-30w|jarir|anker 30w pd power bank pd fast charging 20000 mah 3 usb 1x usb 2x usb c black	reject	reject	base-model
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps jet black aluminum case black sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps jet black aluminum case black sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps space grey aluminum case black sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps space grey aluminum case black sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case black sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case natural milanese loop medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case slate milanese loop medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band medium large	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band small medium	accept	accept	match
+apple-watch-series-11-46|jarir|apple watch series 11 46 smartwatch gps cellular gold titanium case light blush sport band small medium	accept	accept	match
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps jet black aluminum case black sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps jet black aluminum case black sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps space grey aluminum case black sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps space grey aluminum case black sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps rose gold aluminum case light blush sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular jet black aluminum case black sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular space grey aluminum case black sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps silver aluminum case purple fog sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case black sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular rose gold aluminum case light blush sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case natural milanese loop medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular slate titanium case slate milanese loop medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band medium large	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular natural titanium case stone grey sport band small medium	reject	reject	generation
+apple-watch-series-11-42|jarir|apple watch series 11 46 smartwatch gps cellular gold titanium case light blush sport band small medium	reject	reject	generation
+benq-gw2790-27|jarir|benq gw2790 27 monitor led fhd full hd 100 hz 5ms gtg built in dual speaker 2 x 2w black	accept	accept	match
+benq-gw2790-27|jarir|benq gw2790q 27 gaming monitor led 2k qhd quad hd 100 hz 5ms gtg built in dual speaker 2 x 2w black	reject	accept	match
+canon-eos-r100-kit|jarir|canon eos r100 mirrorless camera 24 1 mp rf18 45mm wi fi bluetooth 4k uhd 3840 x 2160	accept	accept	match
+galaxy-tab-s10-plus-256|jarir|samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb moonstone grey octa core	accept	accept	match
+galaxy-tab-s10-plus-256|jarir|samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb platinum silver octa core	accept	accept	match
+logitech-mx-keys-s|jarir|logitech mx keys s keyboard bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	accept	accept	match
+logitech-mx-keys-s|jarir|logitech mx keys s combo desktop keyboard and mouse bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	reject	accept	match
+logitech-mx-mechanical|jarir|logitech g915 tkl clicky lightspeed rgb mechanical gaming keyboard bluetooth wireless 2 4 ghz rf for devices with windows macos carbon black	reject	accept	match
+logitech-mx-mechanical-mini|jarir|logitech mx keys mini keyboard bluetooth for ios android windows os macos graphite	reject	accept	match
+logitech-g915-tkl|jarir|logitech g915 tkl clicky lightspeed rgb mechanical gaming keyboard bluetooth wireless 2 4 ghz rf for devices with windows macos carbon black	accept	accept	match
+logitech-mx-master-3s|jarir|logitech mx master 3s mouse bluetooth optical darkfield 200 8000 dpi pale grey	accept	accept	match
+logitech-mx-master-4|jarir|logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi graphite	accept	accept	match
+logitech-mx-master-4|jarir|logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi pale grey	accept	accept	match
+macbook-pro-16-m4-pro|jarir|apple macbook pro retina xdr laptop apple intelligence 16 m4 pro 24 gb ram 512 gb ssd macos sequoia 20 core gpu	accept	accept	match
+wd-black-sn850x-2tb|jarir|wd sn850x nvme internal ssd solid state drive 2 tb black	accept	accept	match
+wd-black-sn770-1tb|jarir|wd black sn770m nvme internal ssd solid state drive 1 tb black	reject	accept	match
+sandisk-extreme-portable-2tb|jarir|sandisk extreme v2 portable ssd solid state drive 2 tb black	reject	accept	match
+sandisk-extreme-portable-2tb|jarir|sandisk extreme portable ssd solid state drive 2 tb white	accept	accept	match
+samsung-q60d-55|jarir|samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	accept	match
+samsung-q60d-55|jarir|haier 55 smart tv 4k qled 60 hz black h6f	reject	accept	match
+ipad-air-11-m2-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+ipad-11-a16-128|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
+ipad-11-a16-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+ipad-10-9-64|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
+apple-smart-folio-ipad|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	accept	match
+apple-smart-folio-ipad|noon|apple magic keyboard folio for ipad 10th generation international english white	reject	accept	match
+apple-smart-folio-ipad|noon|baeko 13 inch tablet sleeve bag protective case for ipad pro m4 2024 6 5 4 3 gen 2018 2022 compatible with magic keyboard amp smart keyboard folio black	reject	reject	product-line
+apple-pencil-pro|noon|tinymoose ipad keyboard amp pencil pro 2 bundle spacepad pro magic keyboard for ipad pro 11 quot m4 amp m5 with arabic english backlit keys 5 way multi touch touchpad led battery display 7 color backlit adjustable stand pencil pro 2 ipad pen for all ipad models 2018 2026	reject	reject	product-line
+apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row arabic black	accept	accept	match
+apple-magic-keyboard-ipad|noon|apple magic keyboard for ipad pro 11 inch m4 black	accept	accept	match
+apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	accept	match
+apple-magic-keyboard-ipad|noon|apple magic keyboard for ipad pro 13 inch m4 white	accept	accept	match
+apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	accept	match
+apple-magic-keyboard-ipad|noon|nueek arabic amp english magic keyboard for ipad pro 13 inch m5 2025 m4 2024 keyboard case ipad pro 13 quot m5 m4 with floating magnetic stand multi touch trackpad gesture control 7 color backlight black	reject	accept	match
+apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	accept	match
+apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	accept	match
+apple-magic-keyboard-ipad|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+attack-shark-x3|noon|attack shark x3 lightweight wireless gaming mouse with tri mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac	accept	accept	match
+attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with triple mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac purple	accept	accept	match
+attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with 2 4g usb c wired bluetooth tri mode up to 26 000 dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac black	accept	accept	match
+attack-shark-x3|noon|attack shark x3 wireless gaming mouse 49g ultralight pixart paw3395 26000 dpi bt 2 4ghz usb c wired tri mode 200hrs rechargeable battery kailh gm8 0 switch for mac win purple amp tape	accept	accept	match
+attack-shark-x3|noon|attack shark x3 wireless gaming mouse ultra light 49g superlight design 26 000 dpi optical sensor 2 4ghz wireless bluetooth amp wired connection programmable buttons rgb lighting ergonomic grip compatible with pc laptop mac white	accept	accept	match
+attack-shark-x3-pro|noon|attack shark x3pro wireless lightweight 4k 8k gaming mouse with triple mode wired 2 4ghz bluetooth paw3395 optical sensor and 200 hours battery 26k dpi kailh gm8 0 switch long lasting battery 7 buttons for pc laptop windows mac black	accept	accept	match
+attack-shark-x3-pro|noon|attack shark x3pro 4k 8k lightweight wireless gaming mouse with tri mode wired 2 4ghz bt paw3395 optical sensor 26k dpi kailh gm8 0 switch long battery 7 buttons for pc laptop win mac white	accept	accept	match
+attack-shark-x3-pro|noon|attack shark x3pro 4k 8k lightweight wireless gaming mouse with tri mode wired 2 4ghz bt paw3395 optical sensor 26k dpi kailh gm8 0 switch long battery 7 buttons for pc laptop win mac black	accept	accept	match
+attack-shark-x6|noon|attack shark x6 lightweight wireless gaming mouse with 3 mode wired 2 4g bt5 4 up to 26k dpi rgb touch magnetic charging base	accept	accept	match
+attack-shark-x6|noon|attack shark x6 wireless lightweight gaming mouse with rgb backlit charging base and 3 wired modes 2 4g bt5 2 up to 26k dpi rgb touch magnetic charging base black	accept	accept	match
+attack-shark-x11|noon|attack shark x11 wireless gaming mouse paw3311 sensor lightweight rgb charging dock 22 000 dpi tri mode connectivity bt 2 4ghz wired 5 programmable buttons for pc mac white	accept	accept	match
+attack-shark-x11|noon|attack shark x11 wireless tri mode gaming mouse with magnetic charging base lightweight anti slip mouse pixart paw3311 sensor 22k dpi bt 2 4ghz wired for pc mac black	accept	accept	match
+attack-shark-x11|noon|attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac black amp sticker	accept	accept	match
+attack-shark-x11|noon|attack shark lightweight wireless gaming mouse 63g pixart paw3311 gaming sensor bt 2 4g wireless wired with magnetic charging dock and tape for better grip attack shark x11	accept	accept	match
+attack-shark-x11|noon|attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac red	accept	accept	match
+attack-shark-x11|noon|attack shark x11 wireless tri mode gaming mouse with magnetic charging base lightweight anti slip mouse pixart paw3311 sensor 22k dpi bt 2 4ghz wired for pc mac white	accept	accept	match
+attack-shark-x11|noon|attack shark x11 wireless gaming mouse paw3311 sensor lightweight rgb charging dock 22 000 dpi tri mode connectivity bt 2 4ghz wired 5 programmable buttons for pc mac red	accept	accept	match
+attack-shark-x11|noon|attack shark x11 lightweight wireless gaming mouse with rgb charging dock tri mode 2 4g usb c wired bt 22k dpi paw3311 optical sensor huyu switch 5 programmable buttons for pc mac white	accept	accept	match
+attack-shark-x11|noon|attack shark x11 tri mode gaming mouse wired 2 4ghz wireless bluetooth 22000 dpi pixart paw3311 sensor rgb backlight magnetic charging dock lightweight amp ergonomic design for pc laptop mac xbox ps red	accept	accept	match
+attack-shark-r1|noon|attack shark r1 ultralight gaming mouse 59g with strap wireless wired bluetooth 2 4ghz gaming mouse 6 dpi adjustable resolution up to 18000 65 hours battery life comes with sticker color red	accept	accept	match
+attack-shark-r3|noon|attack shark r3 wireless gaming mouse 8k lightweight 46g magnesium alloy wired bluetooth 2 4ghz wireless survey rate 8000hz programmable mouse with paw3395 optical sensor 26kdpi for windows mac silver gray	accept	accept	match
+attack-shark-r3|noon|attack shark r3 wireless gaming mouse 8k lightweight 46g magnesium alloy wired bluetooth 2 4ghz wireless survey rate 8000hz programmable mouse with paw3395 optical sensor 26kppi for windows mac black	accept	accept	match
+dyson-v15-detect-absolute|noon|dyson v15 detect absolute cordless vacuum 0 77 l 660 w v15 yellow iron nickel	accept	accept	match
+dyson-v12-detect-slim|noon|dyson detect slim absolute cordless vacuum 545 w v12 silver orange purple	accept	accept	match
+fujifilm-x100vi|noon|fujifilm digital camera x100vi silver	accept	accept	match
+fujifilm-x100vi|noon|fujifilm digital camera x100vi black	accept	accept	match
+fujifilm-x100vi|noon|fujifilm x100vi digital camera silver	accept	accept	match
+samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras silver 4555	reject	accept	match
+samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras black 4556	reject	accept	match
+galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	accept	accept	match
+galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	accept	accept	match
+galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	accept	accept	match
+galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	accept	accept	match
+galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	accept	accept	match
+galaxy-s25-fe-128|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	accept	accept	match
+galaxy-s25-fe-128|noon|samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	accept	accept	match
+galaxy-s25-fe-128|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	accept	accept	match
+galaxy-s25-fe-128|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	accept	accept	match
+galaxy-s25-ultra-512|noon|samsung galaxy s25 ultra ai dual sim titanium black 12gb ram 512gb 5g middle east version	accept	accept	match
+galaxy-s25-ultra-512|noon|samsung galaxy s25 ultra ai dual sim titanium silverblue 12gb ram 512gb 5g middle east version	accept	accept	match
+galaxy-s25-ultra-512|noon|samsung galaxy s25 ultra dual sim titanium grey 12gb ram 512gb 5g international version	accept	accept	match
+galaxy-s25-ultra-512|noon|samsung galaxy s25 ultra dual sim titanium black 12gb ram 512gb 5g international version	accept	accept	match
+galaxy-s25-ultra-512|noon|samsung galaxy s25 ultra dual sim titanium silverblue 12gb ram 512gb 5g international version	accept	accept	match
+galaxy-s25-ultra-256|noon|samsung galaxy s25 ultra ai dual sim titanium black 12gb ram 256gb 5g middle east version	accept	accept	match
+galaxy-s25-ultra-256|noon|samsung galaxy s25 ultra dual sim titanium black 12gb ram 256gb 5g international version	accept	accept	match
+galaxy-s25-ultra-256|noon|samsung galaxy s25 ultra ai dual sim titanium whitesilver 12gb ram 256gb 5g middle east version	accept	accept	match
+galaxy-s25-ultra-256|noon|samsung galaxy s25 ultra dual sim titanium silverblue 12gb ram 256gb 5g international version	accept	accept	match
+galaxy-s25-256|noon|samsung galaxy s25 ai dual sim silver shadow 12gb ram 256gb 5g middle east version	accept	accept	match
+galaxy-s25-256|noon|samsung galaxy s25 ai dual sim navy 12gb ram 256gb 5g middle east version	accept	accept	match
+galaxy-a36-128|noon|samsung galaxy a36 5g dual sim awesome black 8gb ram 128gb middle east version	accept	accept	match
+galaxy-a26-128|noon|samsung galaxy a26 5g dual sim black 6gb ram 128gb middle east version	accept	accept	match
+galaxy-a26-128|noon|samsung galaxy a26 5g dual sim white 6gb ram 128gb middle east version	accept	accept	match
+galaxy-a26-128|noon|samsung galaxy a26 5g dual sim black 6gb ram 128gb international version	accept	accept	match
+galaxy-a26-128|noon|samsung galaxy a26 dual sim black 6gb ram 128gb 5g international version	accept	accept	match
+galaxy-a16-128|noon|samsung galaxy a16 dual sim 4g black 4gb ram 128gb middle east version	accept	accept	match
+galaxy-a16-128|noon|samsung galaxy a16 4g dual sim light green 4gb ram 128gb middle east version	accept	accept	match
+galaxy-s25-edge-256|noon|samsung galaxy s25 edge ai phone dual sim titanium icyblue 12gb ram 256gb middle east version	accept	accept	match
+galaxy-tab-a9-plus-128|noon|samsung galaxy tab a9 plus silver 8gb ram 128gb 5g middle east version	accept	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe dual sim jetblack 8gb 512gb 5g middle east version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	reject	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	reject	accept	match
+hyperx-cloud-3-wired|noon|hyperx cloud iii wired gaming headset for pc ps5 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black 727a8aa	accept	accept	match
+hyperx-cloud-3-wired|noon|hyperx cloud iii wired gaming headset for pc ps5 ps4 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black red 727a9aa	accept	accept	match
+hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headset for multi platform 2 4ghz bluetooth battery life up to 120 hours 2 4ghz 200 hours bluetooth 53mm angled drivers 10mm detachable mic white	accept	accept	match
+hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black a59yzaa	accept	accept	match
+hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black red a59z0aa	accept	accept	match
+razer-blackwidow-v4-pro|noon|razer blackwidow v4 pro rgb mechanical gaming keyboard razer green switches command dial 5 dedicated macros keys english us layout detachable type c cable black rz03 04680100 r3m1	accept	accept	match
+hp-omen-16-rtx4070|noon|hp omen 16 u1000nx gaming laptop with 16 inch 240hz display core i9 14900hx processor 32gb ram 1tb ssd 4gb nvidia geforce rtx 4070 graphics card windows 11 english arabic shadow black	accept	accept	match
+gpu-rtx-5070-12gb|noon|galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	accept	match
+gpu-rtx-4070-12gb|noon|colorful dual geforce rtx 4070 white oc edition 12gb gddr6x graphics card pcie 4 0 dlss 3 hdmi 2 1 displayport 1 4a axial tech fan design 0db technology	accept	accept	match
+gpu-gigabyte-eagle-rtx-4070|noon|colorful dual geforce rtx 4070 white oc edition 12gb gddr6x graphics card pcie 4 0 dlss 3 hdmi 2 1 displayport 1 4a axial tech fan design 0db technology	reject	accept	match
+cpu-intel-i7-14700k|noon|ajyal core i7 14700k gaming pc rtx 5070 high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black build core i7 14700k gaming pc rtx 5070	reject	accept	match
+cpu-intel-i7-14700k|noon|galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	accept	match
+samsung-q60d-55|noon|samsung 55 inch qled 4k tv 4k upscaling secured by knox free contents by samsung tv plus operating system tizen 50hz model year 2025 qa55qef1auxsa titan gray	reject	accept	match
+samsung-q60d-55|noon|samsung 55 inch neo qled 4k tv 4k ai upscaling operating system tizen motion xcelerator technology with a 144hz refresh rate mini led ava pro secured by knox model year 2025 2 year warranty qa55qn1efauxsa black	reject	accept	match
+samsung-q60d-55|noon|samsung 55 inch neo qled 4k ai upscaling 120hz dlg slim design qa55qn1ehauxsa titan gray	reject	accept	match
+sandisk-extreme-pro-microsd-512|noon|sandisk 512gb extreme pro sdxc card rescuepro deluxe up to 200mb s uhs i class 10 u3 v30 sdsdxxd 512g gn4in	reject	accept	match
+xiaomi-pad-7-pro-256|noon|2 in 1 xiaomi pad 7 pad 7 pro protection pack ultra clear shockproof case amp edge to edge screen protector 360 degree protection back cover amp screen protector for xiaomi pad 7 pad 7 pro	reject	accept	match
+xiaomi-pad-7-pro-256|noon|wtech xiaomi pad 7 pad 7 pro 2024 premium series curved edges tempered glass screen protector clear	reject	accept	match
+samsung-clear-standing-cover|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	reject	product-line
+samsung-clear-standing-cover|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	reject	product-line
+samsung-clear-standing-cover|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	reject	product-line
+samsung-clear-standing-cover|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	reject	product-line
+apple-pencil-pro|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	reject	product-line
+apple-pencil-pro|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	reject	product-line
+apple-pencil-pro|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	reject	product-line
+apple-pencil-pro|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	reject	product-line
+apple-pencil-usbc|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro blue	reject	reject	product-line
+apple-pencil-usbc|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro black	reject	reject	product-line
+apple-pencil-usbc|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro grey	reject	reject	product-line
+apple-pencil-usbc|noon|urbbking slim trifold stand clear back tpu shockproof frame cover with built in pencil holder support auto sleep wake for xiaomi pad 7 pad 7 pro xiaomi pad 8 pad 8 pro green	reject	reject	product-line

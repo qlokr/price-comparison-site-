@@ -355,3 +355,31 @@ fujifilm-x100vi	noon	fujifilm digital camera x100vi silver	accept	states the pro
 fujifilm-x100vi	noon	fujifilm digital camera x100vi black	accept	states the product
 fujifilm-x100vi	noon	fujifilm x100vi digital camera silver	accept	states the product
 apple-smart-folio-ipad	noon	baeko 13 inch tablet sleeve bag protective case for ipad pro m4 2024 6 5 4 3 gen 2018 2022 compatible with magic keyboard amp smart keyboard folio black	reject	a third-party sleeve answering Apple's Smart Folio — accessory against accessory, where the family guard is off by design
+samsung-q60d-55	extra	skyworth 55 inch qled 4k google tv 120hz black	reject	a Skyworth answering a Samsung query — reported live at 1,899 SAR. Newly visible: a row stating only a rival brand was not a case until the overlap filter landed
+samsung-q60d-55	amazon	55 inch neo qled 4k tv qn1eh quantum mini led hdr 10 motion xcelerator adpative sound airslim real qled with 100 color volume smart tv qa55qn1ehauxsa 2026 ksa version	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+samsung-q60d-55	amazon	55 inch qled 4k smart tv 55e7q hsr 120hz quantum dot colour dolby vision atmos game mode plus voice control ai light sensor 350 nits typical brightness 8 years os update	reject	Hisense — confirmed by the amazon URL slug /Hisense-55E7Q-/dp/B0F1MPWV27
+samsung-q60d-55	amazon	55 inch 4k qled smart tv google tv 120hz vrr dolby atmos wi fi bluetooth 5 4 3 hdmi ports	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	55 inch neo qled tv qn85f 4k mini led nq4 ai gen2 processor quantum matrix technology plus dolby atmos neo quantum hdr smart tv qa55qn85fauxsa 2025 ksa version	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+samsung-q60d-55	amazon	55 inch qled 4k uhd webos smart tv dolby digital audio voice control remote built in wifi bluetooth hdr airplay miracast frameless metal design black nik55meu4qled 2 year warranty	reject	Nikai (NIK55MEU4QLED)
+samsung-q60d-55	amazon	75 inch qled tv q60d 4k 100 color volume with quantum dot 4k upscaling air slim design secured by knox tizen smart tv qa75q60dauxsa 2024 ksa version	reject	genuine Samsung Q60D but 75-inch; query is 55-inch
+samsung-q60d-55	amazon	qled smart tv 55 inch 4k ultra hd 120hz refresh rate webos dtd55qled120hz	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	55 inch qled 4k smart tv 60 hz dolby atmos vision ai smooth mothion 4k upscaler vidaa voice control	reject	VIDAA is Hisense OS; unbranded Hisense-family set
+samsung-q60d-55	amazon	55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms voice control	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	general supreme 55 qled monitor 4k uhd googletv with ai technologies gsg55qdc	reject	General Supreme
+samsung-q60d-55	amazon	55 inch smart tv qled 4k display webos bluetooth wall mount magic remote dtd55qled60hz	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	55 4k qled smart tv quantum dot colour vidaa sysytem dolby atmos smooth motion ai picture voice control smart home ready 2024 model	reject	VIDAA is Hisense OS; unbranded Hisense-family set
+samsung-q60d-55	amazon	seren 55 inch 4k qled tv webos hdmi usb frameless monitor black sret 55s4kwq1	reject	Seren
+samsung-q60d-55	amazon	55vhswebos 55 inch 4k qled webos tv with dolby digital sound and wall bracket	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+samsung-q60d-55	amazon	55 inch qled 4k uhd smart tv webos dolby atmos thinq ai 3840 2160 hdr wifi bluetooth 2 hdmi 2 usb built in receiver dual remotes 2 year warranty	reject	unbranded third-party 55-inch QLED, not a Samsung Q60D
+tcl-c855-75	amazon	75 inch neo qled tv qn70f 4k mini led nq4 ai gen2 processor quantum matrix technology slim motion xcelerator 144hz samsung vision ai smart tv qa75qn70fauxzn 2025 uae version	reject	Samsung Neo QLED answering a TCL query
+tcl-c755-65	amazon	65 inch neo qled tv qn1ef 4k mini led nq4 ai gen2 processor 4k ai upscaling 144hz gaming tv qa65qn1efauxsa 2025 ksa version	reject	Samsung Neo QLED answering a TCL query
+tcl-c755-65	amazon	65 inch neo qled tv qn70f 4k mini led gaming tv nq4 ai gen2 processor 4k ai upscaling 144hz qa65qn70fauxsa 2025 ksa version	reject	Samsung Neo QLED answering a TCL query
+tcl-c755-65	amazon	65 inch neo qled 4k tv qn80h quantum mini led hdr 10 motion xcelerator 144hz dolby atmos nq4 ai gen2 processor qled with 100 color smart tv qa65qn80hauxsa 2026 ksa version	reject	Samsung Neo QLED answering a TCL query
+google-chromecast-tv-4k	amazon	55 inch 4k qled smart google tv gaming 120 hz dolby audio memc vrr allm 2 32gb ram rom chromecast hdmi 2 1 premium bezel less design h55s80fux black	reject	a 55-inch television answering a query for the Chromecast streaming dongle
+google-chromecast-tv-4k	amazon	55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	a 55-inch television answering a query for the Chromecast streaming dongle
+samsung-q60d-55	jarir	samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+samsung-q60d-55	jarir	haier 55 smart tv 4k qled 60 hz black h6f	reject	Haier answering a Samsung query — reported live at 2,999 SAR
+samsung-q60d-55	noon	samsung 55 inch qled 4k tv 4k upscaling secured by knox free contents by samsung tv plus operating system tizen 50hz model year 2025 qa55qef1auxsa titan gray	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+samsung-q60d-55	noon	samsung 55 inch neo qled 4k tv 4k ai upscaling operating system tizen motion xcelerator technology with a 144hz refresh rate mini led ava pro secured by knox model year 2025 2 year warranty qa55qn1efauxsa black	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+samsung-q60d-55	noon	samsung 55 inch neo qled 4k ai upscaling 120hz dlg slim design qa55qn1ehauxsa titan gray	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
