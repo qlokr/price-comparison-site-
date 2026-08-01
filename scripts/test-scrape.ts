@@ -1734,6 +1734,54 @@ check(
     true,
   );
 
+  /**
+   * The TV brands, from live rows that reached the UI with a wrong price.
+   *
+   * Both halves of each pair matter. The rejection is the fix; the Arabic is
+   * the half that has shipped green twice while failing on the store amazon.sa
+   * actually serves, and the acceptance is the guard against the fix becoming
+   * an empty cell.
+   */
+  check(
+    "Skyworth does not answer Samsung (live, eXtra, 1899 SAR)",
+    explainMatch('Samsung 55" QLED 4K Q60D', "Skyworth, 55 inch, QLED 4K Google TV, 120Hz, Black") !== null,
+    true,
+  );
+  check(
+    "Haier does not answer Samsung (live, Jarir, 2999 SAR)",
+    explainMatch('Samsung 55" QLED 4K Q60D', 'Haier 55" Smart TV, 4K QLED, 60 Hz, Black, H6F') !== null,
+    true,
+  );
+  check(
+    "AR: Skyworth does not answer Samsung in Arabic",
+    explainMatch('Samsung 55" QLED 4K Q60D', "سكايورث تلفزيون 55 بوصة كيوليد 4K") !== null,
+    true,
+  );
+  check(
+    "AR: Haier does not answer Samsung in Arabic",
+    explainMatch('Samsung 55" QLED 4K Q60D', "هاير تلفزيون 55 بوصة كيوليد ذكي") !== null,
+    true,
+  );
+  check(
+    "AR: Toshiba does not answer an LG query in Arabic",
+    explainMatch('LG 55" OLED evo C4 4K', "توشيبا تلفزيون 55 بوصة اوليد") !== null,
+    true,
+  );
+  /**
+   * `sharp` was proposed for the brand list alongside these and measured out.
+   * It occurs in Huawei's own title as an adjective, and this is the *correct*
+   * cell it would have emptied — the Cooler Master shape, pinned so the
+   * omission is not read as an oversight and quietly "fixed".
+   */
+  check(
+    "a Sharp-Edged Huawei watch is not a Sharp television",
+    explainMatch(
+      "Huawei Watch GT 5 Pro 46mm",
+      "WATCH GT 5 Pro 46 mm Smartwatch, Sharp-Edged Design, Pro-level Sports Watch",
+    ),
+    null,
+  );
+
   // Sub-brands canonicalise to their parent, so the *correct* PlayStation
   // match survives while the Xbox one still rejects. A standalone
   // `playstation` brand token would have rejected both.

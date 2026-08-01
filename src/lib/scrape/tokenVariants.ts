@@ -215,6 +215,32 @@ export const TRANSLITERATIONS: Record<string, string[]> = {
   satechi: ["ساتيشي"],
   targus: ["تارجس"],
 
+  /**
+   * Television brands the catalogue does not stock but every Saudi store does.
+   *
+   * The TV column is where the closed brand list hurt most, because a shopper
+   * searching one manufacturer's set is shown fifty rows of everyone else's.
+   * Measured on four TV captures: of 42 accepted TV rows, **34 are the wrong
+   * product**, and the largest single cause is a maker the list had never
+   * heard of. `Samsung 55" QLED 4K Q60D` took its price from
+   * `Skyworth, 55 inch, QLED 4K Google TV` at 1,899 SAR on eXtra and
+   * `Haier 55" Smart TV, 4K QLED, 60 Hz` at 2,999 on Jarir.
+   *
+   * These conflict only — an absent brand still says nothing — so the cost of
+   * a wrong entry is a rejection that should not have fired, and the cost of a
+   * missing one is a wrong price. That asymmetry is why the list is worth
+   * extending past what the captures happen to contain.
+   */
+  skyworth: ["سكايورث"],
+  haier: ["هاير"],
+  toshiba: ["توشيبا"],
+  nikai: ["نيكاي"],
+  dansat: ["دانسات"],
+  sansui: ["سانسوي"],
+  konka: ["كونكا"],
+  changhong: ["تشانغهونغ"],
+  seren: ["سيرين"],
+
   // Product nouns. Stores write the category word in Arabic even when the rest
   // of the title is English ("شاحن لابتوب أنكر"), so an English catalogue name
   // like "Anker Charger" matches nothing without these.
@@ -835,6 +861,30 @@ export const BRAND_TOKENS: Set<string> = new Set(
     "breville", "spigen", "uag", "otterbox", "esr", "tomtoc", "belkin",
     "whitestone", "paperlike", "ugreen", "satechi", "lamicall", "targus",
     "xbox", "playstation", "alienware", "redmi", "poco",
+
+    /**
+     * Television makers. See the note beside their transliterations above:
+     * four TV captures, 42 accepted rows, 34 of them the wrong product.
+     *
+     * `classpro` is listed only in its fused spelling. The brand also writes
+     * itself "Class Pro", and `class` is a common noun (an SD card's speed
+     * class) while `pro` is a `MODEL_QUALIFIERS` entry — so the spaced form is
+     * unreachable here by the same rule that keeps **Cooler Master** out.
+     *
+     * Three of the brands originally proposed for this list were measured
+     * against the 1,187 captured titles and rejected:
+     *
+     *  • **Sharp** — `sharp` occurs in `WATCH GT 5 Pro 46 mm Smartwatch,
+     *    **Sharp**-Edged Design`, which is Huawei's own listing and a
+     *    *correct* accepted cell today. Adding it rejects the watch against
+     *    itself. Exactly the Cooler Master shape.
+     *  • **General Supreme** — both words are ordinary. `general` already
+     *    appears inside a Fujifilm case listing.
+     *  • **DTD** — occurs only fused (`DTD55QLED120HZ`), never as a token, so
+     *    the entry would be unreachable the way `5g` and `i5` are.
+     */
+    "skyworth", "haier", "toshiba", "nikai", "dansat", "sansui", "konka",
+    "changhong", "seren", "classpro",
   ].flatMap((brand) => tokenVariants(brand)),
 );
 

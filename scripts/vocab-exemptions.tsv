@@ -156,3 +156,8 @@ roundtrip:COMPONENT_MARKERS	i3	LIVE DEFECT — handled instead by the `tokens[i]
 roundtrip:COMPONENT_MARKERS	i5	LIVE DEFECT — same, and the one CLAUDE.md records as documented-but-never-applied
 roundtrip:COMPONENT_MARKERS	i7	LIVE DEFECT — same
 roundtrip:COMPONENT_MARKERS	i9	LIVE DEFECT — same
+
+# ---- TV brands with no single-token Arabic form ---------------------------
+# The same one-token limitation recorded for OnePlus and DJI above: the Arabic
+# is two words and a brand token is one.
+BRAND_TOKENS	classpro	«كلاس برو» is two tokens against a one-token key; the fused Latin spelling is what stores print
