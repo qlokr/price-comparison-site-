@@ -1879,9 +1879,24 @@ export function derivedHeadStats(): { heads: number; families: number; unlisted:
  * one letter that names the generation was dropped as a single-character
  * token.
  *
- * Only codes that **start with a letter** are collected, so a capacity
- * (`128GB`), a resolution (`4K`) and noon's size-fused `43A61N` stay out — the
- * first two are measurements and the third fuses a screen size onto the model.
+ * A capacity (`128GB`) and a resolution (`4K`) stay out: both are a digit run
+ * followed by letters and nothing after, so neither can satisfy the
+ * letters-digits-letters shape.
+ *
+ * **A screen size fused to the front does not swallow the code.** Televisions
+ * are titled `55E7Q`, `65U8N`, `43A61N` — the size welded onto the model — and
+ * requiring the code to start with a letter meant the whole token was skipped
+ * and the set contributed *nothing at all* on the one category that names a
+ * model code most consistently. An optional leading two-or-three digit run is
+ * stripped, which is a size or nothing: `144Hz`, `50Hz`, `128GB` and `1080p`
+ * all still fail the shape because no digit run follows their letters.
+ *
+ * Note what this does **not** reach, measured rather than assumed. The rule
+ * compares only codes sharing the same digits, so `55E7Q` (`e:7:q`) against a
+ * `Q60D` query (`q:60:d`) still says nothing — absence is silence, and that is
+ * correct here, because the two really are different codes rather than
+ * contradicting ones. Reading a rival's code shape as *brand* evidence is a
+ * separate mechanism and is not this.
  */
 export interface ModelCode {
   prefix: string;
@@ -1894,7 +1909,7 @@ export function modelCodes(name: string): ModelCode[] {
   // Normalise per whitespace-word, then re-split: `i5-14600K` is two codes,
   // not one, and `M.2` is none.
   for (const word of name.split(/\s+/).flatMap((w) => normalize(w).split(/\s+/))) {
-    const match = word.match(/^([a-z]{1,4})(\d{1,5})([a-z]{0,3})$/);
+    const match = word.match(/^(?:\d{2,3})?([a-z]{1,4})(\d{1,5})([a-z]{0,3})$/);
     if (match) codes.push({ prefix: match[1], digits: match[2], suffix: match[3] });
   }
   return codes;

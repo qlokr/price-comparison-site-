@@ -17,7 +17,7 @@ import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHt
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { conditionMarker, cpuFamily, extractComponents, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { conditionMarker, cpuFamily, extractComponents, modelCodes, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
@@ -1460,6 +1460,48 @@ check(
     "a truncated regional code still matches",
     explainMatch("Samsung 50\" Crystal UHD CU8000", "50 Inch Crystal UHD TV, U8000H, 4K, Crystal Processor"),
     null,
+  );
+
+  /**
+   * A screen size fused to the front of the code.
+   *
+   * Televisions are titled `55E7Q`, `65U8N`, `43A61N`, and requiring the code
+   * to start with a letter skipped the whole token — so `modelCodes` was
+   * structurally dead on the one category that states a model code most
+   * consistently. The leading size is stripped now.
+   */
+  check("a size-fused code yields its code", JSON.stringify(modelCodes("55E7Q")), '[{"prefix":"e","digits":"7","suffix":"q"}]');
+  check("...and so does 65U8N", JSON.stringify(modelCodes("65U8N")), '[{"prefix":"u","digits":"8","suffix":"n"}]');
+  /**
+   * The other half, and the reason the strip is two-or-three digits followed
+   * by letters *and then digits again*: a measurement must never become a
+   * model code. Each of these is a real token from a captured TV title.
+   */
+  for (const measurement of ["144Hz", "50Hz", "128GB", "1080p", "2160p", "4K", "10bit"]) {
+    check(`${measurement} is a measurement, not a model code`, modelCodes(measurement).length, 0);
+  }
+  /**
+   * What the strip does **not** do, pinned so it is not mistaken for a fix it
+   * never was. The rule compares only codes sharing the same digits, so
+   * amazon's Hisense `55E7Q` (`e:7:q`) still says nothing against a `Q60D`
+   * query (`q:60:d`) — they are different codes, not contradicting ones.
+   * Rejecting that row needs code-shape-as-brand-evidence, which is a
+   * different mechanism and is not this.
+   */
+  check(
+    "a size-fused code does NOT reject an unrelated code (still accepted)",
+    explainMatch('Samsung 55" QLED 4K Q60D', "55 inch QLED 4K Smart TV 55E7Q,HSR 120Hz Quantum Dot Colour"),
+    null,
+  );
+  /**
+   * And `43A61N` is rejected by `numberSlots`, not by this set — the strip
+   * changes nothing about it. Recorded because CLAUDE.md files it under
+   * "Knowingly unfixed" as a model-code case, and it is not one.
+   */
+  check(
+    "43A61N still rejects on generation, not model-code",
+    (explainMatch('Hisense 43" 4K A6N', "Hisense 43 Inch 43A61N 4K Smart TV") ?? "").startsWith("generation:"),
+    true,
   );
 
   // --- an unrequested variant word ---------------------------------------
