@@ -10,13 +10,34 @@ eXtra, AliExpress), built on Next.js 15 App Router + TypeScript + Tailwind v4.
 ```bash
 npm run dev        # http://localhost:3000
 npm run build      # production build (also type-checks)
-npm run typecheck  # tsc --noEmit — the real gate
+npm run typecheck  # BOTH projects — the real gate. See below.
 
 npm run test:scrape    # 264 assertions, pure parsers, no network
 npm run test:pipeline  # 77 assertions, real fetcher against a local HTTP server
 npm run test:cache     # 46 assertions, cache TTL/SWR/single-flight/circuit breaker
 npm run test:redis     # 26 assertions, real Upstash; skips when creds are unset
 ```
+
+### `typecheck` is two projects, and for a long time it was one
+
+`tsconfig.json` has `"exclude": ["node_modules", "scripts"]`. So for the entire
+life of this project **nothing typechecked `scripts/`** — 40-odd files holding
+every gate, corpus and diagnostic the matcher is judged by. Two argument-order
+bugs lived there, in tools whose whole job is to be trusted, and no build ever
+looked at them. A diagnostic that measures the diagnostic has cost this project
+two investigations; a diagnostic that does not even compile-check is the same
+failure one level down.
+
+`npm run typecheck` is now `tsc --noEmit && tsc -p tsconfig.scripts.json
+--noEmit`. **Dropping either half restores the hole**, and the second half is
+the one that looks redundant — `tsconfig.scripts.json` includes `src/**/*.ts`
+as well, so it appears to subsume the first, and it does not: it has no JSX and
+no Next plugin, so it cannot see a `.tsx` error. Verified by injecting a type
+error into each project separately; both exit 2.
+
+`.github/workflows/ci.yml` runs it, along with every offline suite and the
+real-title corpus gate. CI contacts no store — see the note at the top of that
+file.
 
 `test:cache` and `test:pipeline` run against whichever `CACHE_BACKEND` is set. Plain
 `node` does not read `.env.local`, so they default to memory unless you set the variable
@@ -58,7 +79,12 @@ SCRAPE_JARIR=1 npm run discover:skus -- --store jarir --limit 25
 ```bash
 npm run diag:selection    # every product x every captured page: what else was on it, and what it cost
 CACHE_BACKEND=redis npm run diag:confidence   # confidence x hand-classified truth, over the real cells
+npm run audit:probes      # what an empty cell means + store-search coverage per store/category
+npm run pin:skus          # SKUs pinnable from captures already on disk. Contacts nothing.
 ```
+
+`pin:skus` is in the offline block on purpose. `discover:skus` above searches
+each store once per product; this one re-reads pages already paid for.
 
 `diag:selection` reads `tmp/captures/` only, because `try:store` overwrites
 `tmp/<store>-search.html` on every run — copy a probe out to
@@ -927,6 +953,33 @@ past failures leave no trace and empty cells cannot be classified from it. A
 census of the full grid is ~93% "never fetched", which is on-demand fetching
 working as designed, not a coverage problem.
 
+### Coverage may fall, when every lost cell is hand-classified wrong
+
+"A rule that lowers the corpus count while dropping a real cell is a
+regression" is the rule above, and read literally it forbids the best change
+this project can make. A guard that removes fifteen **wrong** prices and no
+correct ones lowers coverage by fifteen cells, and that is precisely the trade
+the priority order asks for: a wrong price is worse than an empty one, because
+an empty cell is honest and a wrong number is not.
+
+So the rule has one amendment, and it is narrow on purpose:
+
+> Coverage may fall when **every** lost cell is hand-classified wrong, and the
+> drop must be reported with that classification attached.
+
+Three things it does not license. The classification must be a **human's**, in
+`real-corpus-truth.tsv` or `cell-truth.tsv` — never the matcher's own verdict,
+which calibrates the measurement on the defect. It must be **every** lost cell,
+not most: one correct cell among fifteen wrong ones makes it an ordinary
+trade-off needing an ordinary argument. And "reported with the evidence" means
+the cell list, not the count — a number with no titles behind it is the same
+claim the corpus exists to stop anyone making.
+
+`corpus:real -- --gate` enforces the mechanical half. It compares case by case
+against a committed baseline, so a coverage drop shows up as named cases with
+their titles rather than as a rate, and a drop on cases classified `accept`
+fails the run.
+
 ### Four more conflicts, and the shapes that are not conflicts
 
 **Product type.** `search.ts` confines a phrase hit to one category; the
@@ -1007,6 +1060,126 @@ coverage side and conflicting on the listing side — ruinous for a common noun:
 Design**. And Arabic is skipped for **Gigabyte**, because «جيجابايت» is the
 capacity unit — mapping it would make every `128 جيجابايت` listing carry a
 Gigabyte brand token.
+
+### A closed brand list against an open world — measured, and the bound
+
+`BRAND_TOKENS` disables the brand rule in **both** directions for a brand it
+has never seen. The 108-brand sweep closed that for the catalogue's own brands
+and cannot close it for anybody else's: noon's third-party sellers are NUEEK,
+REMAX, URBBKING, kissun, cherosin, zosvoses, and no edition of the list
+contains the next one.
+
+Measured over the 1,014 distinct captured titles (`audit:vocab`, section 5). A
+*foreign* leading token is alphabetic, 3+ characters, not in `BRAND_TOKENS`,
+and a word the **catalogue has never used anywhere** — that last clause is what
+removes `galaxy`, `cloud`, `alpha`, `watch`, `ipad`, which lead titles and are
+not rival brands.
+
+| | |
+| --- | --- |
+| distinct foreign leading tokens | **136** |
+| seen exactly once | 90 (66%) |
+| growth as titles accumulate | 250→29, 500→43, 750→72, 1000→133 |
+
+**It does not saturate, so enumeration cannot be the fix.** Two thirds are
+hapax; the last 250 titles added 63 new names. Any target for "how many brands
+should be in the list" is a target on a number that grows with how much you
+look.
+
+**The bound that does hold is the catalogue side, which is closed:** 1,530
+tokens across 681 products. So the shape of a real fix is *"the listing leads
+with a word the catalogue has never seen, and the query's own brand is known
+and absent"* — a closed-world test — rather than a longer brand list.
+
+Its cost is measured and it is **not free**: 20 accepted rows lead with a
+foreign token, of which **17 are hand-classified wrong and 3 are correct**. The
+three are `Colorful` (a genuine RTX 4070 board partner), `Hyperxss` (a knockoff
+spelling a human accepted) and a `Video Doorbell + Echo Show 8` bundle. 17
+wrong prices removed for 3 empty cells is the trade the priority order asks
+for, but it is a matcher change with a real cost and belongs in its own commit,
+measured against the real cells — not bundled with a measurement.
+
+### The TV column was where the closed list actually cost money
+
+Ten brands joined `BRAND_TOKENS` — `skyworth`, `haier`, `toshiba`, `nikai`,
+`dansat`, `sansui`, `konka`, `changhong`, `seren`, `classpro` — after three
+live rows for `Samsung 55" QLED 4K Q60D` reached the UI with the wrong
+manufacturer's price. The same eXtra page rejects its Hisense, TCL and LG rows
+correctly, **including a Hisense 55" at 1,599 that is cheaper than the Skyworth
+which won**: one of fifty rows was accepted and it was the one brand the list
+did not know. That is the whole defect and the whole fix — `wrong 105 → 101`,
+four cells lost, all four hand-classified wrong.
+
+**Three proposed entries were measured against the 1,187 captured titles and
+left out.** The measurement is the point; each looked obviously correct:
+
+- **`sharp`** occurs in Huawei's own `WATCH GT 5 Pro 46 mm Smartwatch,
+  **Sharp**-Edged Design` — a *correct* accepted cell it would have emptied.
+  The Cooler Master shape exactly, and pinned by a test so the omission is not
+  read as an oversight and quietly "fixed".
+- **General Supreme** — both words are ordinary; `general` already appears
+  inside a Fujifilm case listing.
+- **DTD** — occurs only fused (`DTD55QLED120HZ`), never as a token, so the
+  entry would be unreachable the way `5g` and `i5` are.
+
+Before adding a brand, grep the captured titles for it as a **non-leading**
+token. A brand that only ever leads is safe; one that appears mid-title is a
+common word wearing a brand's clothes.
+
+### Ecosystem inference was considered and rejected — do not propose it again
+
+The idea is that a platform word names its maker: `webOS` → LG, `Tizen` →
+Samsung, `VIDAA` → Hisense, so an unbranded TV listing could be branded from
+its operating system. It is wrong twice over.
+
+**It does not exist and never did.** `webos`, `tizen` and `vidaa` appear in
+exactly one file, `src/lib/data/tv.ts`, inside the `extra:` and `connectivity:`
+**spec** fields — and specs are deliberately kept out of `blob`. Nothing in
+`src/lib/scrape/` has ever read them. A brief assuming otherwise sent one
+investigation looking for a rule that was never written.
+
+**And the captures say it would be wrong.** `Classpro 70 inch 4K UHD **webOS**
+Smart LED TV` is a Classpro set licensing LG's operating system. Of the two
+platform-naming rows on the only TV pages in hand, one would be branded LG and
+rejected against a genuine LG query. Licensed platforms are the norm in the
+budget TV market — that is what makes the signal attractive and what makes it
+useless.
+
+The unbranded-listing problem is real; the lever for it is `store-skus.ts`, or
+code-shape-as-brand-evidence, and not the OS name.
+
+### A closed-world unknown-brand rule: measured at 15 wrong for 2 correct, not shipped
+
+The shape CLAUDE.md proposed above — *"the listing leads with a word the
+catalogue has never used, and the query's own brand is known and absent"* —
+was built and measured against the widened real corpus:
+
+| | |
+| --- | --- |
+| accepted rows it newly rejects | **17** |
+| hand-classified **wrong** (removed correctly) | **15** |
+| hand-classified **correct** (real cells lost) | **2** |
+
+**The two losses are why it did not ship.** `Colorful Dual GeForce RTX 4070
+White OC Edition` is a genuine NVIDIA board partner, and `Hyperxss Cloud 3 III`
+is a knockoff spelling a human accepted. The standing rule is that coverage may
+fall only when **every** lost cell is classified wrong; two correct cells among
+seventeen makes this an ordinary trade-off needing an ordinary argument, not
+the licensed kind.
+
+One narrowing was tried and is a dead end: requiring the listing to *also* omit
+the product's `baseModel` removes **0** wrong rows, because every one of the 15
+states the base model — that is why they were accepted in the first place.
+
+**It would have caught Skyworth and Haier on its own** (verified by simulating
+the pre-fix `BRAND_TOKENS`), so it is not needed as belt-and-braces: the brand
+list gets those two rows at a cost of zero correct cells, and this rule gets
+them at a cost of two. It cannot reach the amazon row at all — that title leads
+with `55`, not a word.
+
+If it is revived, the missing piece is a board-partner exemption that does not
+also exempt the prebuilt-PC listings (`AJYAL`, `GALAX`) answering CPU queries,
+which sit in the same shape.
 
 ### Outbound queries are English
 
@@ -1287,6 +1460,27 @@ cell looked like a fresh over-rejection until the full title turned out to end
   fuses the screen size onto the model, giving an `a:61` slot against the
   query's `a:6`. Accepting it back means admitting size-fused codes generally,
   which reopens several wrong prices. One empty cell is the cheaper error.
+  **This is a `numberSlots` case, not a `modelCodes` one**, and the distinction
+  cost a round trip: `modelCodes` was taught to strip a leading screen size
+  precisely to close this, and the row still rejects with
+  `generation: listing says a 61, query wants a 6` — a different rule, reading
+  the raw tokens, entirely unaffected by how codes are extracted. Pinned by a
+  test so the next reader does not repeat the attempt.
+- **amazon's Hisense `55E7Q` answers a Samsung `Q60D` query at 1,499 SAR** and
+  takes «السعر الأرخص». Confirmed Hisense by the URL slug
+  (`/-/en/Hisense-55E7Q-…/dp/B0F1MPWV27`); the title states no brand at all.
+  Every guard is silent for a reason and none is loosenable: brand, because
+  absence is silence and amazon genuinely puts the maker in a separate field;
+  `no-identity`, because `qled`, `4k`, `55` and the `q` split off `55E7Q` are
+  all present and this product carries no `baseModel`; price sanity, because
+  1499/2499 is 0.600 against a `tv` floor of 0.45; and `modelCodes`, because
+  `e:7:q` and `q:60:d` share no digits, which is the rule working — they are
+  different codes, not contradicting ones. The only lever that reaches it is
+  reading a rival's **code shape** as brand evidence (Hisense
+  `<size><letter><digit><letter>`, Samsung `QN`/`QE`, LG `OLED`/`UT`/`UQ`).
+  That is unmeasured: it needs a TV capture set several times larger than the
+  four pages in hand before anyone can say whether a genuine Samsung listing
+  would be rejected by it. A guessed pattern here is worse than one wrong row.
 - **The multi-model-code signal was evaluated and not shipped.** "A listing
   naming three or more model codes is an accessory" sounded right and fires on
   **6 genuine device listings and 0 accessories** in the real-cell corpus —
@@ -1591,6 +1785,43 @@ retried — those are answers.
   applies one level deep, so genuine mismatches inside components still surface. Check the
   diff for those names before assuming the bug is yours.
 
+### The nine failure modes are distinguishable — read `status`, then `detail`
+
+`[scrape.span]` logs one JSON line per lookup, and `status` already separates
+every mode that produces an identical empty cell in the UI: `no-match`,
+`parse-error`, `blocked`, `robots-disallowed`, `backoff`, `timeout`,
+`network-error`, `http-error`, `load-shed`. A block is not a fetch failure is
+not an open circuit, and the log says which.
+
+What `status` could **not** carry is the split *inside* `no-match`, which
+`audit:probes` measures as two thirds of every empty cell: 50 rows all losing
+to one guard is a matcher problem, 50 rows of unrelated stock is the store not
+stocking it, and they need opposite fixes. `detail` was computed at every one
+of those sites and simply never made it into the span. It is logged now and
+states the row count (`"48 html rows, none matched"`), so the two are one field
+apart.
+
+### Silent degradation — where a failure still produces an empty result
+
+Audited across `src/`. Most catch blocks are correct: a UI convenience
+(clipboard, search history), an input guard that fails closed (`canFetch` on a
+malformed URL, `isSafeHttpUrl`), or a documented non-failure (an aborted fetch).
+Four were **parsers going quiet**, which is the class that runs for weeks —
+the stale noon "unreachable" note cost two investigations, and noon's markup
+moving twice showed up as prices going to zero rather than anything erroring:
+
+| site | what went silent |
+| --- | --- |
+| `embeddedJson.ts` `parseScriptJson` | found the script tag, could not parse it |
+| `embeddedJson.ts` brace walker | balanced braces that are not JSON |
+| `noonExtract.ts` `namesFromLdJson` | an `ld+json` block skipped |
+| `PriceSection.tsx` NDJSON reader | a malformed stream line skipped |
+
+All four now `console.warn` with a length or the offending text, and all four
+still degrade exactly as before — the point is a trace, not a throw. The tell
+they exist for: **we found the marker and could not use it**, which is a store
+redesign, not an absent field.
+
 ### Prices fill in automatically
 
 Once a store is enabled, each product card fetches when it scrolls near the viewport
@@ -1667,12 +1898,49 @@ screenshot. These catch the next one on the commit that causes it.
 npm run check:product            # the gate — also runs before test:scrape
 npm run check:product -- iphone  # one product, or any id substring
 npm run audit:vocab              # dead rules, tokenisation, bilingual table
-npm run corpus:real              # the matcher against real store titles
+npm run corpus:real -- --gate    # the standing bar: wrong count may not rise
 npm run report:suspicion         # where the next defect probably is
 npm run metrics:matcher          # the four numbers that must not move
+npm run pin:skus                 # what can be pinned from captures already on disk
 ```
 
-### `check:product` — six checks, and what a failure means
+### The four shapes, and why listing them is worth more than listing the fixes
+
+Nearly every defect in this file is one of four things. A new symptom is
+almost never a new *kind* of problem, so the cheapest first move is to ask
+which of these it is:
+
+1. **The catalogue and the store write the same fact differently.** `43"`
+   against `50 Inch`, `S25+` against `S25`, `2T` against `2TB`, `46mm` against
+   `46 Smartwatch`, `Zf` against `Z f`. `normalize()` erases the mark that
+   carried the distinction, both sides key different slots, and *absence is
+   silence*, so nothing ever compares them. **Caught by:** the `notation` check
+   in `check:product`. **Tell:** the product has no price on any store, and the
+   two strings look identical when you print them.
+2. **A word that names the product is read as something else.** `case` on a
+   watch is an accessory word; `plus` in «ون بلس» is a model qualifier; `G` in
+   `Logitech G` is a standalone letter; `Air` in `iPad Air` is a product line.
+   The listing is a *perfect* match and one guard rejects it. **Caught by:**
+   `corpus:real`, never the generated corpus. **Tell:** `try:store` names one
+   rule, and the rejected title is obviously the right product.
+3. **A vocabulary entry destroyed by tokenisation.** `5g`, `4g`, `i5`, `i7` —
+   entries that have never matched once, because `tokenizeForMatch` splits
+   every digit/letter run and the literal key is unreachable. Harmless if the
+   rule then stays silent; the `5g` case was not, because the loose `5` went on
+   *agreeing* with every other 5G phone. **Caught by:** `audit:vocab`
+   round-trip. **Tell:** a rule with zero fires — see below.
+4. **`identityPrefix` cut the title at the first comma.** Everything after it
+   is invisible to the exclusion rules, which is what the prefix is *for* — and
+   it is also why a TV's model code, a bundled mouse, and Jarir's entire spec
+   list fall outside the identity. It hides defects as often as it prevents
+   them: Jarir was the one store that could not show the watch-case bug,
+   because its comma came first. **Tell:** the same query behaves differently
+   on Jarir than on amazon/noon.
+
+A fifth is not a matcher shape at all and is now the biggest single cause —
+see **An empty cell is usually the store's answer**.
+
+### `check:product` — seven checks, and what a failure means
 
 Run it before adding a catalogue row; `pretest:scrape` runs it for you, so
 `npm run test:scrape` cannot pass with a bad product.
@@ -1683,6 +1951,7 @@ Run it before adding a catalogue row; `pretest:scrape` runs it for you, so
 | **arabic-parity** | `nameAr` does not resolve to the product. **Latent exposure, not an active defect** — see below; it was a guaranteed empty cell only while amazon.sa answered in Arabic, which it no longer does. Usually a `baseModel` with no Arabic form. |
 | **sibling** | it matches, or is matched by, another product of the same brand and family. A wrong price. Checked **both directions** against every peer, not one — the generated corpus only compares within a category, and the worst real conflations cross categories (`Galaxy S25 FE` ← `Galaxy Buds FE`). |
 | **base-model** | the required token is a `CATEGORY_NOUNS` entry (`processor`, `pad`, `keyboard`), so every competitor in the category satisfies it, or it appears in neither the name, `nameAr` nor the keywords. |
+| **under-specific** | the name matches itself but no listing that names the device it fits. See below — this is the one class self-match is structurally blind to. |
 | **price** (warn) | `basePrice` is >3× or <⅓ its `category/type` median. Never displayed, but `explainPriceSanity` and `CATEGORY_PRICE_FLOOR` divide by it — a 10× typo does not show up as a wrong price, it shows up as a working guard going quiet. |
 | **notation** (warn) | the name carries a mark `normalize()` erases with nothing to spell it out. This is the `43"` class: 85 products lost their screen size for weeks, and `S25+`/`S25` reduced to the same string. |
 
@@ -1691,6 +1960,37 @@ Run it before adding a catalogue row; `pretest:scrape` runs it for you, so
 line is a product that will show a wrong or missing price somewhere. Shrink it;
 never grow it to turn a run green. A baselined entry that starts passing fails
 the run too (`FIXED`), so the file cannot rot.
+
+### A name that matches itself and nothing a store sells
+
+`apple-smart-folio-ipad` is «Apple Smart Folio for iPad». It passes
+`self-match` at **1.00** and cannot match a single thing Apple sells: the real
+product is `Smart Folio for iPad Pro 13-inch (M4)`, `Pro` is a
+`MODEL_QUALIFIERS` entry the query never asked for, and `qualifier` therefore
+rejects every listing in the category. Every guard is correct and the product
+has no price anywhere.
+
+**Self-match is structurally blind to this, and always will be.** It asks
+whether a name matches itself, and the vaguer a name is the more certainly it
+passes — the defect is a relation between the name and the *world*, so the
+check needs a second, more specific string. The catalogue already carries one:
+`fits` names the device, which is the word a store puts in the title. Appending
+a fits entry to the name reproduces the real listing's rejection exactly.
+
+**Read the rule name, not the count.** `qualifier` / `generation` /
+`model-number` mean the listing is more specific about the same product —
+genuine under-specificity, and an empty cell on every store that names the
+device. `brand` means the fits entry is another manufacturer's device
+(`UGREEN HDMI Cable` ← `PlayStation 5`), which is the third-party-case shape
+recorded under **Knowingly unfixed** and not this class.
+
+22 products fail today, all accessories, and they sit in the baseline. Note the
+tension the check exposes rather than resolves: **"accessory names should not
+embed the device model"** is a deliberate convention (see *Catalogue layout*),
+and it is exactly what makes these unmatchable. The fix is therefore not
+obviously "rename them" — teaching the matcher to read `fits` is the other
+half, and neither is free. The check's job is to stop the class being
+invisible.
 
 ### amazon.sa answers the English URL in English — the old premise is false
 
@@ -1854,6 +2154,39 @@ Before opening a guard because a cell is empty, run `audit:probes`: two thirds
 of empty cells are a store not carrying the product, and no rule change reaches
 them.
 
+`audit:probes` also prints **store-search coverage** — of the products actually
+probed, how many the store surfaced at all — per store and per category. The
+denominator is *probes, not the catalogue*, and that is the honest bound: "what
+fraction of 681 products does amazon surface" is not answerable from disk and
+costs ~2,700 requests to answer live. Currently 22 of 37 probes surfaced
+(amazon 6/7, extra 5/7, noon 7/12, jarir 4/11). Several categories have one
+probe; a rate over a sample of one means nothing, which is why the `probes`
+column is printed beside it.
+
+### Pinning is the structural fix, and the truth file is what makes it safe
+
+`npm run pin:skus` reports which SKUs can be pinned from evidence **already on
+disk** — no store is contacted. It replays `explainSelection`, the production
+selection path, at the production row cap, so a pin is the row the pipeline
+would actually have chosen.
+
+Measured over the 37 captures: **69 pinnable, covering 61 distinct products.**
+The rest of the reachable set is 27 hand-rejected, 26 variant, 4 low-confidence
+and 1 conflict. Only 128 of the 2,724 grid cells are reachable from disk at all
+— captures are the bound, not the matcher, and pinning the whole catalogue is a
+2,724-request spend and a ban-risk decision rather than a code change.
+
+**The load-bearing part is that `confidence: high` is not correctness.** The
+first run of this report offered to pin amazon's `Sony Alpha A7 III` as
+`philips-243v7-24` and noon's `Colorful RTX 4070` as two different cards — all
+at `high`, because the confidence rule asks whether the listing *stated* a
+brand, family and code, not whether it is the product. Cross-checking against
+`real-corpus-truth.tsv` moved 27 cells out of "pinnable", and a wrong pin is
+the worst thing in this project: permanent, invisible, and it defeats the
+search path that would otherwise have self-corrected. **Never pin the matcher's
+own verdict.** A row nobody has classified is reported as `unverified`, not
+pinned.
+
 ### Rank a rule by products affected, not by cells
 
 `audit:vocab` and the rule×category table both *count* rejections, and a raw count
@@ -1887,10 +2220,36 @@ store titles, with their commas, third-party sellers and bundles.
 
 ```
 generated   1295 cases,   6 wrong   (sibling conflations)
-real       36881 cases, 306 accepted, 93 of those wrong  (30.4%)
-            1084 real store titles across 37 captured pages
-            amazon 33/84 · noon 39/110 · extra 15/74 · jarir 6/38
+real       48776 cases, 314 accepted, 101 of 357 classified wrong
+            1187 real store titles across 40 captured pages
+            amazon 52/106 · noon 28/115 · extra 14/75 · jarir 7/61
 ```
+
+**A case is not only a row that names the product.** The filter was "carries
+the product's `baseModel` or its brand word", and a listing stating **only a
+rival brand** carries neither — so the entire unknown-brand class was outside
+the corpus by construction. All three live TV rows that prompted the brand work
+were invisible to the gate while being wrong prices at `high` confidence:
+
+```
+case?  NO  <- "Skyworth, 55 inch, QLED 4K Google TV"   accepted, 1899 SAR
+case?  NO  <- "Haier 55" Smart TV, 4K QLED, 60 Hz"     accepted, 2999 SAR
+case?  NO  <- "inch QLED 4K 55 Smart TV 55E7Q,HSR"     accepted, 1499 SAR
+case?  YES <- "Samsung 55 Inch QLED 4K Q60D Smart TV"
+```
+
+A row is now also a case when it shares **three or more** of the product's
+non-brand, multi-character name tokens. Measured: `N>=2` costs 35k extra pairs
+to buy 4 accepted rows, `N>=4` misses two of the three. The filter stays pure
+tokenisation — no conflict check — so the corpus still cannot be filtered by
+the rules it tests, but it *is* coverage-shaped, and that bias must never be
+allowed to become `coverage()` itself or the corpus agrees with the matcher by
+construction.
+
+**A gate that cannot see a defect class is worse than no gate**, because it
+gets quoted as evidence that the class does not exist. When a defect arrives by
+screenshot rather than by a red run, fix the measurement before the matcher —
+otherwise the fix is unverifiable in exactly the place it matters.
 
 The rate **rose** from 24.7% while the matcher got better, and that is the
 measurement working. The 24.7% was 11 categories; the 30.4% is 15. Four
@@ -1899,11 +2258,64 @@ one — `audit:coverage` prints which. Never compare two rates across different
 capture sets; compare a before and an after on the *same* set, which is what
 `corpus:real --diff` is for.
 
+The same thing happened again, twice over, when the case filter widened and
+three TV captures landed: `77 → 105` wrong with no matcher change at all. Both
+moves are measurement catching up. **TVs are the worst category in the
+catalogue** — 42 accepted rows, 34 of them wrong before the brand fix — and
+they read as clean for as long as they did because one eXtra page was the
+entire TV evidence base.
+
+The gate prints **per-store** wrong rates now. "No store may worsen" is a
+per-store promise, and a total can hide a trade between two of them.
+
 Report both counts on every change. A rule that lowers the generated count while
-dropping a real cell is a regression with every suite green. `corpus:real` grows
-by copying a probe into `tmp/captures/<store>-<slug>.html`; classify the newly
-accepted rows with `corpus:real -- --accepted` into `real-corpus-truth.tsv`, and
-never seed that file from the matcher's own verdict.
+dropping a real cell is a regression with every suite green — subject to the
+amendment in **Coverage may fall**. `corpus:real` grows by copying a probe into
+`tmp/captures/<store>-<slug>.html`; classify the newly accepted rows with
+`corpus:real -- --accepted`, merge them with `corpus:real -- --append-truth
+<file>` (additive and idempotent — an existing verdict is never overwritten),
+and never seed that file from the matcher's own verdict.
+
+### The real corpus is the standing gate — how it avoids the rate trap
+
+```bash
+npm run corpus:real -- --gate            # the bar. Runs in CI.
+npm run corpus:real -- --write-baseline  # after reading what changed
+```
+
+Three things make it a gate rather than a number:
+
+- **It diffs case by case against a committed baseline**, never a stored rate.
+  A raw count is not comparable across capture sets: one added 50-row noon page
+  adds wrong cases with no rule changing, which is exactly how the headline rate
+  "rose" 24.7% → 30.4% while the matcher got strictly better. Added and dropped
+  cases are reported separately instead of being counted.
+- **Both sides are judged against *today's* truth.** Reading `expect` out of the
+  baseline made *classifying a row* fail the gate — a case counted as not-wrong
+  while `?` and wrong the moment a human marked it — which penalises the one
+  activity the whole mechanism exists to encourage.
+- **It watches the accepted count too.** The case-by-case diff structurally
+  cannot see over-acceptance: newly accepted rows are *new keys* and fall
+  outside it. Measured — dropping `SEARCH_MIN_SCORE` to 0.30 produced 412 newly
+  accepted rows and `HARMFUL=0`, and the gate said OK. Raising it to 0.95 was
+  caught (`HARMFUL=37`, while the wrong count *fell* 77→62, which is also why a
+  bare threshold would have passed it). So the baseline stores the accepted
+  total and compares it whenever the capture set is identical. Without this the
+  gate watched only the direction that produces empty cells and ignored the one
+  that produces wrong prices.
+
+**`tmp/` is gitignored, so the extracted titles are committed and the raw pages
+are not** (`real-corpus-titles.tsv`, 180 KB, against 22 MB of HTML). Before
+that, this corpus could only be a gate on the machine that took the probes: run
+anywhere else it found zero captures, produced zero cases and **passed green
+having measured nothing**. If the gate ever goes quiet, check that file first.
+Captures still win when present — that is how a new title enters — and
+`--write-baseline` refreshes both together so they cannot drift.
+
+The baseline stores only the cases the gate can fire on (classified or
+accepted: 329 of 36,881) and records **per-category coverage in its header**, so
+a future session can see which categories its numbers do not cover. A category
+with zero classified rows has an *unknown* wrong-rate, not a good one.
 
 ## Launch-traffic settings, and when to revert them
 
