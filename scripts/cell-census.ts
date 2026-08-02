@@ -31,7 +31,7 @@ import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
  * which would calibrate the measurement on the defect.
  */
 const truth = new Map<string, string>();
-for (const line of readFileSync("scripts/cell-truth.tsv", "utf8").split("\n")) {
+for (const line of readFileSync("scripts/cell-truth.tsv", "utf8").split(/\r?\n/)) {
   if (!line.trim() || line.startsWith("#")) continue;
   const [id, store, verdict] = line.split("\t");
   truth.set(`${id}|${store}`, verdict);

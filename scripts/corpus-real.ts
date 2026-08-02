@@ -57,7 +57,7 @@ const titleKey = (title: string) => normalize(title);
 
 const truth = new Map<string, "accept" | "reject">();
 try {
-  for (const line of readFileSync(TRUTH_FILE, "utf8").split("\n")) {
+  for (const line of readFileSync(TRUTH_FILE, "utf8").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
     const [pid, store, key, verdict] = line.split("\t");
     if (verdict === "accept" || verdict === "reject") truth.set(`${pid}|${store}|${key}`, verdict);
@@ -191,7 +191,7 @@ function sourceRows(): Array<{ storeId: StoreId; file: string; name: string; bra
   // No captures on this machine — fall back to the committed titles. The brand
   // is a fourth column, absent on rows written before the field existed.
   try {
-    for (const line of readFileSync(TITLES_FILE, "utf8").split("\n")) {
+    for (const line of readFileSync(TITLES_FILE, "utf8").split(/\r?\n/)) {
       if (!line.trim() || line.startsWith("#")) continue;
       const [store, file, name, brand] = line.split("\t");
       const storeId = STORES.find((s) => s === store);
@@ -253,7 +253,7 @@ function snapshot(): { rows: Row[]; titles: number; pages: number } {
 
 function parse(path: string): Map<string, Row> {
   const map = new Map<string, Row>();
-  for (const line of readFileSync(path, "utf8").split("\n")) {
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
     const [key, expect, got, rule] = line.split("\t");
     map.set(key, { key, expect: expect as Row["expect"], got: got as Row["got"], rule });
@@ -324,7 +324,7 @@ function coverageByCategory(rows: Row[]): string[] {
  */
 const appendAt = process.argv.indexOf("--append-truth");
 if (appendAt !== -1) {
-  const incoming = readFileSync(process.argv[appendAt + 1], "utf8").split("\n");
+  const incoming = readFileSync(process.argv[appendAt + 1], "utf8").split(/\r?\n/);
   const added: string[] = [];
   let skipped = 0;
   for (const line of incoming) {
@@ -468,7 +468,7 @@ if (process.argv.includes("--gate") || process.argv.includes("--write-baseline")
    * produces wrong prices.
    */
   const meta = Object.fromEntries(
-    (readFileSync(BASELINE_FILE, "utf8").split("\n").find((l) => l.startsWith("#meta")) ?? "")
+    (readFileSync(BASELINE_FILE, "utf8").split(/\r?\n/).find((l) => l.startsWith("#meta")) ?? "")
       .split("\t")
       .slice(1)
       .map((kv) => kv.split("=") as [string, string]),

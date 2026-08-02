@@ -4,7 +4,7 @@ import { PRODUCTS } from "../src/lib/products.ts";
 import { readManyPrices } from "../src/lib/scrape/priceCache.ts";
 import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
 const truth=new Map();
-for(const line of readFileSync("scripts/cell-truth.tsv","utf8").split("\n")){
+for(const line of readFileSync("scripts/cell-truth.tsv","utf8").split(/\r?\n/)){
   if(!line.trim()||line.startsWith("#"))continue;
   const [id,store,v]=line.split("\t"); truth.set(`${id}|${store}`,v);
 }

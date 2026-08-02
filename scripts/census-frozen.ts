@@ -25,7 +25,7 @@ const file = process.argv[2] ?? "tmp/calib/baseline-cells.tsv";
 
 /** Hand-classified ground truth — never the matcher's own verdict. */
 const truth = new Map<string, string>();
-for (const line of readFileSync("scripts/cell-truth.tsv", "utf8").split("\n")) {
+for (const line of readFileSync("scripts/cell-truth.tsv", "utf8").split(/\r?\n/)) {
   if (!line.trim() || line.startsWith("#")) continue;
   const [id, store, verdict] = line.split("\t");
   if (id && store && verdict) truth.set(`${id}|${store}`, verdict.trim());
@@ -39,7 +39,7 @@ interface Row {
   price: number;
 }
 const rows: Row[] = [];
-for (const line of readFileSync(file, "utf8").split("\n")) {
+for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
   const cols = line.split("\t");
   if (cols.length !== 8 || cols[0] === "product") continue;
   rows.push({ productId: cols[0], store: cols[1] as StoreId, price: Number(cols[3]), title: cols[7] });

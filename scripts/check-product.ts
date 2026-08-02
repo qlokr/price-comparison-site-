@@ -214,6 +214,59 @@ function checkBaseModel(product: Product): void {
 }
 
 /**
+ * 7. Under-specific name — the catalogue is vaguer than every real listing.
+ *
+ * `apple-smart-folio-ipad` is «Apple Smart Folio for iPad». It passes
+ * `self-match` at **1.00**, and it cannot match a single thing Apple sells:
+ * the real product is `Smart Folio for iPad Pro 13-inch (M4)`, and `Pro` is a
+ * `MODEL_QUALIFIERS` entry the query never asked for, so `qualifier` rejects
+ * every listing in the category. Every guard is behaving correctly and the
+ * product still has no price anywhere.
+ *
+ * **Self-match is structurally blind to this.** It asks whether a name matches
+ * itself, and a vague name matches itself perfectly — the vaguer it is, the
+ * more certainly it passes. The defect is a *relation between the name and the
+ * world*, so the check needs a second, more specific string, and the catalogue
+ * already carries one: `fits` names the device the accessory is for, which is
+ * the word a store puts in the title.
+ *
+ * Appended rather than joined with "for": the matcher reads a token set, and an
+ * invented `for` would additionally be judged by `looksLikeCompatibilityItem`,
+ * which is a different rule answering a different question. Verified against a
+ * real title — `Apple Smart Folio for iPad Pro 13-inch (M4) - Black` rejects
+ * with the same `qualifier` this synthesises.
+ *
+ * **The rule name in the detail is the whole reading.** `qualifier`,
+ * `generation` and `model-number` mean the listing is more specific about the
+ * same product — genuine under-specificity, and an empty cell on every store
+ * that names the device. `brand` means something else: the fits entry is
+ * another manufacturer's device (`UGREEN HDMI Cable` ← `PlayStation 5`), which
+ * is the third-party-case shape CLAUDE.md records separately and not this
+ * class. Both are worth seeing; they need different fixes.
+ *
+ * Only fires when **every** fits entry is rejected. One that matches means the
+ * name is specific enough to reach at least part of its own market.
+ */
+function checkUnderSpecific(product: Product): void {
+  const fits = product.fits ?? [];
+  if (fits.length === 0) return;
+
+  const verdicts = fits.map((fit) => ({
+    fit,
+    reject: scoreMatch(product.name, `${product.name} ${fit}`, true, product.baseModel).reject,
+  }));
+  if (verdicts.some((v) => !v.reject)) return;
+
+  const rules = [...new Set(verdicts.map((v) => v.reject!.split(":")[0]))].join(", ");
+  fail(
+    product.id,
+    "under-specific",
+    `«${product.name}» matches itself but no listing that names the device it fits — ` +
+      `all ${fits.length} (${fits.join(", ")}) rejected on ${rules}`,
+  );
+}
+
+/**
  * 5. Reference price sanity.
  *
  * `basePrice` is never displayed, but `explainPriceSanity` and
@@ -372,6 +425,7 @@ for (const product of selected) {
   checkArabicParity(product);
   checkSiblings(product, verbose);
   checkBaseModel(product);
+  checkUnderSpecific(product);
   checkPrice(product, medians);
   checkNotation(product);
 }
@@ -387,7 +441,7 @@ for (const product of selected) {
 const BASELINE_FILE = "scripts/check-product-baseline.tsv";
 const baseline = new Set<string>();
 try {
-  for (const line of readFileSync(BASELINE_FILE, "utf8").split("\n")) {
+  for (const line of readFileSync(BASELINE_FILE, "utf8").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
     const [pid, check] = line.split("\t");
     baseline.add(`${pid}|${check}`);

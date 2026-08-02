@@ -99,7 +99,7 @@ function snapshot(): Row[] {
 
 function parse(path: string): Map<string, Row> {
   const map = new Map<string, Row>();
-  for (const line of readFileSync(path, "utf8").split("\n")) {
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
     const [key, expect, got, rule] = line.split("\t");
     map.set(key, { key, expect: expect as Row["expect"], got: got as Row["got"], rule });

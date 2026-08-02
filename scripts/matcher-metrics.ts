@@ -72,7 +72,7 @@ for (const product of PRODUCTS) {
 
 const truth = new Map<string, string>();
 try {
-  for (const line of readFileSync("scripts/real-corpus-truth.tsv", "utf8").split("\n")) {
+  for (const line of readFileSync("scripts/real-corpus-truth.tsv", "utf8").split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("#")) continue;
     const [pid, store, key, v] = line.split("\t");
     truth.set(`${pid}|${store}|${key}`, v);

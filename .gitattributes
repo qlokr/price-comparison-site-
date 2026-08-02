@@ -1,0 +1,16 @@
+# `core.autocrlf=true` is set globally on the machine this repo is developed on,
+# so every text file checked out grows CRLF endings — including the TSVs the
+# gates read back. Every one of those loaders splits on "\n", so the last column
+# of every line arrives with a trailing "\r".
+#
+# Whether that breaks a gate is pure luck: it depends on whether the last column
+# happens to be one nobody reads. `real-corpus-truth.tsv` survived because its
+# verdict is column 4 of 5 and a free-text note absorbed the "\r".
+# `check-product-baseline.tsv` has two columns, so every key became
+# `<id>|sibling\r`, nothing matched, and the gate reported **KNOWN=0, NEW=626,
+# FIXED=605** — it had stopped comparing anything at all while still exiting
+# non-zero, which reads as noise rather than as a broken gate.
+#
+# Pinning these to LF is the cause; the loaders now split on /\r?\n/ as well,
+# which is the effect, because a file hand-edited in Notepad arrives the same way.
+*.tsv text eol=lf

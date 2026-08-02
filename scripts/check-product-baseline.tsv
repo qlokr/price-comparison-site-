@@ -25,6 +25,7 @@ amazon-fire-hd-8-kids	arabic-parity
 amazon-fire-tv-stick-4k-max	arabic-parity
 anker-323-charger-33w	base-model
 anker-737-powerbank-24000	arabic-parity
+anker-737-powerbank-24000	under-specific
 anker-maggo-powerbank-10000	arabic-parity
 anker-maggo-wireless-charger	arabic-parity
 anker-nano-3-30w	arabic-parity
@@ -32,7 +33,9 @@ anker-nebula-capsule-3	arabic-parity
 anker-powercore-20000	arabic-parity
 anker-powerline-iii-usbc	arabic-parity
 anker-prime-100w-charger	arabic-parity
+anker-prime-100w-charger	under-specific
 anker-prime-powerbank-20000	arabic-parity
+anker-prime-powerbank-20000	under-specific
 anker-soundcore-liberty-4-nc	arabic-parity
 anker-soundcore-liberty-5	arabic-parity
 anker-soundcore-motion-300	arabic-parity
@@ -56,11 +59,13 @@ apple-pencil-pro	arabic-parity
 apple-pencil-usbc	arabic-parity
 apple-silicone-case-magsafe	arabic-parity
 apple-smart-folio-ipad	arabic-parity
+apple-smart-folio-ipad	under-specific
 apple-studio-display-27	arabic-parity
 apple-thunderbolt-4-cable	arabic-parity
 apple-tv-4k-128	arabic-parity
 apple-usbc-cable-1m	arabic-parity
 apple-usbc-digital-av-adapter	arabic-parity
+apple-usbc-digital-av-adapter	under-specific
 apple-watch-magnetic-charger	arabic-parity
 apple-watch-se-2-40	arabic-parity
 apple-watch-se-2-44	arabic-parity
@@ -168,6 +173,7 @@ elgato-hd60-x	arabic-parity
 elgato-stream-deck-mk2	arabic-parity
 elgato-wave-3	arabic-parity
 esr-rebound-ipad-case	arabic-parity
+esr-rebound-ipad-case	under-specific
 fitbit-charge-6	arabic-parity
 fitbit-versa-4	arabic-parity
 fujifilm-x100vi	arabic-parity
@@ -311,6 +317,7 @@ lamicall-phone-stand	arabic-parity
 lamicall-phone-stand	base-model
 lamicall-tablet-stand	arabic-parity
 lamicall-tablet-stand	base-model
+lamicall-tablet-stand	under-specific
 lenovo-ideapad-1-celeron	arabic-parity
 lenovo-ideapad-slim-3-r5	arabic-parity
 lenovo-ideapad-slim-5-i5	arabic-parity
@@ -339,6 +346,7 @@ lg-washer-dryer-9kg	arabic-parity
 logitech-astro-a50-x	arabic-parity
 logitech-casepop-keyboard-case	arabic-parity
 logitech-casepop-keyboard-case	base-model
+logitech-casepop-keyboard-case	under-specific
 logitech-g-pro-x-superlight-2	arabic-parity
 logitech-g29-wheel	arabic-parity
 logitech-g304-lightspeed	arabic-parity
@@ -406,7 +414,9 @@ oppo-pad-3	base-model
 oppo-reno12-pro-512	arabic-parity
 oppo-reno13-pro-512	arabic-parity
 otterbox-defender-case	arabic-parity
+otterbox-defender-case	under-specific
 paperlike-screen-protector	arabic-parity
+paperlike-screen-protector	under-specific
 philips-airfryer-3000-4-2	arabic-parity
 philips-airfryer-xxl-7-3	arabic-parity
 philips-hue-starter-kit	arabic-parity
@@ -423,6 +433,7 @@ psu-msi-mag-a750gl	arabic-parity
 pulsar-x2v2-mini	arabic-parity
 pulsar-x2v2-mini	base-model
 rain-design-mstand	arabic-parity
+rain-design-mstand	under-specific
 ram-corsair-vengeance-ddr4-16	arabic-parity
 ram-corsair-vengeance-ddr5-32	arabic-parity
 ram-gskill-trident-z5-32	arabic-parity
@@ -448,6 +459,7 @@ redragon-m711-cobra	arabic-parity
 roborock-q7-max-plus	arabic-parity
 roborock-s8-maxv-ultra	arabic-parity
 samsung-45w-travel-adapter	arabic-parity
+samsung-45w-travel-adapter	under-specific
 samsung-870-evo-1tb	arabic-parity
 samsung-9100-pro-2tb	arabic-parity
 samsung-990-evo-plus-1tb	arabic-parity
@@ -456,6 +468,7 @@ samsung-990-pro-2tb	arabic-parity
 samsung-990-pro-4tb	arabic-parity
 samsung-bar-plus-128	arabic-parity
 samsung-clear-standing-cover	arabic-parity
+samsung-clear-standing-cover	under-specific
 samsung-cu7000-43	arabic-parity
 samsung-cu8000-50	arabic-parity
 samsung-evo-select-256	arabic-parity
@@ -474,6 +487,7 @@ samsung-qn900d-75	arabic-parity
 samsung-qn90d-65	arabic-parity
 samsung-qn90d-75	arabic-parity
 samsung-s-pen-tab	arabic-parity
+samsung-s-pen-tab	under-specific
 samsung-s90d-55-oled	arabic-parity
 samsung-s90d-65-oled	arabic-parity
 samsung-silicone-case-grip	arabic-parity
@@ -491,6 +505,7 @@ sandisk-extreme-pro-microsd-512	arabic-parity
 sandisk-extreme-pro-sd-128	arabic-parity
 sandisk-ultra-dual-drive-128	arabic-parity
 satechi-usbc-multiport-v3	arabic-parity
+satechi-usbc-multiport-v3	under-specific
 seagate-expansion-2tb	arabic-parity
 seagate-firecuda-530-2tb	arabic-parity
 seagate-one-touch-5tb	arabic-parity
@@ -525,6 +540,7 @@ sony-zv-e10-ii-kit	arabic-parity
 spigen-glastr-ez-fit	arabic-parity
 spigen-liquid-air-case	arabic-parity
 spigen-tough-armor-case	arabic-parity
+spigen-tough-armor-case	under-specific
 spigen-ultra-hybrid-case	arabic-parity
 steam-deck-oled-1tb	arabic-parity
 steam-deck-oled-512	arabic-parity
@@ -535,6 +551,7 @@ steelseries-arctis-nova-7	arabic-parity
 steelseries-arctis-nova-pro-wireless	arabic-parity
 steelseries-rival-3	arabic-parity
 targus-citysmart-backpack	arabic-parity
+targus-citysmart-backpack	under-specific
 tcl-c755-65	arabic-parity
 tcl-c855-75	arabic-parity
 tcl-p755-55	arabic-parity
@@ -542,11 +559,15 @@ tecno-camon-30-256	arabic-parity
 thrustmaster-eswap-x2-pro	arabic-parity
 thrustmaster-t248-wheel	arabic-parity
 tomtoc-laptop-sleeve	arabic-parity
+tomtoc-laptop-sleeve	under-specific
 tomtoc-navigator-backpack	arabic-parity
 uag-laptop-sleeve	arabic-parity
 uag-monarch-case	arabic-parity
+uag-monarch-case	under-specific
 ugreen-hdmi-21-cable	arabic-parity
+ugreen-hdmi-21-cable	under-specific
 ugreen-nexode-140w	arabic-parity
+ugreen-nexode-140w	under-specific
 ugreen-nexode-65w	arabic-parity
 ugreen-revodok-pro-13in1	arabic-parity
 valve-steam-controller-2	arabic-parity
@@ -559,6 +580,7 @@ wd-elements-2tb	arabic-parity
 wd-my-passport-2tb	arabic-parity
 wd-my-passport-4tb	arabic-parity
 whitestone-dome-glass	arabic-parity
+whitestone-dome-glass	under-specific
 wooting-60he-plus	arabic-parity
 xbox-controller-carbon	arabic-parity
 xbox-elite-series-2	arabic-parity

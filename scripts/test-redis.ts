@@ -30,7 +30,7 @@ function loadEnvLocal(): Record<string, string> {
   try {
     return Object.fromEntries(
       readFileSync(".env.local", "utf8")
-        .split("\n")
+        .split(/\r?\n/)
         .filter((line) => line.includes("=") && !line.trim().startsWith("#"))
         .map((line) => {
           const at = line.indexOf("=");
@@ -291,7 +291,7 @@ check("redis backend selected", adapter().name, "redis");
       child.stderr.on("data", (chunk) => (err += chunk));
       child.on("error", reject);
       child.on("close", (code) => {
-        const line = out.trim().split("\n").filter((l) => l.startsWith("{")).pop();
+        const line = out.trim().split(/\r?\n/).filter((l) => l.startsWith("{")).pop();
         if (!line) {
           console.log(`  child exited ${code} with no result:\n${err.trim().slice(0, 600)}`);
           resolve({ source: "none", price: null });

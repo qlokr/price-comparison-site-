@@ -383,3 +383,32 @@ samsung-q60d-55	jarir	haier 55 smart tv 4k qled 60 hz black h6f	reject	Haier ans
 samsung-q60d-55	noon	samsung 55 inch qled 4k tv 4k upscaling secured by knox free contents by samsung tv plus operating system tizen 50hz model year 2025 qa55qef1auxsa titan gray	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
 samsung-q60d-55	noon	samsung 55 inch neo qled 4k tv 4k ai upscaling operating system tizen motion xcelerator technology with a 144hz refresh rate mini led ava pro secured by knox model year 2025 2 year warranty qa55qn1efauxsa black	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
 samsung-q60d-55	noon	samsung 55 inch neo qled 4k ai upscaling 120hz dlg slim design qa55qn1ehauxsa titan gray	reject	genuine Samsung, wrong model line (Neo QLED / QEF1), not a Q60D
+apple-silicone-case-magsafe	extra	apple iphone 15 silicone case with magsafe black	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe soft pink	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe light moss	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe vanilla	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe black	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe lake green	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe anchor blue	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe tangerine	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe periwinkle	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe plum	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe black	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe denim	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe star fruit	accept
+apple-silicone-case-magsafe	extra	apple iphone 17e silicone case with magsafe bright guava	accept
+apple-silicone-case-magsafe	extra	apple iphone 16 silicone case with magsafe peony	accept
+apple-silicone-case-magsafe	extra	apple iphone 15 silicone case with magsafe soft mint	accept
+apple-silicone-case-magsafe	extra	apple iphone 15 silicone case with magsafe sunshine	accept
+apple-silicone-case-magsafe	extra	iphone 17 silicone case with magsafe light moss	accept
+apple-silicone-case-magsafe	extra	iphone 17 silicone case with magsafe anchor blue	accept
+apple-silicone-case-magsafe	extra	iphone 17 silicone case with magsafe purple fog	accept
+apple-silicone-case-magsafe	extra	iphone 17 silicone case with magsafe black	accept
+apple-silicone-case-magsafe	extra	iphone 17 silicone case with magsafe neon yellow	accept
+samsung-silicone-case-grip	extra	iphone 17 silicone case with magsafe light moss	reject
+samsung-silicone-case-grip	extra	iphone 17 silicone case with magsafe anchor blue	reject
+samsung-silicone-case-grip	extra	iphone 17 silicone case with magsafe purple fog	reject
+samsung-silicone-case-grip	extra	iphone 17 silicone case with magsafe black	reject
+samsung-silicone-case-grip	extra	iphone 17 silicone case with magsafe neon yellow	reject
+samsung-frame-55	extra	samsung 55inch 4k smart tv frame wireless 144 hz	accept
+samsung-q60d-55	extra	samsung 55 inch 4k smart neoqled 120 hz dlg support ai	reject

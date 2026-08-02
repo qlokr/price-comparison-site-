@@ -11,7 +11,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
-import { htmlCandidateRows, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 import { matchesToken, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { normalize } from "../src/lib/search.ts";
 import type { Category, StoreId } from "../src/lib/types.ts";
@@ -24,7 +24,7 @@ const CATEGORIES: Category[] = [
 ];
 
 const truth = new Map<string, "accept" | "reject">();
-for (const line of readFileSync("scripts/real-corpus-truth.tsv", "utf8").split("\n")) {
+for (const line of readFileSync("scripts/real-corpus-truth.tsv", "utf8").split(/\r?\n/)) {
   if (!line.trim() || line.startsWith("#")) continue;
   const [id, store, title, verdict] = line.split("\t");
   if (verdict === "accept" || verdict === "reject") truth.set(`${id}|${store}|${title}`, verdict);
@@ -44,7 +44,7 @@ function namesTheProduct(title: string, product: (typeof PRODUCTS)[number]): boo
 }
 
 /** Which store wrote a capture, and how many rows it holds. */
-type Page = { file: string; store: StoreId; rows: string[]; bytes: number };
+type Page = { file: string; store: StoreId; rows: Array<{ name: string; brand?: string }>; bytes: number };
 const pages: Page[] = [];
 for (const file of readdirSync("tmp/captures").sort()) {
   const store = STORES.find((s) => file.startsWith(s));
@@ -59,7 +59,7 @@ for (const file of readdirSync("tmp/captures").sort()) {
   pages.push({
     file,
     store,
-    rows: [...new Set(parsed.map((r) => r.name))],
+    rows: parsed.filter((r, i, all) => all.findIndex((o) => o.name === r.name) === i),
     bytes: statSync(`tmp/captures/${file}`).size,
   });
 }
@@ -79,7 +79,8 @@ const pagesFor = new Map<string, Set<string>>();
 
 for (const page of pages) {
   for (const product of PRODUCTS) {
-    for (const title of page.rows) {
+    for (const row of page.rows) {
+      const title = row.name;
       if (!namesTheProduct(title, product)) continue;
       const c = product.category;
       const cell = byCategory.get(c) ?? blank();
@@ -89,7 +90,16 @@ for (const page of pages) {
       (seen.get(c) ?? seen.set(c, new Set()).get(c)!).add(product.id);
       (pagesFor.get(c) ?? pagesFor.set(c, new Set()).get(c)!).add(page.file);
 
-      const result = scoreMatch(product.name, title, true, product.baseModel);
+      // The brand field, gated exactly as `explainSelection` gates it. A
+      // diagnostic that hands the matcher less than production does measures
+      // the diagnostic.
+      const result = scoreMatch(
+        product.name,
+        title,
+        true,
+        product.baseModel,
+        trustsBrandField(page.store) ? row.brand : undefined,
+      );
       const expected = truth.get(`${product.id}|${page.store}|${normalize(title)}`);
       if (result.reject) {
         const rule = result.reject.split(":")[0];

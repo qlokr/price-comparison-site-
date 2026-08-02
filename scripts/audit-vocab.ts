@@ -139,7 +139,7 @@ const LISTS: List[] = [
 
 /** `<list>\t<entry>\t<reason>` — a gap somebody looked at and accepted. */
 const EXEMPT = new Map<string, string>();
-for (const line of readFileSync("scripts/vocab-exemptions.tsv", "utf8").split("\n")) {
+for (const line of readFileSync("scripts/vocab-exemptions.tsv", "utf8").split(/\r?\n/)) {
   if (!line.trim() || line.startsWith("#")) continue;
   const [list, entry, reason] = line.split("\t");
   if (reason?.trim()) EXEMPT.set(`${list}|${entry}`, reason.trim());
