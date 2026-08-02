@@ -1143,10 +1143,10 @@ contacts nothing:
 
 | store | rows | branded | where it lives | field vs title brand |
 | --- | --- | --- | --- | --- |
+| extra | 150 | **100%** | `brandEn` in the unbxd payload | 127 agree, **0 disagree** |
 | jarir | 148 | 95.3% | `data.metadata.brand` in the Constructor.io payload | 137 agree, **0 disagree** |
 | amazon | 386 | 71.5% | `h2 span.a-size-base-plus`, the byline element | 1 agree, 15 disagree, **184 field-only** |
 | noon | 477 | 63.1% | `brand` in the Flight payload's `hits` array | 151 agree, **0 disagree** |
-| extra | 179 | — | `brandEn` exists; `fields` never asked for it | unmeasured |
 
 **Amazon is the only store where this changes anything, and it is the whole
 payoff.** 184 rows carry a brand the title never states — that is the Hisense
@@ -1183,15 +1183,24 @@ measured at 15 wrong for 2 correct and not shipped; reading it off a field
 instead of a leading title token does not change the trade. Known against
 known only.
 
-**eXtra is skipped on evidence, not suspicion.** Its `brandEn_uFilter` facet
-enumerates 200 brand values, so the field is on every row — but `fields` has
-never requested it, so no capture carries a value and nobody has measured
-whether it names the manufacturer or the seller. It has a marketplace
-(`soldByFacet_uFilter` → OPERATOR / MARKETPLACE / PREMIUM_SELLER), which is
-exactly where those diverge. `brandEn` is now in the `fields` list — one field
-on a request already being made, no extra round trip, ~15 bytes a row against
-37 KB — so **the next eXtra capture answers this offline**. Requesting is not
-trusting; the set is what decides.
+**eXtra was skipped first and enabled second, and the order is the method.**
+Its `brandEn_uFilter` facet enumerated 200 brand values, so the field was
+obviously *there* — but `fields` had never requested it, so no capture carried
+a value and nobody had measured whether it named the manufacturer or the
+seller. A store nobody has measured is not a store to hard-reject on, so
+`brandEn` went into the `fields` list (one field on a request already being
+made, no extra round trip) and the store stayed out of the trusted set until
+three probes could answer it: **150 of 150 rows carry a value, nine distinct
+manufacturers, zero disagreement with the title, no seller name among them.**
+Cleanest of the four, and it removed 5 wrong rows — `Samsung Silicone Grip
+Case` taking the price of an `iPhone 17 Silicone Case with MagSafe` whose
+title states no brand and whose field says `APPLE`. HARMFUL=0, no other store
+moved. **Requesting is not trusting; three requests are what closed the gap.**
+
+One thing that measurement cannot yet see: `IN HOUSE` is in eXtra's brand
+facet and is eXtra's own label rather than a maker. It appears on no row in
+the three captures. It is the value to watch on the next one — a house brand
+in a manufacturer field is the marketplace hazard wearing different clothes.
 
 No PDP fetch is needed anywhere. Every trusted store answers on the search
 response, and the eXtra question is a query parameter rather than a second
@@ -1208,13 +1217,48 @@ rejected. The one recorded defect — `qled` read as evidence of Samsung on
 amazon's Hisense — now lives on a row that is rejected outright rather than
 demoted to `medium`.
 
-**Two diagnostics were reading titles only and had to be fixed in the same
-commit.** `metrics:matcher` and `audit:vocab` both called `scoreMatch` without
-the brand field, so both reported *no change whatsoever* on a commit the real
-corpus scored at 31 fewer wrong rows, and `brand-field` read as a zero-fire
-rule — the exact signature `audit:vocab` section 3 exists to flag as a defect.
-A diagnostic that does not reproduce the app's request measures the diagnostic;
-that is the third time this file has had to record it.
+### Every diagnostic, and what it hands the matcher
+
+`metrics:matcher` and `audit:vocab` both called `scoreMatch` without the brand
+field, so both reported *no change whatsoever* on a commit the real corpus
+scored at 31 fewer wrong rows, and `brand-field` read as a zero-fire rule —
+the exact signature `audit:vocab` section 3 exists to flag as a defect. That
+made four tools in this project that have misreported by handing the matcher
+less than production does. **The class is cheap to find deliberately and
+expensive to hit by accident**, so here is the whole list, audited once:
+
+| tool | rows from | passes | correct? |
+| --- | --- | --- | --- |
+| `corpus:real` | captures / titles TSV | name + baseModel + **brand** | yes |
+| `metrics:matcher` | captures | name + baseModel + **brand** | fixed |
+| `audit:vocab` | captures | name + baseModel + **brand** | fixed |
+| `audit:coverage` | captures | name + baseModel + **brand** | fixed |
+| `audit:probes` | captures | name + baseModel + **brand** | fixed |
+| `diag:bundles` | captures | name + baseModel + **brand** | fixed |
+| `diag:calibrate` | captures | name + baseModel + **brand** | fixed |
+| `try:store` | **live** rows | name + baseModel + **brand** | fixed |
+| `diag:selection` | captures | whole `RawCandidate` → `explainSelection` | yes |
+| `diag:empty` · `diag:rows` · `pin:skus` · `report:suspicion` | captures | whole `RawCandidate` → `explainSelection` | yes |
+| `cell:census` · `census:frozen` · `diag:confidence` | **price cache** | offer name + baseModel + **brand** | fixed, see below |
+| `corpus:matcher` · `check:product` | catalogue only | name + baseModel | correct — no store row exists |
+
+Two structural lessons, and the second is the one worth carrying:
+
+- **Anything that calls `explainSelection` was right for free.** It takes the
+  whole `RawCandidate` and does its own per-store gating, so five tools needed
+  no change at all. Anything that calls `scoreMatch` with loose arguments has
+  to be kept in sync by hand, and four of them were not. **Prefer passing the
+  row, not its fields.**
+- **The cache-reading tools could not be fixed in the tools.** They re-score a
+  cached offer's `name`, and the cache did not store the brand — so they were
+  structurally incapable of reproducing the verdict production reached, and no
+  amount of care in the script would have closed it. `ScrapedOffer.brand` is
+  the fix, and the same gap silently affected production's own
+  `withConfidence` recompute for pre-confidence entries.
+
+The general shape: **a diagnostic reading a stored record can only be as
+faithful as the record.** When a new signal enters the matcher, ask what
+persists it, not just what passes it.
 
 **`real-corpus-titles.tsv` has a fourth column now.** It is the committed input
 the gate runs on where there are no captures, i.e. CI — without the brand there
@@ -1227,6 +1271,74 @@ vocabulary list, so no new gap and no new coverage. «هايسنس» has no Arab
 in any table, so an Arabic field value for Hisense states nothing. A missing
 pair costs a rejection that should have fired, never a wrong one, and it is
 pinned as a test rather than quietly fixed.
+
+### Code-shape-as-brand-evidence is dead — the TV column says why
+
+CLAUDE.md named this as the only remaining lever on the Hisense row: read a
+rival's model-code shape (Hisense `<size><letter><digit><letter>`, Samsung
+`QN`/`QE`, LG `OLED`/`UT`) as evidence of the maker, and called it unmeasurable
+without a much larger TV capture set. **Reading the brand field instead
+removed the need, and re-measuring the category removes the case for it.**
+
+TVs, before the field and after, over the same captures:
+
+| | accepted | wrong | rate |
+| --- | --- | --- | --- |
+| before | 39 | 30 | **76.9%** |
+| after | 26 | 17 | **65.4%** |
+
+The 81% in the earlier note was the pre-widening figure; on the current
+capture set the honest before-number is 76.9%. Per store the TV column went
+`amazon 21(21) · jarir 1(1) · noon 3(3) · extra 14(5)` to
+`amazon 8(8) · jarir 1(1) · noon 3(3) · extra 14(5)` — thirteen wrong amazon
+rows gone, and amazon's TV rate still **100% wrong**, which is the number that
+decides this.
+
+Read the eight survivors and the lever disappears:
+
+- **Three state `Samsung` correctly** and are the wrong Samsung — `QN1EH`,
+  `QN85F`, and a **75-inch Q60D** answering a 55-inch query. The brand is
+  right; a code-shape rule reading brand evidence has nothing to say. These
+  are `modelCodes` and screen-size failures inside one brand.
+- **Three state a rival brand outright** — `Visio`, `TIT`, `Flexy` — in the
+  field, in words. A code shape is a *guess at* what a field already states.
+- **One states nothing at all**: `General Supreme 55" QLED Monitor … GSG55QDC`,
+  and its code is its own, so a Hisense-shaped pattern would not fire on it
+  anyway. `General Supreme` is already recorded above as measured against the
+  captured titles and deliberately kept out of `BRAND_TOKENS`.
+- **One is a different product**: a TV answering a `Chromecast` query.
+
+So the remaining TV defect is **not a brand problem**. Seven of eight rows
+either name the maker correctly or name it wrongly in plain text; the work
+that reaches them is same-brand model-code and screen-size discrimination.
+Do not revive code-shape inference on the strength of a category-level rate —
+read the rows.
+
+### The strict closed-world rule, measured a second time from the field
+
+The rule two sections up — *"the listing leads with a word the catalogue has
+never used, and the query's own brand is known and absent"* — was measured at
+**15 wrong for 2 correct** and not shipped. Once the brand arrives as a
+**field** rather than as a guess at a leading token, the obvious next question
+is whether the trade improves. It does not:
+
+```
+strict (an unknown stated brand conflicts):  wrong 74 -> 61   HARMFUL=2
+shipped (known against known only):          wrong 74 -> 74   HARMFUL=0
+```
+
+**15 wrong removed, 2 correct lost — the identical trade, and the identical
+two cells:** `Colorful Dual GeForce RTX 4070` (a genuine NVIDIA board partner)
+and `Video Doorbell 3 by Amazon` bundled with an Echo Show 8, whose field is
+`Ring`. The standing rule is that coverage may fall only when *every* lost
+cell is classified wrong, so it stays unshipped — now with the measurement
+recorded twice, from two different kinds of evidence, so nobody has to run it
+a third time.
+
+`ring: "amazon"` in `BRAND_PARENTS` would recover one of the two. That is a
+real one-line fix and it still leaves `Colorful`, which cannot be added to
+`BRAND_TOKENS` — `Colorful Quantum Crystal` appears inside TCL's own titles,
+the Cooler Master shape exactly.
 
 ### Ecosystem inference was considered and rejected — do not propose it again
 
@@ -2095,6 +2207,24 @@ Run it before adding a catalogue row; `pretest:scrape` runs it for you, so
 line is a product that will show a wrong or missing price somewhere. Shrink it;
 never grow it to turn a run green. A baselined entry that starts passing fails
 the run too (`FIXED`), so the file cannot rot.
+
+**…and it stopped answering that question entirely for a while, over a line
+ending.** `core.autocrlf=true` is set globally on the machine this repo is
+developed on, so every TSV checked out grows CRLF endings, and every loader
+split on `"
+"` — which left a trailing `` on the last column of every line.
+The baseline has two columns, so every key became `<id>|sibling`, nothing
+matched, and the gate reported **KNOWN=0, NEW=626, FIXED=605**: it had stopped
+comparing anything at all while still exiting non-zero, which reads as noise
+rather than as a broken gate.
+
+Whether a CRLF file breaks a gate is **pure luck** — it depends on whether the
+last column happens to be one nobody reads. `real-corpus-truth.tsv` is equally
+CRLF and survived only because its verdict is column 4 of 5 and a free-text
+note absorbed the ``. Fixed at both ends: `.gitattributes` pins `*.tsv` to
+LF (the cause), and every loader now splits on `/?
+/` (the effect, because
+a file hand-edited on Windows arrives the same way regardless).
 
 ### A name that matches itself and nothing a store sells
 

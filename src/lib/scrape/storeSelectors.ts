@@ -516,8 +516,10 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
          *
          * Asking for it costs one field on a request already being made — no
          * extra round trip, ~15 bytes a row against a 37 KB response — and it
-         * is what lets the next capture answer the question offline. Trust is
-         * `BRAND_FIELD_STORES`, and eXtra is deliberately not in it.
+         * is what let three probes answer the question. Measured: 150 of 150
+         * rows carry a value, nine distinct manufacturers, **zero** rows where
+         * the field disagrees with a brand in the title, and no seller name
+         * among them. eXtra is in `BRAND_FIELD_STORES` on that evidence.
          */
         "&fields=nameEn,price,wasPrice,productUrl,productCode,imageUrl,available,brandEn",
       extract: (payload) => {
@@ -540,9 +542,8 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
           return [
             {
               name: row.nameEn,
-              // Carried so a capture can answer the reliability question
-              // offline. Not read by the matcher — eXtra is not in
-              // `BRAND_FIELD_STORES`. See the `fields` note above.
+              // eXtra's is the cleanest of the four: 100% populated across the
+              // three probes taken to measure it. See the `fields` note above.
               brand: row.brandEn,
               price: row.price,
               /**

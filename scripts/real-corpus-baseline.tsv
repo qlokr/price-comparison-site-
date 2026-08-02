@@ -3,37 +3,37 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 48776 cases, 357 classified, 74 wrong, from 1187 titles across 40 captured pages.
+# 53316 cases, 386 classified, 75 wrong, from 1337 titles across 43 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
 # fifteen were in that state when this mechanism was added.
 #
-# 357 cases stored (classified or accepted). The other
-# 48419 are unclassified rejections, which cannot move the gate.
+# 389 cases stored (classified or accepted). The other
+# 52927 are unclassified rejections, which cannot move the gate.
 #
 # Totals the gate compares directly. "accepted" is what catches a matcher
 # that loosened: newly-accepted rows arrive as *new* cases and so escape the
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=40	titles=1187	cases=48776	accepted=287
+#meta	pages=43	titles=1337	cases=53316	accepted=314
 # category        cases  accepted  classified  wrong
-# accessories      4737        15          34      8
+# accessories      5415        37          61      8
 # cameras           642        10          13      2
-# components       1228         5           5      4
-# gaming           1759        30          34      9
-# headphones       2769        22          22     16
-# home              536        11          11      4
-# keyboards        1697         6           6      3
-# laptops          7153         9           9      1
-# mice             1345        27          27      0
-# monitors         2122         2           2      1
-# smartphones     11692        80          81      1
-# storage          2118         6           6      3
-# tablets          5107        14          16      5
-# tv               2259        25          42     17
-# wearables        3612        25          49      0
+# components       1229         5           5      4
+# gaming           1771        30          34      9
+# headphones       3065        22          22     16
+# home              553        11          11      4
+# keyboards        1763         6           6      3
+# laptops          7448         9           9      1
+# mice             1378        27          27      0
+# monitors         2344         2           2      1
+# smartphones     13334        80          81      1
+# storage          2278         6           6      3
+# tablets          5580        14          16      5
+# tv               2520        30          44     18
+# wearables        3996        25          49      0
 galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	reject	brand-field
 airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	accept	match
@@ -140,6 +140,33 @@ sony-zv-e10-ii-kit|amazon|alpha zv e10 ii kit body lens aps c interchangeable le
 nikon-z6-iii-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
 fujifilm-x-t5-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
 fujifilm-x-t5-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	reject	brand-field
+apple-silicone-case-magsafe|extra|apple iphone 15 silicone case with magsafe black	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe soft pink	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe light moss	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe vanilla	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe black	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe lake green	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe anchor blue	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe tangerine	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe periwinkle	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe plum	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe black	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe denim	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe star fruit	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe bright guava	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 16 silicone case with magsafe peony	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 15 silicone case with magsafe soft mint	accept	accept	match
+apple-silicone-case-magsafe|extra|apple iphone 15 silicone case with magsafe sunshine	accept	accept	match
+apple-silicone-case-magsafe|extra|iphone 17 silicone case with magsafe light moss	accept	accept	match
+apple-silicone-case-magsafe|extra|iphone 17 silicone case with magsafe anchor blue	accept	accept	match
+apple-silicone-case-magsafe|extra|iphone 17 silicone case with magsafe purple fog	accept	accept	match
+apple-silicone-case-magsafe|extra|iphone 17 silicone case with magsafe black	accept	accept	match
+apple-silicone-case-magsafe|extra|iphone 17 silicone case with magsafe neon yellow	accept	accept	match
+samsung-silicone-case-grip|extra|iphone 17 silicone case with magsafe light moss	reject	reject	brand-field
+samsung-silicone-case-grip|extra|iphone 17 silicone case with magsafe anchor blue	reject	reject	brand-field
+samsung-silicone-case-grip|extra|iphone 17 silicone case with magsafe purple fog	reject	reject	brand-field
+samsung-silicone-case-grip|extra|iphone 17 silicone case with magsafe black	reject	reject	brand-field
+samsung-silicone-case-grip|extra|iphone 17 silicone case with magsafe neon yellow	reject	reject	brand-field
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	accept	match
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	accept	match
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wireless gaming headset wireless black	accept	accept	match
@@ -165,15 +192,15 @@ iphone-16-pro-128|extra|apple iphone 16 pro 5g 6 3 inch 128gb black titanium	acc
 iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb ultramarine	accept	accept	match
 iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb black	accept	accept	match
 iphone-16-plus-256|extra|apple iphone 16 plus 5g 6 7 inch 256gb teal	accept	accept	match
-iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb white	accept	accept	match
 iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb black	accept	accept	match
+iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb white	accept	accept	match
 iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb teal	accept	accept	match
 iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb ultramarine	accept	accept	match
 iphone-16-plus-128|extra|apple iphone 16 plus 5g 6 7 inch 128gb pink	accept	accept	match
 iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb black	accept	accept	match
 iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb pink	accept	accept	match
-iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb white	accept	accept	match
 iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb ultramarine	accept	accept	match
+iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb white	accept	accept	match
 iphone-16-128|extra|apple iphone 16 5g 6 1 inch 128gb teal	accept	accept	match
 iphone-16e-128|extra|apple iphone 16e 5g 6 1 128gb white	accept	accept	match
 iphone-16e-128|extra|apple iphone 16e 5g 6 1 128gb black	accept	accept	match
@@ -203,6 +230,11 @@ hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 144hz 8 years os update ai
 hisense-u8n-65|extra|hisense 65 inch miniled 4k smart tv 8 years os update 165hz	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch miniled pro 4k smart tv 8 years os update 165hz	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch mini led 4k smart 165hz 8 years os update ai	accept	accept	match
+samsung-qn90d-75|extra|samsung 75 inch neo qled 4k ai 165hz glare free dolby atmos	?	accept	match
+samsung-s90d-55-oled|extra|samsung 55 inch 4k smart tv oled 120 hz	?	accept	match
+samsung-s90d-55-oled|extra|samsung 55 inch 4k smart tv oled 165 hz	?	accept	match
+samsung-q60d-55|extra|samsung 55 inch 4k smart neoqled 120 hz dlg support ai	reject	accept	match
+samsung-frame-55|extra|samsung 55inch 4k smart tv frame wireless 144 hz	accept	accept	match
 iphone-17-pro-max-512|extra|apple iphone 17 pro max 5g 6 9 inch 512gb deep blue	accept	accept	match
 iphone-17-pro-max-256|extra|apple iphone 17 pro max 5g 6 9 inch 256gb deep blue	accept	accept	match
 iphone-17-pro-256|extra|apple iphone 17 pro 5g 6 3 inch 256gb deep blue	accept	accept	match
