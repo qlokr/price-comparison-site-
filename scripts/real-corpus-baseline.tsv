@@ -3,7 +3,7 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 48776 cases, 357 classified, 105 wrong, from 1187 titles across 40 captured pages.
+# 48776 cases, 357 classified, 101 wrong, from 1187 titles across 40 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
@@ -17,7 +17,7 @@
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=40	titles=1187	cases=48776	accepted=318
+#meta	pages=40	titles=1187	cases=48776	accepted=314
 # category        cases  accepted  classified  wrong
 # accessories      4737        17          34     10
 # cameras           642        13          13      5
@@ -32,7 +32,7 @@
 # smartphones     11692        81          81      2
 # storage          2118         6           6      3
 # tablets          5107        14          16      5
-# tv               2259        42          42     34
+# tv               2259        38          42     30
 # wearables        3612        29          49      4
 galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	accept	match
 airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
@@ -121,7 +121,7 @@ samsung-q60d-55|amazon|55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms
 samsung-q60d-55|amazon|general supreme 55 qled monitor 4k uhd googletv with ai technologies gsg55qdc	reject	accept	match
 samsung-q60d-55|amazon|55 inch smart tv qled 4k display webos bluetooth wall mount magic remote dtd55qled60hz	reject	accept	match
 samsung-q60d-55|amazon|55 4k qled smart tv quantum dot colour vidaa sysytem dolby atmos smooth motion ai picture voice control smart home ready 2024 model	reject	accept	match
-samsung-q60d-55|amazon|seren 55 inch 4k qled tv webos hdmi usb frameless monitor black sret 55s4kwq1	reject	accept	match
+samsung-q60d-55|amazon|seren 55 inch 4k qled tv webos hdmi usb frameless monitor black sret 55s4kwq1	reject	reject	brand
 samsung-q60d-55|amazon|55vhswebos 55 inch 4k qled webos tv with dolby digital sound and wall bracket	reject	accept	match
 samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	accept	match
 samsung-q60d-55|amazon|55 inch qled 4k uhd smart tv webos dolby atmos thinq ai 3840 2160 hdr wifi bluetooth 2 hdmi 2 usb built in receiver dual remotes 2 year warranty	reject	accept	match
@@ -189,7 +189,7 @@ ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller 2t ssd
 ps5-pro-2tb|extra|playstation 5 pro console with ea fc 26	reject	accept	match
 ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller	accept	accept	match
 samsung-s90d-65-oled|extra|samsung 65 inch 4k smart tv oled 165 hz	accept	accept	match
-samsung-q60d-55|extra|skyworth 55 inch qled 4k google tv 120hz black	reject	accept	match
+samsung-q60d-55|extra|skyworth 55 inch qled 4k google tv 120hz black	reject	reject	brand
 lg-g4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
 lg-g4-65-oled|extra|lg 65 inch oled evo 4k smart tv ai c5 144 hz	reject	accept	match
 lg-c4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
@@ -197,7 +197,7 @@ lg-qned80-65|extra|lg 65 inch qned 4k smart tv magic remote slim design	accept	a
 lg-qned80-65|extra|lg 65 inch qned 4k smart tv	accept	accept	match
 lg-qned80-65|extra|lg 65 inch qned 4k smart tv 2026 144 hz vrr slim	reject	accept	match
 lg-qned80-65|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
-tcl-c755-65|extra|skyworth 65 inch 4k smart mini led 120hz	reject	accept	match
+tcl-c755-65|extra|skyworth 65 inch 4k smart mini led 120hz	reject	reject	brand
 hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 8 years os update ai	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 144hz 8 years os update ai	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch miniled 4k smart tv 8 years os update 165hz	accept	accept	match
@@ -275,7 +275,7 @@ wd-black-sn770-1tb|jarir|wd black sn770m nvme internal ssd solid state drive 1 t
 sandisk-extreme-portable-2tb|jarir|sandisk extreme v2 portable ssd solid state drive 2 tb black	reject	accept	match
 sandisk-extreme-portable-2tb|jarir|sandisk extreme portable ssd solid state drive 2 tb white	accept	accept	match
 samsung-q60d-55|jarir|samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	accept	match
-samsung-q60d-55|jarir|haier 55 smart tv 4k qled 60 hz black h6f	reject	accept	match
+samsung-q60d-55|jarir|haier 55 smart tv 4k qled 60 hz black h6f	reject	reject	brand-field
 ipad-air-11-m2-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
 ipad-11-a16-128|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
 ipad-11-a16-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match

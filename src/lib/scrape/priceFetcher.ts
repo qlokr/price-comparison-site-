@@ -563,6 +563,8 @@ function confidenceOf(
   /** The identity tokens `coverage` kept — the family fallback. See below. */
   discriminating: string[],
   baseModel?: string,
+  /** The store's own brand field, for stores where it is authoritative. */
+  statedBrand?: string,
 ): { confidence: MatchConfidence; confirmed: string[]; unstated: string[] } {
   const candidateSet = new Set(candidateTokens);
   const candidateText = candidateTokens.join(" ");
@@ -626,10 +628,28 @@ function confidenceOf(
       BRAND_EXCLUSIVE_TOKENS.has(token) &&
       [...queryBrands].some((b) => BRAND_EXCLUSIVE_TOKENS.get(token) === b),
   );
+  /**
+   * The store's own field, where it publishes one — and this is the direct
+   * answer to the inference above.
+   *
+   * `brandFromLine` exists because amazon states the maker in a separate field
+   * rather than in the title, so a title-only test marked most of amazon
+   * unconfirmed. It reads the *catalogue's* line words back onto the listing
+   * to guess the maker, and guessing is what read `QLED` as evidence of
+   * Samsung. Where the separate field is actually readable, there is nothing
+   * left to infer: the row is confirmed by the store's own answer, and the
+   * `BRAND_EXCLUSIVE_TOKENS` path is simply not reached for those rows.
+   *
+   * A conflicting field has already rejected the row in `explainMatch`, so the
+   * only states reachable here are "agrees" and "not stated".
+   */
+  const brandFromField = [...brandsOf(tokenizeForMatch(statedBrand ?? ""))].some((b) =>
+    queryBrands.has(b),
+  );
   const brand =
     queryBrands.size === 0
       ? "n/a"
-      : [...listingBrands].some((b) => queryBrands.has(b)) || brandFromLine
+      : [...listingBrands].some((b) => queryBrands.has(b)) || brandFromField || brandFromLine
         ? "confirmed"
         : "unstated";
 
@@ -726,8 +746,13 @@ export function scoreMatch(
   candidateName: string,
   requireCapacity = true,
   baseModel?: string,
+  /**
+   * The store's own brand field for this row. Optional, and passed only for
+   * stores whose field was measured as authoritative — see `explainSelection`.
+   */
+  statedBrand?: string,
 ): MatchResult {
-  const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel);
+  const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel, statedBrand);
   if (reject) return { reject, score: 0, missing: [], confidence: "low", unstated: [] };
 
   const { covered, required, missing, discriminating } = coverage(queryText, candidateName);
@@ -788,6 +813,7 @@ export function scoreMatch(
     tokenizeForMatch(identityPrefix(candidateName)),
     discriminating,
     baseModel,
+    statedBrand,
   );
 
   return { reject: null, score, missing, confidence, unstated };
@@ -809,6 +835,8 @@ export function explainMatch(
   candidateName: string,
   requireCapacity = true,
   baseModel?: string,
+  /** The store's own brand field for this row, where it publishes one. */
+  statedBrand?: string,
 ): string | null {
   const candidate = normalize(candidateName);
   if (!candidate) return "empty name";
@@ -1451,6 +1479,45 @@ export function explainMatch(
       .map((v) => BRAND_PARENTS[v] ?? v),
   );
   if (queryBrands.size > 0) {
+    /**
+     * The store's own brand **field**, which outranks everything below it.
+     *
+     * The rule under this one reads brand words out of the *title*, softly and
+     * for good reason: listings drop the brand constantly, so absence has to
+     * stay silent. That softness is precisely the hole — amazon's unbranded
+     * `55 inch QLED 4K Smart TV 55E7Q,HSR` states no maker at all, so nothing
+     * conflicted, and `BRAND_EXCLUSIVE_TOKENS` then *inferred* Samsung from the
+     * word `QLED` and let a Hisense take «السعر الأرخص» at 1,499 SAR.
+     *
+     * A field is not a guess. When the store says the manufacturer is Hisense
+     * and the query asks for Samsung, that is a contradiction of the same kind
+     * as a capacity conflict, and it rejects.
+     *
+     * **Silent when the stated brand is not one we know.** A brand the
+     * catalogue has never seen (noon's `Zosvoses`, `QIRG`) yields no known
+     * token, and treating that as a conflict is the closed-world rule
+     * CLAUDE.md measured at 15 wrong for 2 correct and did not ship. Measured
+     * again here from the field rather than from a leading title token, it
+     * costs correct cells for the same reason: a legitimate board partner or a
+     * sub-brand the list has never heard of is indistinguishable from a
+     * knock-off. Known-against-known only.
+     *
+     * Trust is decided **per store, at the call site** — `explainSelection`
+     * passes this only for stores whose field was measured as the manufacturer
+     * rather than the seller's own shop name.
+     */
+    if (statedBrand) {
+      const stated = new Set(
+        tokenizeForMatch(statedBrand)
+          .flatMap((token) => tokenVariants(token))
+          .filter((v) => BRAND_TOKENS.has(v))
+          .map((v) => BRAND_PARENTS[v] ?? v),
+      );
+      if (stated.size > 0 && ![...stated].some((b) => queryBrands.has(b))) {
+        return `brand-field: store states "${statedBrand}", query is another brand`;
+      }
+    }
+
     /**
      * A device is built by one brand and *contains* another's silicon.
      *
@@ -2330,6 +2397,33 @@ export interface SelectionTrace {
   chosen: ScrapedOffer | null;
 }
 
+/**
+ * Which stores' brand field is authoritative enough to reject on.
+ *
+ * Deliberately a per-store decision and not a capability check. Every store
+ * here publishes *a* brand field; what differs is what it names. Measured over
+ * the captures with `npm run audit:brandfield`:
+ *
+ * | store  | rows | branded |            what the field names |
+ * | ------ | ---- | ------- | ------------------------------- |
+ * | jarir  |  148 |   95.3% | manufacturer; no seller field exists at all |
+ * | amazon |  386 |   71.5% | manufacturer; the byline element, 79 distinct values |
+ * | noon   |  477 |   63.1% | manufacturer, *usually* — 42 of 301 branded rows set it to the seller's own shop name (`Raxoom`, `BURAQ`, `Rock Pow`) |
+ * | extra  |  179 |     n/a | `brandEn` exists — the response's own facet enumerates 200 values — but `fields` has never asked for it, so no captured row carries one |
+ *
+ * noon is in because its 42 shop-name rows are self-branded accessories whose
+ * "brand" contradicts nothing a device query asks for; the hazard would be a
+ * seller re-branding a *genuine* device, and no captured row does that — the
+ * third-party sellers of real Samsung TVs (`Electronmax`, `Najm Store`) all
+ * leave `brand: "Samsung"`. Revisit if that ever stops being true.
+ *
+ * eXtra is out on evidence, not on suspicion: a store nobody has measured is
+ * not a store to hard-reject on. Adding `brandEn` to its `fields` list and
+ * re-running `audit:brandfield` is the whole of what it needs.
+ */
+const BRAND_FIELD_STORES = new Set<StoreId>(["jarir"]);
+export const trustsBrandField = (store: StoreId) => BRAND_FIELD_STORES.has(store);
+
 export function explainSelection(
   rows: RawCandidate[],
   config: StoreScrapeConfig,
@@ -2353,7 +2447,13 @@ export function explainSelection(
       verdict: { name: row.name, price, reject, score, inStock: row.inStock ?? true },
     });
 
-    const match = scoreMatch(query, row.name, requireCapacity, baseModel);
+    const match = scoreMatch(
+      query,
+      row.name,
+      requireCapacity,
+      baseModel,
+      trustsBrandField(config.storeId) ? row.brand : undefined,
+    );
     if (match.reject) return held(match.reject, null, match.score);
 
     const price = typeof row.price === "number" ? row.price : parsePrice(row.price);
@@ -2537,6 +2637,9 @@ export function htmlCandidateRows(
 
     rows.push({
       name,
+      // The store's own brand element, where it publishes one. Empty is
+      // absence, not a conflict — see `RawCandidate.brand`.
+      brand: pick($item, config.selectors.brand)?.trim() || undefined,
       price,
       wasPrice: wasRaw ?? undefined,
       url,
@@ -2696,6 +2799,23 @@ export async function fetchStorePrice(
         breakerRetryInMs: backoffRemainingMs(storeId),
         parser: STORE_SCRAPE_CONFIG[storeId].jsonSearch ? "json" : "cheerio",
         ageMs: result.ageMs,
+        /**
+         * The half of `no-match` that `status` cannot carry.
+         *
+         * All nine failure modes already show up distinctly in `status` —
+         * `no-match`, `parse-error`, `blocked`, `backoff`, `timeout` are five
+         * different words. What they could not distinguish is the split
+         * *inside* `no-match`, which `audit:probes` measured as two thirds of
+         * every empty cell: a page holding 50 rows that all lost to one guard
+         * is a matcher problem, and a page holding 50 rows of unrelated stock
+         * is the store not carrying the product. Those need opposite fixes and
+         * looked identical in the log.
+         *
+         * `detail` was computed at every one of these sites already and simply
+         * never made it into the span. It now states the row count, so the two
+         * are one field apart.
+         */
+        detail: result.detail,
       }),
     );
   }
@@ -3065,7 +3185,10 @@ async function fetchFromStore(
             source: "live",
             ageMs: 0,
             reason: "no-match",
-            detail: "no result matched the product name",
+            // Re-extracted only on the failure branch, where the cost is
+            // nothing next to the request already spent. The count is what
+            // separates "store does not stock it" from "a guard ate the page".
+            detail: `${config.jsonSearch?.extract(payload).length ?? 0} json rows, none matched`,
           };
     }
 
@@ -3132,7 +3255,9 @@ async function fetchFromStore(
         source: "live",
         ageMs: 0,
         reason: "no-match",
-        detail: "no result matched the product name",
+        detail: bySku
+          ? "product page did not yield a usable offer"
+          : `${itemCount} html rows, none matched`,
       };
     }
 

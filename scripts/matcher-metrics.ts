@@ -21,7 +21,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
-import { htmlCandidateRows, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 import { matchesToken, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { normalize } from "../src/lib/search.ts";
 import type { StoreId } from "../src/lib/types.ts";
@@ -129,7 +129,12 @@ for (const file of files) {
 
       realCases += 1;
       stat.cases += 1;
-      if (scoreMatch(product.name, row.name, true, product.baseModel).reject) continue;
+      // Gated on store trust exactly as `explainSelection` gates it. A
+      // diagnostic that does not reproduce the app's request measures the
+      // diagnostic — this one read titles only, and reported no change at all
+      // on a commit the real-corpus gate scored at 31 fewer wrong rows.
+      const stated = trustsBrandField(storeId) ? row.brand : undefined;
+      if (scoreMatch(product.name, row.name, true, product.baseModel, stated).reject) continue;
 
       realAccepted += 1;
       stat.accepted += 1;

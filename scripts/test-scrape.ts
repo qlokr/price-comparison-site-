@@ -3114,6 +3114,117 @@ check(
 check("a low offer is not shown at all", isShowableOffer({ confidence: "low" }), false);
 check("a medium offer is shown", isShowableOffer({ confidence: "medium" }), true);
 
+
+// ---------------------------------------------------------------------------
+// The store's own brand FIELD, which is not the brand in the title
+// ---------------------------------------------------------------------------
+/**
+ * amazon's `55 inch QLED 4K Smart TV 55E7Q,HSR` is a **Hisense** and its title
+ * says so nowhere. Every title-based guard is correctly silent on it — brand,
+ * because absence is silence; `no-identity`, because `qled`/`4k`/`55` are all
+ * present; price sanity, at 0.600 against a `tv` floor of 0.45 — and the
+ * confidence rule then *inferred* Samsung from `qled`, so it reached `high` and
+ * took «السعر الأرخص» at 1,499 SAR against a 2,499 reference.
+ *
+ * amazon publishes the maker in its own element on that row. Reading it is the
+ * only guard that reaches this listing.
+ */
+const HISENSE_ON_AMAZON =
+  "55 inch QLED 4K Smart TV 55E7Q,HSR 120Hz Quantum Dot Colour,Dolby Vision.Atmos,Game Mode Plus";
+check(
+  "the field rejects a Hisense answering a Samsung query",
+  explainMatch('Samsung 55" QLED 4K Q60D', HISENSE_ON_AMAZON, true, undefined, "Hisense")?.split(":")[0],
+  "brand-field",
+);
+check(
+  "…and without the field that same row is accepted, which is the defect",
+  explainMatch('Samsung 55" QLED 4K Q60D', HISENSE_ON_AMAZON),
+  null,
+);
+check(
+  "an agreeing field does not reject",
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Samsung"),
+  null,
+);
+/**
+ * Absence is silence, in three shapes. Each of these would manufacture empty
+ * cells, and the third is the closed-world rule CLAUDE.md measured at 15 wrong
+ * for 2 correct and did not ship — from a *field* it is the same trade, so a
+ * brand the catalogue has never heard of states nothing.
+ */
+check(
+  "no field at all stays silent",
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, undefined),
+  null,
+);
+check(
+  "an empty field stays silent",
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, ""),
+  null,
+);
+check(
+  "a brand the catalogue has never seen states nothing",
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Zosvoses"),
+  null,
+);
+/** A sub-brand is its parent — the `BRAND_PARENTS` rule, through the field. */
+check(
+  "PlayStation in the field is Sony, not a conflict",
+  explainMatch(
+    "Sony PlayStation 5 DualSense Controller",
+    "Playstation 5 Dualsense Wireless Controller, White",
+    true,
+    undefined,
+    "PlayStation",
+  ),
+  null,
+);
+/**
+ * Bilingual, and written first rather than last. Every English-only vocabulary
+ * addition in this project has shipped green on an all-English suite and failed
+ * in the language amazon.sa actually serves.
+ */
+check(
+  "an Arabic field value agrees with an Arabic query",
+  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "سامسونج"),
+  null,
+);
+check(
+  "an Arabic field value conflicts with an Arabic query",
+  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, true, undefined, "ابل")?.split(":")[0],
+  "brand-field",
+);
+/**
+ * The Arabic reach is exactly `BRAND_TOKENS`' existing Arabic coverage — no
+ * new vocabulary list, so no new gap, but no new coverage either. «هايسنس» has
+ * no Arabic form anywhere in the tables, so an Arabic *field* value for
+ * Hisense states nothing. A missing pair costs a rejection that should have
+ * fired, never a wrong one, which is why this is pinned rather than fixed.
+ */
+check(
+  "a brand with no Arabic form is silent in Arabic",
+  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, true, undefined, "هايسنس"),
+  null,
+);
+/** …and across languages, because the store and the query need not agree. */
+check(
+  "an English field value agrees with an Arabic query",
+  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "Samsung"),
+  null,
+);
+
+/**
+ * An agreeing field confirms the brand without the `BRAND_EXCLUSIVE_TOKENS`
+ * inference — which is the rule that read `qled` as evidence of Samsung.
+ */
+check(
+  "an agreeing field confirms brand on a title that names none",
+  scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Samsung")
+    .unstated.includes("brand"),
+  false,
+);
+
+
 console.log(`
 ${pass} passed, ${fail} failed`);
 

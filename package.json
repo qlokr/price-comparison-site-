@@ -43,7 +43,9 @@
     "audit:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-coverage.ts",
     "corpus:real": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/corpus-real.ts",
     "pretest:scrape": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/check-product.ts",
-    "diag:strip": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-strip.ts"
+    "diag:strip": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-strip.ts",
+    "pin:skus": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/pin-skus.ts",
+    "audit:brandfield": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-brandfield.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.0",

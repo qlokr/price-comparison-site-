@@ -57,6 +57,7 @@ import {
 
   htmlCandidateRows,
   scoreMatch,
+  trustsBrandField,
 } from "../src/lib/scrape/priceFetcher.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { ACCESSORY_TERMS, FITS_ALIASES, SYNONYMS, normalize } from "../src/lib/search.ts";
@@ -175,7 +176,7 @@ for (const product of PRODUCTS) {
  * words the catalogue already knew.
  */
 const STORES: StoreId[] = ["amazon", "jarir", "noon", "extra"];
-const captureRows: Array<{ store: StoreId; file: string; name: string }> = [];
+const captureRows: Array<{ store: StoreId; file: string; name: string; brand?: string }> = [];
 try {
   for (const file of readdirSync("tmp/captures")) {
     const storeId = STORES.find((s) => file.startsWith(s));
@@ -188,7 +189,7 @@ try {
         ? config.extractFromHtml(raw)
         : htmlCandidateRows(raw, config, 200);
     for (const row of rows) {
-      captureRows.push({ store: storeId, file, name: row.name });
+      captureRows.push({ store: storeId, file, name: row.name, brand: row.brand });
       absorb(row.name);
     }
   }
@@ -292,7 +293,7 @@ const ALL_RULES = [
   "cpu-family", "component", "accessory-word", "compatibility", "qualifier",
   "model-letter", "model-code", "condition", "model-number", "generation",
   "model-letter-code", "generation-numeral", "body-only", "head-slot",
-  "connectivity", "product-line", "brand", "no-identity", "low-score",
+  "connectivity", "product-line", "brand", "brand-field", "no-identity", "low-score",
 ];
 
 /**
@@ -304,8 +305,8 @@ const ALL_RULES = [
  * built to find, which is the trap the whole file is about.
  */
 const STORE_SUFFIX = "Midnight Black";
-const verdict = (query: string, listing: string, baseModel?: string) =>
-  scoreMatch(query, listing, true, baseModel).reject?.split(":")[0] ?? "match";
+const verdict = (query: string, listing: string, baseModel?: string, statedBrand?: string) =>
+  scoreMatch(query, listing, true, baseModel, statedBrand).reject?.split(":")[0] ?? "match";
 
 let corpusCases = 0;
 for (const product of PRODUCTS) {
@@ -326,7 +327,17 @@ let captureCases = 0;
 for (const product of PRODUCTS) {
   for (const row of captureRows) {
     captureCases += 1;
-    bump(verdict(product.name, row.name, product.baseModel));
+    // The store's own brand field, where it is trusted — otherwise `brand-field`
+    // reads as a zero-fire rule, which is the exact signature section 3 exists
+    // to flag as a defect.
+    bump(
+      verdict(
+        product.name,
+        row.name,
+        product.baseModel,
+        trustsBrandField(row.store) ? row.brand : undefined,
+      ),
+    );
   }
 }
 
@@ -397,6 +408,73 @@ if (exemptions.length > 0) {
     console.log(`    ${e.list.padEnd(26)} «${e.entry}»  — ${exemptFor(e.list, e.entry)}`);
   }
 }
+
+/**
+ * 5. The brand list is a **closed** vocabulary answering an **open** world.
+ *
+ * `BRAND_TOKENS` disables the brand rule in *both* directions for a brand it
+ * has never seen: an unknown query brand leaves `queryBrands` empty and
+ * short-circuits the block, and an unknown listing brand is never found as
+ * conflicting. The 108-brand sweep fixed that for the catalogue's own brands
+ * and could not fix it for anybody else's — noon's third-party sellers are
+ * NUEEK, REMAX, URBBKING, kissun, cherosin, zosvoses, and there is no edition
+ * of the list that contains the next one.
+ *
+ * This section measures the exposure rather than trying to close it. A
+ * *foreign* leading token is alphabetic, 3+ characters, absent from
+ * `BRAND_TOKENS`, and a word the **catalogue has never used anywhere** — that
+ * last clause is what separates a seller nobody has heard of from ordinary
+ * vocabulary a store happens to lead with (`galaxy`, `cloud`, `alpha`,
+ * `watch`, `ipad` all lead titles and none is a rival brand).
+ *
+ * Read the growth line, not the total. If the count saturates as titles
+ * accumulate, enumeration is a strategy; if it keeps climbing, the set is
+ * unbounded and no addition to `BRAND_TOKENS` can be the fix.
+ */
+say("5. UNKNOWN-BRAND EXPOSURE — a closed list against an open world");
+const catalogueVocab = new Set(
+  PRODUCTS.flatMap((p) => [
+    ...tokenizeForMatch(p.name),
+    ...tokenizeForMatch(p.nameAr),
+    ...tokenizeForMatch(p.brand),
+    ...tokenizeForMatch(p.type),
+    ...p.keywords.flatMap((k) => tokenizeForMatch(k)),
+  ]),
+);
+const isForeign = (t: string) =>
+  /^[a-z]{3,}$/.test(t) && !BRAND_TOKENS.has(t) && !catalogueVocab.has(t);
+
+const distinctTitles = [...new Map(captureRows.map((r) => [`${r.store}|${r.name}`, r])).values()];
+const foreignLeads = new Map<string, number>();
+const growth: string[] = [];
+const running = new Set<string>();
+for (const [i, row] of distinctTitles.entries()) {
+  const lead = tokenizeForMatch(row.name)[0] ?? "";
+  if (isForeign(lead)) {
+    foreignLeads.set(lead, (foreignLeads.get(lead) ?? 0) + 1);
+    running.add(lead);
+  }
+  if ((i + 1) % 250 === 0 || i === distinctTitles.length - 1) {
+    growth.push(`${i + 1}→${running.size}`);
+  }
+}
+const hapax = [...foreignLeads.values()].filter((n) => n === 1).length;
+console.log(`  BRAND_TOKENS entries        ${BRAND_TOKENS.size}`);
+console.log(`  distinct captured titles    ${distinctTitles.length}`);
+console.log(`  foreign leading tokens      ${foreignLeads.size}`);
+console.log(
+  `  seen exactly once           ${hapax}` +
+    (foreignLeads.size ? `  (${Math.round((hapax / foreignLeads.size) * 100)}%)` : ""),
+);
+console.log(`  growth (titles→distinct)    ${growth.join("  ")}`);
+console.log(
+  `\n  Not saturating means the fix is not a longer list. The bound that does\n` +
+    `  hold is the catalogue side, which IS closed: ${catalogueVocab.size} tokens across\n` +
+    `  ${PRODUCTS.length} products. See CLAUDE.md, "A closed brand list against an open world".`,
+);
+const topForeign = [...foreignLeads].sort((a, b) => b[1] - a[1]).slice(0, 12);
+console.log(`\n  most frequent (showing ${topForeign.length} of ${foreignLeads.size}):`);
+for (const [tok, n] of topForeign) console.log(`    ${String(n).padStart(3)}  ${tok}`);
 
 say("SUMMARY");
 console.log(

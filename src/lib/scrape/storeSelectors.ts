@@ -67,6 +67,20 @@ import type { StoreId } from "../types";
 /** One product row, normalised out of whatever shape a store returns. */
 export interface RawCandidate {
   name: string;
+  /**
+   * The **manufacturer the store itself states**, in its own field — not a
+   * brand word read out of the title.
+   *
+   * The two are not the same evidence and must not be merged. A brand read out
+   * of a title is a guess the matcher makes softly, because listings drop the
+   * brand all the time; that softness is what let an unbranded Hisense row
+   * confirm Samsung through `BRAND_EXCLUSIVE_TOKENS` and take «السعر الأرخص».
+   * A field is the store's own answer, so it conflicts hard.
+   *
+   * Reliability is **per store**, never uniform — on a marketplace this field
+   * is frequently the seller's own shop name. See `audit:brandfield`.
+   */
+  brand?: string;
   /** Price as the store gave it — text or number; `parsePrice` handles both. */
   price: string | number;
   /** Pre-discount price, when the store shows one. */
@@ -177,6 +191,11 @@ export interface StoreScrapeConfig {
     item: string;
     /** Candidate selectors for the product title, tried in order. */
     name: string[];
+    /**
+     * Element holding the store's own **brand** value, where it publishes one
+     * separately from the title. See `RawCandidate.brand`.
+     */
+    brand?: string[];
     /** Candidate selectors for the price, tried in order. */
     price: string[];
     /** Optional fractional-part element (Amazon splits riyals/halalas). */
@@ -356,7 +375,14 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
         return results.flatMap((entry) => {
           const row = entry as {
             value?: string;
-            data?: { price?: number; url?: string; image_url?: string; sku?: string; id?: string };
+            data?: {
+              price?: number;
+              url?: string;
+              image_url?: string;
+              sku?: string;
+              id?: string;
+              metadata?: { brand?: string };
+            };
           };
           const name = row.value;
           const price = row.data?.price;
@@ -375,6 +401,14 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
           return [
             {
               name,
+              /**
+               * Jarir is a first-party retailer — no marketplace, and its
+               * search payload carries no seller field at all, so there is
+               * nothing here for a shop name to be confused with. 141 of 148
+               * captured rows carry it, 22 distinct values, every one a
+               * manufacturer. The 7 without are all Western Digital.
+               */
+              brand: row.data?.metadata?.brand || undefined,
               price,
               url: row.data?.url,
               externalId: slug ?? row.data?.sku ?? row.data?.id,
@@ -456,7 +490,23 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
         // depth. Three separate row caps in this codebase have each read as
         // "the store does not carry it" when the window was simply too narrow.
         "&rows=50&format=json" +
-        "&fields=nameEn,price,wasPrice,productUrl,productCode,imageUrl,available",
+        /**
+         * `brandEn` is requested but **not yet trusted**, and the two are
+         * separate decisions.
+         *
+         * The response's own `brandEn_uFilter` facet enumerates 200 brand
+         * values, so the field is on every row — but `fields` has never asked
+         * for it, so not one captured row carries a value and nobody has
+         * measured whether it names the manufacturer or the seller. eXtra has
+         * a marketplace (`soldByFacet_uFilter` → OPERATOR / MARKETPLACE /
+         * PREMIUM_SELLER), which is exactly the shape where those diverge.
+         *
+         * Asking for it costs one field on a request already being made — no
+         * extra round trip, ~15 bytes a row against a 37 KB response — and it
+         * is what lets the next capture answer the question offline. Trust is
+         * `BRAND_FIELD_STORES`, and eXtra is deliberately not in it.
+         */
+        "&fields=nameEn,price,wasPrice,productUrl,productCode,imageUrl,available,brandEn",
       extract: (payload) => {
         const products = (payload as { response?: { products?: unknown[] } })?.response?.products;
         if (!Array.isArray(products)) return [];
@@ -470,12 +520,17 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
             productCode?: string;
             imageUrl?: string[] | string;
             available?: string | boolean;
+            brandEn?: string;
           };
           if (!row.nameEn || typeof row.price !== "number") return [];
 
           return [
             {
               name: row.nameEn,
+              // Carried so a capture can answer the reliability question
+              // offline. Not read by the matcher — eXtra is not in
+              // `BRAND_FIELD_STORES`. See the `fields` note above.
+              brand: row.brandEn,
               price: row.price,
               /**
                * `wasPrice` is present on every row and **equals `price` when

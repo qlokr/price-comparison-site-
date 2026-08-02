@@ -26,7 +26,7 @@
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
-import { htmlCandidateRows, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 import { BRAND_TOKENS, matchesToken, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { normalize } from "../src/lib/search.ts";
 import type { StoreId } from "../src/lib/types.ts";
@@ -165,8 +165,8 @@ const detail = new Map<string, { product: string; title: string }>();
  */
 const TITLES_FILE = "scripts/real-corpus-titles.tsv";
 
-function sourceRows(): Array<{ storeId: StoreId; file: string; name: string }> {
-  const out: Array<{ storeId: StoreId; file: string; name: string }> = [];
+function sourceRows(): Array<{ storeId: StoreId; file: string; name: string; brand?: string }> {
+  const out: Array<{ storeId: StoreId; file: string; name: string; brand?: string }> = [];
   let files: string[] = [];
   try {
     files = readdirSync("tmp/captures");
@@ -184,17 +184,18 @@ function sourceRows(): Array<{ storeId: StoreId; file: string; name: string }> {
       : config.extractFromHtml
         ? config.extractFromHtml(raw)
         : htmlCandidateRows(raw, config, 200);
-    for (const row of parsed) out.push({ storeId, file, name: row.name });
+    for (const row of parsed) out.push({ storeId, file, name: row.name, brand: row.brand });
   }
   if (out.length > 0) return out;
 
-  // No captures on this machine — fall back to the committed titles.
+  // No captures on this machine — fall back to the committed titles. The brand
+  // is a fourth column, absent on rows written before the field existed.
   try {
     for (const line of readFileSync(TITLES_FILE, "utf8").split("\n")) {
       if (!line.trim() || line.startsWith("#")) continue;
-      const [store, file, name] = line.split("\t");
+      const [store, file, name, brand] = line.split("\t");
       const storeId = STORES.find((s) => s === store);
-      if (storeId && name) out.push({ storeId, file, name });
+      if (storeId && name) out.push({ storeId, file, name, brand: brand || undefined });
     }
   } catch {
     // Neither source: the corpus is empty and every caller says so loudly.
@@ -218,8 +219,16 @@ function snapshot(): { rows: Row[]; titles: number; pages: number } {
       for (const row of parsed) {
         if (!namesTheProduct(row.name, product)) continue;
         const key = titleKey(row.name);
-        // The exact-capacity pass, the one the render path runs first.
-        const result = scoreMatch(product.name, row.name, true, product.baseModel);
+        // The exact-capacity pass, the one the render path runs first — and
+        // gated on store trust exactly as `explainSelection` gates it, so the
+        // corpus measures what the render path actually does.
+        const result = scoreMatch(
+          product.name,
+          row.name,
+          true,
+          product.baseModel,
+          trustsBrandField(storeId) ? row.brand : undefined,
+        );
         detail.set(`${product.id}|${storeId}|${key}`, {
           product: product.name,
           title: row.name.replace(/\s+/g, " ").trim(),
@@ -367,7 +376,10 @@ if (process.argv.includes("--gate") || process.argv.includes("--write-baseline")
         `# tmp/ is gitignored (22 MB of HTML); the matcher only reads the title, so this`,
         `# 160 KB distillation is a complete input rather than a sample of one.`,
         `# Regenerate with: npm run corpus:real -- --write-baseline`,
-        ...source.map((r) => [r.storeId, r.file, r.name.replace(/[\t\n\r]+/g, " ")].join("\t")),
+        `# Columns: store, capture, title, and the store's own brand field where it publishes one.`,
+        ...source.map((r) =>
+          [r.storeId, r.file, r.name.replace(/[\t\n\r]+/g, " "), (r.brand ?? "").replace(/[\t\n\r]+/g, " ")].join("\t"),
+        ),
       ].join("\n") + "\n",
       "utf8",
     );
