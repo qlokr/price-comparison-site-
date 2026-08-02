@@ -34,7 +34,7 @@ try {
 
 try {
   v6 = await resolve6(host);
-  console.log(`  DNS AAAA  ✓ ${v6.slice(0, 2).join(", ")}`);
+  console.log(`  DNS AAAA  ✓ ${v6.slice(0, 2).join(", ")}  (showing ${Math.min(2, v6.length)} of ${v6.length})`);
 } catch (error) {
   console.log(`  DNS AAAA  ✗ ${(error as NodeJS.ErrnoException).code ?? error}`);
 }

@@ -36,4 +36,8 @@ console.log(`  with price section    ${withPriceSection}`);
 console.log(`  with _sellingPrice/_amount in scope  ${withAmount}`);
 console.log(`ld+json ItemList items  ${ldNames}`);
 console.log(`extractNoonProducts()   ${out.length}   <- hard cap in code: found.length >= 16`);
-console.log(`\nfirst 3: ${out.slice(0, 3).map((o) => `${o.price} ${o.name.slice(0, 60)}`).join("\n         ")}`);
+// Whole titles, and the count. A truncated title has invented three defects in
+// this project that did not exist — see CLAUDE.md, "Never conclude anything
+// from a truncated title".
+console.log(`\nextracted rows (showing ${out.length} of ${out.length}):`);
+for (const o of out) console.log(`  ${o.price}  ${o.name}`);

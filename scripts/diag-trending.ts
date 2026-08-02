@@ -66,7 +66,9 @@ function windowRank(days: number) {
 for (const days of [1, 3, 7]) {
   const { total, distinct, ranked } = windowRank(days);
   console.log(`\n=== ${days}-day window: ${total} searches, ${distinct} distinct products ===`);
-  for (const [id, n] of ranked.slice(0, 10)) {
+  const top = ranked.slice(0, 10);
+  console.log(`  showing ${top.length} of ${ranked.length}`);
+  for (const [id, n] of top) {
     const name = PRODUCTS_BY_ID.get(id)?.name ?? `(not in catalogue: ${id})`;
     console.log(`  ${String(n).padStart(4)}  ${name}`);
   }

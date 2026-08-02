@@ -1,0 +1,76 @@
+# Everything here runs offline. No step contacts a store: the scrape pipeline
+# ships disabled per store (`SCRAPE_*` unset), and the two corpora replay from
+# files in the repo. A CI job that fetched a real storefront on every push is
+# exactly the traffic pattern that gets an IP banned.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The test scripts run TypeScript through node directly (see
+      # scripts/ts-hooks.mjs, which only installs a *resolve* hook and relies on
+      # native type stripping). That needs Node >= 23.6 unflagged; local
+      # development is on 25.x and both work.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      # BOTH tsconfig projects. The app one excludes `scripts/`, so for the
+      # project's entire life the scripts were never typechecked — which is
+      # where two argument-order bugs lived, silently, because nothing ever
+      # looked. `npm run typecheck` is `tsc --noEmit && tsc -p
+      # tsconfig.scripts.json --noEmit`; dropping either half restores the hole.
+      # Verified by injecting a type error into each project: both exit 2.
+      - name: Typecheck (app + scripts)
+        run: npm run typecheck
+
+      # Runs check:product first via pretest:scrape, so a bad catalogue row
+      # cannot ship green.
+      - name: Unit + parser suites
+        run: npm run test:scrape
+
+      - name: Cache suite
+        run: npm run test:cache
+
+      # Memory backend on purpose. CLAUDE.md records 17 known failures under
+      # CACHE_BACKEND=redis caused by test isolation, not by the pipeline.
+      - name: Pipeline suite
+        run: npm run test:pipeline
+
+      - name: AliExpress lane isolation
+        run: npm run test:lane
+
+      - name: Trending suite
+        run: npm run test:trending
+
+      # The honest regression bar. The generated corpus measures the catalogue
+      # against itself and has missed every real defect in CLAUDE.md; this one
+      # replays the matcher over real captured store titles.
+      #
+      # It works in CI only because the extracted titles are committed
+      # (scripts/real-corpus-titles.tsv) while tmp/ is gitignored. Without that
+      # file this step finds zero cases and passes green having measured
+      # nothing, which is the failure mode to watch for if it ever goes quiet.
+      - name: Real-title corpus gate
+        run: npm run corpus:real -- --gate
+
+      # Reporting only, and red on arrival: commit 752de4d added `folio`,
+      # `powerbank`, `stylus`, `backpack` and `mount` to PRODUCT_LINE_GROUPS
+      # with no Arabic form, which is the exact rule audit:vocab enforces.
+      # Closing those five changes matcher behaviour, so it is a deliberate
+      # follow-up rather than something to bundle here. Flip this to blocking
+      # in the same commit that adds the Arabic forms.
+      - name: Vocabulary audit (non-blocking — 5 known bilingual gaps)
+        run: npm run audit:vocab
+        continue-on-error: true

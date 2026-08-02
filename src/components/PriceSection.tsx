@@ -164,7 +164,12 @@ export function PriceSection({
                 try {
                   parsed = JSON.parse(line) as StreamLine;
                 } catch {
-                  continue; // a malformed line must not kill the whole stream
+                  // Skipping is right — one bad line must not kill the stream —
+                  // but silence is not: if the NDJSON shape ever changes, every
+                  // line is malformed and the grid renders empty with nothing
+                  // in the console to say why.
+                  console.warn("[prices] unparseable stream line", line.slice(0, 200));
+                  continue;
                 }
 
                 if (parsed.type === "start") {

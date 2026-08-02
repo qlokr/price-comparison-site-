@@ -132,6 +132,12 @@ export function readEmbeddedJson(html: string, scriptId: string): unknown {
   try {
     return JSON.parse(match[1]);
   } catch {
+    // We found the script tag and could not read it — that is a store redesign
+    // or a truncated body, not an absent field, and the two are worth telling
+    // apart. Silent here means every price from this store vanishes with no
+    // trace in the log, which is how noon's moved markup cost two
+    // investigations.
+    console.warn(`[scrape] ${scriptId} found but unparseable (${match[1].length} chars)`);
     return undefined;
   }
 }
@@ -177,6 +183,10 @@ export function readAssignedJson(html: string, variable: string): unknown {
         try {
           return JSON.parse(html.slice(start, i + 1));
         } catch {
+          // Balanced braces that are not JSON: the assignment we were told to
+          // read has changed shape. Same reasoning as above — an empty result
+          // with no log is indistinguishable from the store having no data.
+          console.warn(`[scrape] balanced JSON block unparseable (${i + 1 - start} chars)`);
           return undefined;
         }
       }

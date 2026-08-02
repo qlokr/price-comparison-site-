@@ -78,7 +78,7 @@ import { useEffect, useRef } from "react";
 let userTookOver = false;
 
 /** Pixels per second. Slow enough to read a card that is moving. */
-const DRIFT_SPEED = 18;
+const DRIFT_SPEED = 18 
 
 export interface TrendingCard {
   id: string;

@@ -217,7 +217,10 @@ for (const [index, product] of pending.entries()) {
     `  ${position} ✓ ${product.id} → ${offer.externalId}` +
       `${offer.exactVariant ? "" : "  [different variant — review]"}`,
   );
-  console.log(`        ${offer.name.slice(0, 76)}`);
+  // The whole title. This is the one line a human reads to decide whether a
+  // discovered SKU is the right product, and the discriminating token is
+  // routinely past character 76 — a capacity, a generation, an `FE`.
+  console.log(`        ${offer.name}`);
 
   // Written after every product so an interrupted run keeps its progress.
   save(discovered);
