@@ -3225,6 +3225,28 @@ check(
 );
 
 
+/** noon publishes brand and seller as two separate fields; only one is read. */
+check(
+  "noon's brand comes off the flight payload, not the seller",
+  extractNoonProducts(
+    'data-qa="plp-product-box"<a href="/saudi-en/N70270628V/p/">' +
+      '<div data-qa="plp-product-box-name" title="55-Inch QLED 4K TV QA55QEF1AUXSA"></div>' +
+      '<div data-qa="plp-product-box-price"><strong class="_amount_1o2w0_59">1749</strong></div>' +
+      'sku:"N70270628V",sku_config:"N70270628V",brand:"Samsung",name:"x",store_name:"Raxoom Store"',
+  )[0]?.brand,
+  "Samsung",
+);
+check(
+  "noon's brand:null is absence, not a value",
+  extractNoonProducts(
+    'data-qa="plp-product-box"<a href="/saudi-en/N53419040A/p/">' +
+      '<div data-qa="plp-product-box-name" title="HyperX Cloud III Wired"></div>' +
+      '<div data-qa="plp-product-box-price"><strong class="_amount_1o2w0_59">349</strong></div>' +
+      'sku:"N53419040A",sku_config:"N53419040A",brand:null,name:"x"',
+  )[0]?.brand,
+  undefined,
+);
+
 console.log(`
 ${pass} passed, ${fail} failed`);
 

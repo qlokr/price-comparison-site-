@@ -81,6 +81,7 @@ npm run diag:selection    # every product x every captured page: what else was o
 CACHE_BACKEND=redis npm run diag:confidence   # confidence x hand-classified truth, over the real cells
 npm run audit:probes      # what an empty cell means + store-search coverage per store/category
 npm run pin:skus          # SKUs pinnable from captures already on disk. Contacts nothing.
+npm run audit:brandfield  # does this store publish the manufacturer as a FIELD? Contacts nothing.
 ```
 
 `pin:skus` is in the offline block on purpose. `discover:skus` above searches
@@ -1126,6 +1127,107 @@ Before adding a brand, grep the captured titles for it as a **non-leading**
 token. A brand that only ever leads is safe; one that appears mid-title is a
 common word wearing a brand's clothes.
 
+### The store already knew the brand — it is a field, not a word in the title
+
+Every guard above reads the manufacturer out of *title text*, softly, because
+listings drop the brand constantly and absence has to stay silent. That
+softness is the whole hole: amazon's `55 inch QLED 4K Smart TV 55E7Q,HSR`
+names no maker at all, so nothing conflicted, and `BRAND_EXCLUSIVE_TOKENS`
+then inferred Samsung from `QLED`.
+
+**Three of the four stores publish the manufacturer as a separate field, and
+none of them was being read.** `RawCandidate.brand` carries it and
+`brand-field` rejects on it — a hard conflict, because a field is the store's
+own answer rather than a guess. Measured with `npm run audit:brandfield`, which
+contacts nothing:
+
+| store | rows | branded | where it lives | field vs title brand |
+| --- | --- | --- | --- | --- |
+| jarir | 148 | 95.3% | `data.metadata.brand` in the Constructor.io payload | 137 agree, **0 disagree** |
+| amazon | 386 | 71.5% | `h2 span.a-size-base-plus`, the byline element | 1 agree, 15 disagree, **184 field-only** |
+| noon | 477 | 63.1% | `brand` in the Flight payload's `hits` array | 151 agree, **0 disagree** |
+| extra | 179 | — | `brandEn` exists; `fields` never asked for it | unmeasured |
+
+**Amazon is the only store where this changes anything, and it is the whole
+payoff.** 184 rows carry a brand the title never states — that is the Hisense
+row, and the TCL, Haier, Nikai, Skyworth and DTD rows beside it. jarir and noon
+write the brand at the front of the title, so their field re-derives what the
+title rule already caught: `CHURN=78` and `CHURN=53`, `HELPFUL=0`, no verdict
+changed on either. They are enabled anyway because a title is free to drop the
+brand and a field is not, but **do not expect a number to move when a store's
+titles already lead with the maker.**
+
+- amazon: **wrong 52 → 25** of 106 classified, `HARMFUL=0`, 27 accepted rows
+  removed and **all 27 hand-classified wrong**. Eight (product × store) cells
+  lost, 16 rows, every one classified `reject` — the licensed direction under
+  **Coverage may fall**, with the cell list in the commit.
+- jarir 7 → 7, noon 28 → 28, extra 14 → 14. Nothing leaked.
+- Confidence moved on **9 rows, all upward, all amazon** — Huawei's Watch GT 5
+  Pro, four iPad minis, three genuine Samsung TVs. Zero demotions anywhere.
+
+**Reliability is per store and the set is `BRAND_FIELD_STORES`, not a
+capability check.** All four stores have *a* brand field; what differs is what
+it names. noon's is the one to watch: 42 of its 301 branded rows set `brand` to
+the **seller's own shop name** (`Raxoom`, `BURAQ`, `Rock Pow`), which is what a
+marketplace does. It is in the trusted set because every one of those 42 is a
+self-branded accessory whose brand contradicts nothing a device query asks, and
+because the third-party sellers of *genuine* Samsung TVs on that same page
+(`Electronmax`, `Najm Store`) all leave `brand: "Samsung"`. noon publishes
+`store_name` separately, so the two never have to be guessed apart — read
+`brand`, never `store_name`.
+
+**An unknown stated brand is silence, not a conflict.** A field value the
+catalogue has never seen (`Zosvoses`, `QIRG`) yields no known token and the
+rule stays quiet. That is the closed-world rule recorded two sections up,
+measured at 15 wrong for 2 correct and not shipped; reading it off a field
+instead of a leading title token does not change the trade. Known against
+known only.
+
+**eXtra is skipped on evidence, not suspicion.** Its `brandEn_uFilter` facet
+enumerates 200 brand values, so the field is on every row — but `fields` has
+never requested it, so no capture carries a value and nobody has measured
+whether it names the manufacturer or the seller. It has a marketplace
+(`soldByFacet_uFilter` → OPERATOR / MARKETPLACE / PREMIUM_SELLER), which is
+exactly where those diverge. `brandEn` is now in the `fields` list — one field
+on a request already being made, no extra round trip, ~15 bytes a row against
+37 KB — so **the next eXtra capture answers this offline**. Requesting is not
+trusting; the set is what decides.
+
+No PDP fetch is needed anywhere. Every trusted store answers on the search
+response, and the eXtra question is a query parameter rather than a second
+request.
+
+**`BRAND_EXCLUSIVE_TOKENS` cannot be retired, and the measurement says so.**
+Switching it off for the enabled stores demotes **17 accepted rows** from
+`high` to `medium` — amazon 12, noon 5 — every one a row where the store
+published no usable brand field (amazon's 110 title-in-the-`<h2>` listings:
+AirPods Max, Beats Fit Pro, Galaxy S25). What *has* changed is its reach: a row
+that states a known brand field can no longer reach the inference at all,
+because an agreeing field confirms first and a conflicting one has already
+rejected. The one recorded defect — `qled` read as evidence of Samsung on
+amazon's Hisense — now lives on a row that is rejected outright rather than
+demoted to `medium`.
+
+**Two diagnostics were reading titles only and had to be fixed in the same
+commit.** `metrics:matcher` and `audit:vocab` both called `scoreMatch` without
+the brand field, so both reported *no change whatsoever* on a commit the real
+corpus scored at 31 fewer wrong rows, and `brand-field` read as a zero-fire
+rule — the exact signature `audit:vocab` section 3 exists to flag as a defect.
+A diagnostic that does not reproduce the app's request measures the diagnostic;
+that is the third time this file has had to record it.
+
+**`real-corpus-titles.tsv` has a fourth column now.** It is the committed input
+the gate runs on where there are no captures, i.e. CI — without the brand there
+the gate would score the pre-change matcher against a post-change baseline and
+fail on a machine that had measured nothing. Verified by moving `tmp/captures`
+aside: identical output, `OK` either way.
+
+The Arabic reach is exactly `BRAND_TOKENS`' existing Arabic coverage — no new
+vocabulary list, so no new gap and no new coverage. «هايسنس» has no Arabic form
+in any table, so an Arabic field value for Hisense states nothing. A missing
+pair costs a rejection that should have fired, never a wrong one, and it is
+pinned as a test rather than quietly fixed.
+
 ### Ecosystem inference was considered and rejected — do not propose it again
 
 The idea is that a platform word names its maker: `webOS` → LG, `Tizen` →
@@ -1451,18 +1553,15 @@ cell looked like a fresh over-rejection until the full title turned out to end
 
 ### Knowingly unfixed
 
-- **`Xiaomi Watch S4 46mm` ← amazon's unbranded `Watch Series 11 GPS 46mm`.**
-  Four wrong rows on one real page, newly visible now that `accessory-word` no
-  longer rejects a watch for naming its own case. Nothing in the title
-  contradicts the query: amazon puts the brand in a separate field, `s4` splits
-  into `s` + `4`, and `watch` is not a `CATEGORY_NOUNS` entry, so `no-identity`
-  sees one discriminating token present and stays silent. Two candidate fixes,
-  both too large to bundle with the rule that exposed it: adding `watch` to
-  `CATEGORY_NOUNS` (which `check:product` then flags as a bad `baseModel` on
-  ~15 wearables, so their `baseModel` has to move first), or letting the brand
-  *conflict* rule infer an unstated brand through `BRAND_EXCLUSIVE_TOKENS` the
-  way the confidence rule already does — a change across 108 brands and 443
-  tokens that needs its own real-cell measurement.
+- ~~**`Xiaomi Watch S4 46mm` ← amazon's unbranded `Watch Series 11 GPS 46mm`.**~~
+  **Fixed by reading amazon's brand field.** The note used to say "amazon puts
+  the brand in a separate field" as the *reason* nothing could catch it, and
+  then proposed two large fixes — adding `watch` to `CATEGORY_NOUNS`, or
+  inferring an unstated brand across 108 brands. Neither was needed: the
+  separate field was sitting in the markup, unread, and says `Apple`. All four
+  rows now reject on `brand-field`. **When a note names a field as the reason a
+  guard is blind, check whether the field is readable before designing around
+  it.**
 - **The remaining corpus sibling pairs**, all the "absence" half of the
   line-word class: the query names something (`ANC`, `True`, `HS80`) and the
   listing simply does not. Rejecting on absence is what manufactures empty
@@ -1495,11 +1594,13 @@ cell looked like a fresh over-rejection until the full title turned out to end
   `generation: listing says a 61, query wants a 6` — a different rule, reading
   the raw tokens, entirely unaffected by how codes are extracted. Pinned by a
   test so the next reader does not repeat the attempt.
-- **amazon's Hisense `55E7Q` still answers a Samsung `Q60D` query at 1,499
-  SAR** — but no longer takes «السعر الأرخص». It is `medium` now
-  (`unstated: brand`), so it renders under «تطابق محتمل» and is excluded from
-  the badge and the saving delta; see the `qled` note under **Confidence**.
-  What remains unfixed is the *acceptance*, not the headline.
+- ~~**amazon's Hisense `55E7Q` still answers a Samsung `Q60D` query at 1,499
+  SAR**~~ — **fixed**; it is rejected outright on `brand-field`, amazon's own
+  byline element having said `Hisense` all along. The paragraph below was
+  right that no *title*-reading guard could reach it, and right that a guessed
+  code-shape rule would have been worse than one wrong row; it was wrong only
+  in assuming the title was all the store had told us. Kept for the reasoning,
+  which still applies to the stores that publish no field.
   Confirmed Hisense by the URL slug
   (`/-/en/Hisense-55E7Q-…/dp/B0F1MPWV27`); the title states no brand at all.
   Every guard is silent for a reason and none is loosenable: brand, because
@@ -1935,6 +2036,7 @@ npm run corpus:real -- --gate    # the standing bar: wrong count may not rise
 npm run report:suspicion         # where the next defect probably is
 npm run metrics:matcher          # the four numbers that must not move
 npm run pin:skus                 # what can be pinned from captures already on disk
+npm run audit:brandfield         # is the manufacturer a field, or only a word in the title?
 ```
 
 ### The four shapes, and why listing them is worth more than listing the fixes

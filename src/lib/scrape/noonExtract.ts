@@ -41,6 +41,10 @@ function namesFromLdJson(html: string): Map<string, LdListItem> {
     try {
       parsed = JSON.parse(match[1]);
     } catch {
+      // noon's markup has moved twice already, and each time the symptom was
+      // prices quietly going to zero rather than anything erroring. A skipped
+      // ld+json block is the earliest visible sign of the third time.
+      console.warn(`[scrape] noon ld+json block unparseable (${match[1].length} chars)`);
       continue;
     }
 
@@ -54,6 +58,46 @@ function namesFromLdJson(html: string): Map<string, LdListItem> {
   }
 
   return names;
+}
+
+/**
+ * The store's own brand value per SKU, out of the React Flight payload.
+ *
+ * noon's `ld+json` ItemList carries names and SKUs and **no brand**, and the
+ * rendered card carries no brand attribute either — but the Flight payload the
+ * page hydrates from holds a `hits` array where every row has `brand` and,
+ * separately, `store_name`. Manufacturer and seller as two distinct fields is
+ * exactly the distinction a brand rule needs, and noon is the only store here
+ * that publishes both.
+ *
+ * It is minified JS, not JSON — `$R[n]=` back-references, unquoted keys — so
+ * this reads it by regex the same way the prices above are read out of hashed
+ * markup. Anchored on the `sku`/`sku_config`/`brand` triple rather than on a
+ * bare `brand:`, because the word appears 21 times on a page in facets and
+ * nav pills that have nothing to do with a row.
+ *
+ * `brand:null` is common (176 of 477 captured rows) and stays `undefined` —
+ * absence is silence, the same rule every conflict guard follows.
+ */
+const NOON_STRING = '"(?:[^"\\\\]|\\\\.)*"';
+const NOON_HIT = new RegExp(
+  `sku:"([NZ][A-Z0-9]{6,})",sku_config:"[^"]*",brand:(null|\\$R\\[\\d+\\]=${NOON_STRING}|${NOON_STRING})`,
+  "g",
+);
+
+function brandsFromFlight(html: string): Map<string, string> {
+  const brands = new Map<string, string>();
+  for (const match of html.matchAll(NOON_HIT)) {
+    if (match[2] === "null") continue;
+    try {
+      brands.set(match[1].toUpperCase(), JSON.parse(match[2].replace(/^\$R\[\d+\]=/, "")));
+    } catch {
+      // Same class of silent failure as the ld+json block above: we found the
+      // marker and could not use it, which is a redesign rather than a gap.
+      console.warn(`[scrape] noon brand value unparseable for ${match[1]}`);
+    }
+  }
+  return brands;
 }
 
 /**
@@ -92,6 +136,7 @@ function priceAfterMarker(block: string, marker: string, window = 400): number |
 
 export function extractNoonProducts(html: string): RawCandidate[] {
   const names = namesFromLdJson(html);
+  const brands = brandsFromFlight(html);
   const found: RawCandidate[] = [];
   const seen = new Set<string>();
 
@@ -181,6 +226,7 @@ export function extractNoonProducts(html: string): RawCandidate[] {
     seen.add(sku);
     found.push({
       name,
+      brand: brands.get(sku),
       price,
       // Only kept when it is genuinely higher — a "was" price at or below the
       // selling price is a rendering artefact, not a discount.
