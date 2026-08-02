@@ -2421,7 +2421,7 @@ export interface SelectionTrace {
  * not a store to hard-reject on. Adding `brandEn` to its `fields` list and
  * re-running `audit:brandfield` is the whole of what it needs.
  */
-const BRAND_FIELD_STORES = new Set<StoreId>(["jarir"]);
+const BRAND_FIELD_STORES = new Set<StoreId>(["jarir", "amazon"]);
 export const trustsBrandField = (store: StoreId) => BRAND_FIELD_STORES.has(store);
 
 export function explainSelection(

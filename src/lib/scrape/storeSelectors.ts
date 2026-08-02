@@ -256,6 +256,19 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
         "h2 span",
         ".a-size-medium.a-color-base",
       ],
+      /**
+       * The other half of that same split, and the reason it is worth reading:
+       * amazon states the **manufacturer** here, in its own element, on rows
+       * whose title never names it. `55 inch QLED 4K Smart TV 55E7Q,HSR …`
+       * carries no brand word at all and this element says `Hisense`.
+       *
+       * `span.a-size-base-plus` is exact rather than convenient. On a listing
+       * with no registered brand amazon renders the *title* in the `<h2>`
+       * instead, as a bare `<span>` — so a plain `h2 span` would read the
+       * whole title as a brand. Measured over 386 captured rows: 276 brand
+       * values, 110 empty, and not one title misread as a brand.
+       */
+      brand: ["h2 span.a-size-base-plus"],
       price: [".a-price .a-price-whole", ".a-price .a-offscreen"],
       priceFraction: [".a-price .a-price-fraction"],
       // Struck-through "was" price, shown only when the row is discounted.

@@ -3,7 +3,7 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 48776 cases, 357 classified, 101 wrong, from 1187 titles across 40 captured pages.
+# 48776 cases, 357 classified, 74 wrong, from 1187 titles across 40 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
@@ -17,24 +17,24 @@
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=40	titles=1187	cases=48776	accepted=314
+#meta	pages=40	titles=1187	cases=48776	accepted=287
 # category        cases  accepted  classified  wrong
-# accessories      4737        17          34     10
-# cameras           642        13          13      5
+# accessories      4737        15          34      8
+# cameras           642        10          13      2
 # components       1228         5           5      4
-# gaming           1759        34          34     13
+# gaming           1759        30          34      9
 # headphones       2769        22          22     16
 # home              536        11          11      4
 # keyboards        1697         6           6      3
 # laptops          7153         9           9      1
 # mice             1345        27          27      0
 # monitors         2122         2           2      1
-# smartphones     11692        81          81      2
+# smartphones     11692        80          81      1
 # storage          2118         6           6      3
 # tablets          5107        14          16      5
-# tv               2259        38          42     30
-# wearables        3612        29          49      4
-galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	accept	match
+# tv               2259        25          42     17
+# wearables        3612        25          49      0
+galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	reject	brand-field
 airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone orange	accept	accept	match
@@ -46,10 +46,10 @@ apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet bla
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
 huawei-watch-gt5-pro-46|amazon|watch gt 5 pro 46 mm smartwatch sharp edged design pro level sports watch health tracking ecg monitoring up to 14 days battery life gps bluetooth call ios android compatible titanium	accept	accept	match
-xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
-xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
-xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
-xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	accept	match
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
+xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
 apple-silicone-case-magsafe|amazon|compatible with apple watch series 11 10 46mm case 2pcs silicone protective case cover anti scratch shockproof protective shell bezel bumper frame for iwatch 10 11 46mm accessories	reject	accept	match
 apple-clear-case-magsafe|amazon|2 pack hard clear case with tempered glass screen protector for apple watch ultra thin anti scratch protective cover for iwatch compatible with 46mm apple watch series 11 2025 series 10	reject	accept	match
 amazon-echo-show-8|amazon|echo show 8 newest gen vibrant hd 8 7 display with spatial audio and alexa graphite	accept	accept	match
@@ -82,12 +82,12 @@ galaxy-buds-fe|amazon|galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp 
 galaxy-buds-fe|amazon|galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	reject	accept	match
 galaxy-buds-fe|amazon|galaxy s23 fe 5g dual sim android smartphone 8gb ram 128gb storage graphite ksa version	reject	accept	match
 galaxy-buds-fe|amazon|galaxy s21 fe dual sim 128gb rom 6gb ram gsm cdma factory unlocked 5g smartphone graphite international version	reject	accept	match
-xbox-series-x-1tb|amazon|blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	accept	match
-nintendo-switch-oled|amazon|cloud alpha gaming headset dual chamber drivers legendary comfort aluminum frame detachable microphone works on pc ps4 ps5 xbox one xbox series x s nintendo switch and mobile red	reject	accept	match
+xbox-series-x-1tb|amazon|blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	reject	brand-field
+nintendo-switch-oled|amazon|cloud alpha gaming headset dual chamber drivers legendary comfort aluminum frame detachable microphone works on pc ps4 ps5 xbox one xbox series x s nintendo switch and mobile red	reject	reject	brand-field
 nintendo-switch-oled|amazon|hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	reject	accept	match
 hyperx-cloud-stinger-2|amazon|cloud stinger 2 gaming headset dts headphone x spatial audio lightweight over ear headset with mic swivel to mute function 50mm drivers pc compatible black	accept	accept	match
-logitech-g735-wireless|amazon|cloud alpha wireless gaming headset for pc 300 hour battery life dts headphone x spatial audio memory foam dual chamber drivers noise canceling mic durable aluminum frame red black	reject	accept	match
-logitech-g735-wireless|amazon|cloud jet gaming wireless headset black	reject	accept	match
+logitech-g735-wireless|amazon|cloud alpha wireless gaming headset for pc 300 hour battery life dts headphone x spatial audio memory foam dual chamber drivers noise canceling mic durable aluminum frame red black	reject	reject	brand-field
+logitech-g735-wireless|amazon|cloud jet gaming wireless headset black	reject	reject	brand-field
 hyperx-cloud-iii-wireless|amazon|cloud iii wireless gaming headset for pc ps5 ps4 up to 120 hour battery 2 4ghz wireless 53mm angled drivers memory foam durable frame 10mm microphone black	accept	accept	match
 hyperx-cloud-iii-wireless|amazon|cloud 3 iii headset for pc ps5 xbox series x s 53mm angled drivers dts memory foam 10mm ultra clear microphone usb c usb a 3 5mm black red al3b	reject	accept	match
 hyperx-cloud-iii-wireless|amazon|hyp erx cloud iii mic upgraded mic replacement fits for hyp erx cloud iii wired wireless gaming headphone detachable noise cancellation backup microphone for crystal gaming voice chat	reject	accept	match
@@ -105,31 +105,31 @@ ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb blue 7th generation	accept	acc
 ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb purple 7th generation	accept	accept	match
 ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb space grey 7th generation	accept	accept	match
 ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb starlight 7th generation	accept	accept	match
-spigen-liquid-air-case|amazon|ipad air 11 inch m2 liquid retina display 256gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life blue	reject	accept	match
-spigen-liquid-air-case|amazon|ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	accept	match
+spigen-liquid-air-case|amazon|ipad air 11 inch m2 liquid retina display 256gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life blue	reject	reject	brand-field
+spigen-liquid-air-case|amazon|ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	reject	brand-field
 apple-pencil-pro|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
 apple-pencil-usbc|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
 samsung-q60d-55|amazon|55 inch neo qled 4k tv qn1eh quantum mini led hdr 10 motion xcelerator adpative sound airslim real qled with 100 color volume smart tv qa55qn1ehauxsa 2026 ksa version	reject	accept	match
-samsung-q60d-55|amazon|55 inch qled 4k smart tv 55e7q hsr 120hz quantum dot colour dolby vision atmos game mode plus voice control ai light sensor 350 nits typical brightness 8 years os update	reject	accept	match
-samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv 120hz vrr dolby atmos wi fi bluetooth 5 4 3 hdmi ports	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 55e7q hsr 120hz quantum dot colour dolby vision atmos game mode plus voice control ai light sensor 350 nits typical brightness 8 years os update	reject	reject	brand-field
+samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv 120hz vrr dolby atmos wi fi bluetooth 5 4 3 hdmi ports	reject	reject	brand-field
 samsung-q60d-55|amazon|55 inch neo qled tv qn85f 4k mini led nq4 ai gen2 processor quantum matrix technology plus dolby atmos neo quantum hdr smart tv qa55qn85fauxsa 2025 ksa version	reject	accept	match
-samsung-q60d-55|amazon|55 inch qled 4k uhd webos smart tv dolby digital audio voice control remote built in wifi bluetooth hdr airplay miracast frameless metal design black nik55meu4qled 2 year warranty	reject	accept	match
+samsung-q60d-55|amazon|55 inch qled 4k uhd webos smart tv dolby digital audio voice control remote built in wifi bluetooth hdr airplay miracast frameless metal design black nik55meu4qled 2 year warranty	reject	reject	brand-field
 samsung-q60d-55|amazon|75 inch qled tv q60d 4k 100 color volume with quantum dot 4k upscaling air slim design secured by knox tizen smart tv qa75q60dauxsa 2024 ksa version	reject	accept	match
-samsung-q60d-55|amazon|qled smart tv 55 inch 4k ultra hd 120hz refresh rate webos dtd55qled120hz	reject	accept	match
-samsung-q60d-55|amazon|55 inch qled 4k smart tv 60 hz dolby atmos vision ai smooth mothion 4k upscaler vidaa voice control	reject	accept	match
-samsung-q60d-55|amazon|55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms voice control	reject	accept	match
+samsung-q60d-55|amazon|qled smart tv 55 inch 4k ultra hd 120hz refresh rate webos dtd55qled120hz	reject	reject	brand-field
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 60 hz dolby atmos vision ai smooth mothion 4k upscaler vidaa voice control	reject	reject	brand-field
+samsung-q60d-55|amazon|55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms voice control	reject	reject	brand-field
 samsung-q60d-55|amazon|general supreme 55 qled monitor 4k uhd googletv with ai technologies gsg55qdc	reject	accept	match
-samsung-q60d-55|amazon|55 inch smart tv qled 4k display webos bluetooth wall mount magic remote dtd55qled60hz	reject	accept	match
-samsung-q60d-55|amazon|55 4k qled smart tv quantum dot colour vidaa sysytem dolby atmos smooth motion ai picture voice control smart home ready 2024 model	reject	accept	match
+samsung-q60d-55|amazon|55 inch smart tv qled 4k display webos bluetooth wall mount magic remote dtd55qled60hz	reject	reject	brand-field
+samsung-q60d-55|amazon|55 4k qled smart tv quantum dot colour vidaa sysytem dolby atmos smooth motion ai picture voice control smart home ready 2024 model	reject	reject	brand-field
 samsung-q60d-55|amazon|seren 55 inch 4k qled tv webos hdmi usb frameless monitor black sret 55s4kwq1	reject	reject	brand
 samsung-q60d-55|amazon|55vhswebos 55 inch 4k qled webos tv with dolby digital sound and wall bracket	reject	accept	match
 samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	accept	match
 samsung-q60d-55|amazon|55 inch qled 4k uhd smart tv webos dolby atmos thinq ai 3840 2160 hdr wifi bluetooth 2 hdmi 2 usb built in receiver dual remotes 2 year warranty	reject	accept	match
-tcl-c855-75|amazon|75 inch neo qled tv qn70f 4k mini led nq4 ai gen2 processor quantum matrix technology slim motion xcelerator 144hz samsung vision ai smart tv qa75qn70fauxzn 2025 uae version	reject	accept	match
-tcl-c755-65|amazon|65 inch neo qled tv qn1ef 4k mini led nq4 ai gen2 processor 4k ai upscaling 144hz gaming tv qa65qn1efauxsa 2025 ksa version	reject	accept	match
-tcl-c755-65|amazon|65 inch neo qled tv qn70f 4k mini led gaming tv nq4 ai gen2 processor 4k ai upscaling 144hz qa65qn70fauxsa 2025 ksa version	reject	accept	match
-tcl-c755-65|amazon|65 inch neo qled 4k tv qn80h quantum mini led hdr 10 motion xcelerator 144hz dolby atmos nq4 ai gen2 processor qled with 100 color smart tv qa65qn80hauxsa 2026 ksa version	reject	accept	match
-google-chromecast-tv-4k|amazon|55 inch 4k qled smart google tv gaming 120 hz dolby audio memc vrr allm 2 32gb ram rom chromecast hdmi 2 1 premium bezel less design h55s80fux black	reject	accept	match
+tcl-c855-75|amazon|75 inch neo qled tv qn70f 4k mini led nq4 ai gen2 processor quantum matrix technology slim motion xcelerator 144hz samsung vision ai smart tv qa75qn70fauxzn 2025 uae version	reject	reject	brand-field
+tcl-c755-65|amazon|65 inch neo qled tv qn1ef 4k mini led nq4 ai gen2 processor 4k ai upscaling 144hz gaming tv qa65qn1efauxsa 2025 ksa version	reject	reject	brand-field
+tcl-c755-65|amazon|65 inch neo qled tv qn70f 4k mini led gaming tv nq4 ai gen2 processor 4k ai upscaling 144hz qa65qn70fauxsa 2025 ksa version	reject	reject	brand-field
+tcl-c755-65|amazon|65 inch neo qled 4k tv qn80h quantum mini led hdr 10 motion xcelerator 144hz dolby atmos nq4 ai gen2 processor qled with 100 color smart tv qa65qn80hauxsa 2026 ksa version	reject	reject	brand-field
+google-chromecast-tv-4k|amazon|55 inch 4k qled smart google tv gaming 120 hz dolby audio memc vrr allm 2 32gb ram rom chromecast hdmi 2 1 premium bezel less design h55s80fux black	reject	reject	brand-field
 google-chromecast-tv-4k|amazon|55 inch 4k qled smart tv google tv chromecast built in netflix prime video youtube dolby audio hdmi black model t55ql2024 2024	reject	accept	match
 sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless camera 33mp real time autofocus 10 fps 4k60p vari angle touch screen large capacity z battery black	accept	accept	match
 sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless interchangeable lens camera body only black ksa version with ksa warranty support	accept	accept	match
@@ -137,9 +137,9 @@ sony-a7-iv-body|amazon|alpha 7 iv full frame mirrorless interchangeable lens cam
 sony-a7-iv-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	accept	match
 sony-zv-e10-ii-kit|amazon|sa sak ac pw20 ac power adapter np fw50 dummy battery kit for sony alpha zv e10 a7 a7r a7s a7ii a7rii a7sii a6500 a6400 a6300 a6100 a6000 a5100 a5000 rx10 ii iii iv nex 3 nex 5 nex 7 camera	reject	accept	match
 sony-zv-e10-ii-kit|amazon|alpha zv e10 ii kit body lens aps c interchangeable lens vlog camera with 16 50 mm lens 26 0 mp exmor cmos sensor white uae model	accept	accept	match
-nikon-z6-iii-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	accept	match
-fujifilm-x-t5-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	accept	match
-fujifilm-x-t5-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	accept	match
+nikon-z6-iii-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
+fujifilm-x-t5-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
+fujifilm-x-t5-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	reject	brand-field
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black and red	reject	accept	match
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wired gaming headset and pulsefire fuse wireless gaming mouse black	reject	accept	match
 hyperx-cloud-iii-wireless|extra|hyperx cloud iii wireless gaming headset wireless black	accept	accept	match
