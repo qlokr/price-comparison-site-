@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import type { RawCandidate, StoreScrapeConfig } from "../src/lib/scrape/storeSelectors.ts";
-import { htmlCandidateRows, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 import { CATEGORY_NOUNS, identityPrefix, tokenizeForMatch, tokenVariants } from "../src/lib/scrape/tokenVariants.ts";
 import type { StoreId } from "../src/lib/types.ts";
 
@@ -168,7 +168,9 @@ for (const name of files) {
   if (!storeId) continue;
   for (const row of rowsFrom(`tmp/captures/${name}`, STORE_SCRAPE_CONFIG[storeId])) {
     for (const product of PRODUCTS) {
-      if (scoreMatch(product.name, row.name, true, product.baseModel).reject) continue;
+      // Gated as `explainSelection` gates it — see `trustsBrandField`.
+      const stated = trustsBrandField(storeId) ? row.brand : undefined;
+      if (scoreMatch(product.name, row.name, true, product.baseModel, stated).reject) continue;
       pairs.push({
         store: storeId,
         query: product.name,

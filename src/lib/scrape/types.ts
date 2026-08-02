@@ -34,6 +34,20 @@ export interface ScrapedOffer {
   storeId: StoreId;
   /** Product title exactly as the store printed it. */
   name: string;
+  /**
+   * The manufacturer the store stated in its own **brand field**, where it
+   * publishes one — carried so a cached entry can be re-judged the way it was
+   * judged when it was fetched.
+   *
+   * Without it, everything that reads a cached offer back re-scores against
+   * `name` alone and reaches a *different* verdict from the one production
+   * reached — `cell-census`, `census-frozen`, `diag-confidence` and the legacy
+   * `withConfidence` recompute, all four silently one guard short. That is the
+   * same "diagnostic does not reproduce the app's request" class as the title
+   * this field was added for, and it is not fixable in the tools: they cannot
+   * pass a field the cache never stored.
+   */
+  brand?: string;
   /** Price in SAR, converted from the store's currency when needed. */
   price: number;
   /**

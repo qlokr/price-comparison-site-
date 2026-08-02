@@ -22,7 +22,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
-import { htmlCandidateRows, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 import { tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { ACCESSORY_TERMS } from "../src/lib/search.ts";
 import type { StoreId } from "../src/lib/types.ts";
@@ -61,7 +61,7 @@ const LEGACY: Record<string, string> = {
 type Probe = {
   store: StoreId;
   product: (typeof PRODUCTS)[number];
-  rows: string[];
+  rows: Array<{ name: string; brand?: string }>;
   accepted: number;
   brandHits: number;
   /** Rows sharing two or more identity tokens with the query. */
@@ -98,7 +98,8 @@ for (const file of readdirSync("tmp/captures").sort()) {
     : config.extractFromHtml
       ? config.extractFromHtml(raw)
       : htmlCandidateRows(raw, config, 200);
-  const rows = [...new Set(parsed.map((r) => r.name))];
+  const seenRow = new Set<string>();
+  const rows = parsed.filter((r) => !seenRow.has(r.name) && seenRow.add(r.name));
 
   const brand = tokenizeForMatch(product.brand);
   /** Identity tokens worth counting — brand and one-character noise dropped. */
@@ -110,17 +111,27 @@ for (const file of readdirSync("tmp/captures").sort()) {
     store,
     product,
     rows,
-    accepted: rows.filter((r) => !scoreMatch(product.name, r, true, product.baseModel).reject).length,
+    // Passes the store's brand field, gated as `explainSelection` gates it.
+    accepted: rows.filter(
+      (r) =>
+        !scoreMatch(
+          product.name,
+          r.name,
+          true,
+          product.baseModel,
+          trustsBrandField(store) ? r.brand : undefined,
+        ).reject,
+    ).length,
     brandHits: rows.filter((r) => {
-      const t = new Set(tokenizeForMatch(r));
+      const t = new Set(tokenizeForMatch(r.name));
       return brand.some((b) => t.has(b));
     }).length,
     relatedHits: rows.filter((r) => {
-      const t = new Set(tokenizeForMatch(r));
+      const t = new Set(tokenizeForMatch(r.name));
       return identity.filter((token) => t.has(token)).length >= 2;
     }).length,
     accessoryHits: rows.filter((r) =>
-      tokenizeForMatch(r).some(
+      tokenizeForMatch(r.name).some(
         (t) => ACCESSORY_TERMS.has(t) || (t.endsWith("s") && ACCESSORY_TERMS.has(t.slice(0, -1))),
       ),
     ).length,
@@ -178,10 +189,73 @@ console.log(
     `(d2) store's search missed our query: ${offTopic.length} · ` +
     `(d3) accessories ranked over the device: ${flood.length}`,
 );
+/**
+ * Store-search coverage: of the products we actually asked a store about, on
+ * how many did its own search surface the thing at all?
+ *
+ * **The denominator is probes, not the catalogue, and the difference is the
+ * whole honesty of this table.** "What fraction of 681 products does amazon's
+ * search surface" is not answerable from disk and not answerable without ~2700
+ * requests. What *is* answerable is the same question over the products
+ * somebody has already probed, and that is what this reports. A category with
+ * one probe has a coverage of 0% or 100% and neither number means anything —
+ * the `probes` column is there so nobody reads a rate off a sample of one.
+ *
+ * `surfaced` counts a probe with at least one accepted row, which is the
+ * shopper-visible outcome: a price appeared. It therefore folds the matcher in
+ * — a page that held the product and lost it to a guard counts as not
+ * surfaced. That is deliberate. The (d1/d2/d3) split above is where the cause
+ * is separated; this table is the headline number.
+ */
+const catOf = new Map<string, Probe[]>();
+const storeOf = new Map<string, Probe[]>();
+for (const p of probes) {
+  (catOf.get(p.product.category) ?? catOf.set(p.product.category, []).get(p.product.category)!).push(p);
+  (storeOf.get(p.store) ?? storeOf.set(p.store, []).get(p.store)!).push(p);
+}
+const rate = (rows: Probe[]) => {
+  const ok = rows.filter((r) => r.accepted > 0).length;
+  return `${`${ok}/${rows.length}`.padEnd(6)}${share(ok, rows.length).padStart(4)}`;
+};
+
+console.log();
+console.log("=".repeat(104));
+console.log("STORE-SEARCH COVERAGE — of products probed, how many did the store surface");
+console.log("=".repeat(104));
+console.log("store     probed  surfaced");
+for (const store of STORES) {
+  const rows = storeOf.get(store) ?? [];
+  if (rows.length === 0) {
+    console.log(`${store.padEnd(10)}${String(0).padStart(6)}  (never probed)`);
+    continue;
+  }
+  console.log(`${store.padEnd(10)}${String(rows.length).padStart(6)}  ${rate(rows)}`);
+}
+console.log(`${"ALL".padEnd(10)}${String(probes.length).padStart(6)}  ${rate(probes)}`);
+
+console.log();
+console.log("category        probes  surfaced   stores");
+const cats = [...catOf.entries()].sort((a, b) => b[1].length - a[1].length);
+for (const [cat, rows] of cats) {
+  console.log(
+    cat.padEnd(16) +
+      String(rows.length).padStart(6) +
+      "  " +
+      rate(rows).padEnd(11) +
+      [...new Set(rows.map((r) => r.store))].sort().join(","),
+  );
+}
+console.log(`showing ${cats.length} of ${cats.length} categories with a probe`);
+const unprobed = [...new Set(PRODUCTS.map((p) => p.category))].filter((c) => !catOf.has(c));
+console.log(
+  `${unprobed.length} categories have NO probe at all and therefore no coverage number: ` +
+    `${unprobed.join(", ") || "(none)"}`,
+);
+
 console.log();
 console.log("(d2)/(d3) detail — what the store returned instead, and what we sent:");
 for (const p of [...offTopic, ...flood]) {
   console.log(`\n  ${p.store} · ${p.product.id} · sent «${p.product.name}»`);
-  for (const row of p.rows.slice(0, 4)) console.log(`      ${row.replace(/\s+/g, " ").slice(0, 92)}`);
+  for (const row of p.rows.slice(0, 4)) console.log(`      ${row.name.replace(/\s+/g, " ").slice(0, 92)}`);
   console.log(`      showing ${Math.min(4, p.rows.length)} of ${p.rows.length}`);
 }

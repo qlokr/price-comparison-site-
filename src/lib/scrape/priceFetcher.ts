@@ -2404,12 +2404,12 @@ export interface SelectionTrace {
  * here publishes *a* brand field; what differs is what it names. Measured over
  * the captures with `npm run audit:brandfield`:
  *
- * | store  | rows | branded |            what the field names |
- * | ------ | ---- | ------- | ------------------------------- |
- * | jarir  |  148 |   95.3% | manufacturer; no seller field exists at all |
- * | amazon |  386 |   71.5% | manufacturer; the byline element, 79 distinct values |
- * | noon   |  477 |   63.1% | manufacturer, *usually* — 42 of 301 branded rows set it to the seller's own shop name (`Raxoom`, `BURAQ`, `Rock Pow`) |
- * | extra  |  179 |     n/a | `brandEn` exists — the response's own facet enumerates 200 values — but `fields` has never asked for it, so no captured row carries one |
+ * | store  | rows | branded | field vs title | what the field names |
+ * | ------ | ---- | ------- | -------------- | -------------------- |
+ * | extra  |  150 |  100.0% | 127 agree, **0 disagree** | manufacturer; 9 values, no seller among them |
+ * | jarir  |  148 |   95.3% | 137 agree, **0 disagree** | manufacturer; no seller field exists at all |
+ * | amazon |  386 |   71.5% | 1 agree, 15 disagree, **184 field-only** | manufacturer; the byline element, 79 distinct values |
+ * | noon   |  477 |   63.1% | 151 agree, **0 disagree** | manufacturer, *usually* — 42 of 301 branded rows set it to the seller's own shop name (`Raxoom`, `BURAQ`, `Rock Pow`) |
  *
  * noon is in because its 42 shop-name rows are self-branded accessories whose
  * "brand" contradicts nothing a device query asks for; the hazard would be a
@@ -2417,11 +2417,14 @@ export interface SelectionTrace {
  * third-party sellers of real Samsung TVs (`Electronmax`, `Najm Store`) all
  * leave `brand: "Samsung"`. Revisit if that ever stops being true.
  *
- * eXtra is out on evidence, not on suspicion: a store nobody has measured is
- * not a store to hard-reject on. Adding `brandEn` to its `fields` list and
- * re-running `audit:brandfield` is the whole of what it needs.
+ * eXtra joined last and only after `brandEn` was added to its `fields` list and
+ * three probes were taken to measure it: 150 of 150 rows carry a value, nine
+ * distinct manufacturers, zero disagreement with the title. The one thing that
+ * measurement cannot yet see is `IN HOUSE`, which the brand facet enumerates
+ * and which is eXtra's own label rather than a maker — it appears on no row in
+ * the three captures, and it is the value to watch when the next one is taken.
  */
-const BRAND_FIELD_STORES = new Set<StoreId>(["jarir", "amazon", "noon"]);
+const BRAND_FIELD_STORES = new Set<StoreId>(["jarir", "amazon", "noon", "extra"]);
 export const trustsBrandField = (store: StoreId) => BRAND_FIELD_STORES.has(store);
 
 export function explainSelection(
@@ -2496,6 +2499,9 @@ export function explainSelection(
     const offer: ScrapedOffer = {
         storeId: config.storeId,
         name: row.name,
+        // Stored, not just used: a cached entry has to be re-judgeable on the
+        // same evidence the fetcher judged it on. See `ScrapedOffer.brand`.
+        brand: row.brand,
         price: sarPrice,
         wasPrice:
           wasPrice === undefined
@@ -2684,7 +2690,13 @@ function withConfidence(offer: ScrapedOffer, query: string): ScrapedOffer {
   const baseModel = catalogueProduct(query)?.baseModel;
   return {
     ...offer,
-    confidence: scoreMatch(query, offer.name, offer.exactVariant !== false, baseModel).confidence,
+    confidence: scoreMatch(
+      query,
+      offer.name,
+      offer.exactVariant !== false,
+      baseModel,
+      trustsBrandField(offer.storeId) ? offer.brand : undefined,
+    ).confidence,
   };
 }
 

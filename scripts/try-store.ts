@@ -24,7 +24,7 @@ import { resolve } from "node:path";
 
 import * as cheerio from "cheerio";
 
-import { looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+import { looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
 
 /**
  * Why a row was or was not accepted, with the score that decided it.
@@ -33,13 +33,21 @@ import { looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, sco
  * *how close* the row came, which is what makes `SEARCH_MIN_SCORE` tunable
  * from real data instead of guesswork.
  */
-function printVerdict(query: string, name: string): void {
-  const exact = scoreMatch(query, name, true, catalogueBaseModel);
+/**
+ * `statedBrand` is not optional decoration here. This is the tool people run to
+ * ask *why a product on the store shows no price*, so it has to hand the
+ * matcher exactly what `explainSelection` hands it — the store's own brand
+ * field included, gated on the same per-store trust. A verdict printed from
+ * less evidence than production uses is the "diagnostic measures the
+ * diagnostic" failure that has cost this project four investigations.
+ */
+function printVerdict(query: string, name: string, statedBrand?: string): void {
+  const exact = scoreMatch(query, name, true, catalogueBaseModel, statedBrand);
   if (!exact.reject) {
     console.log(`     accept: score ${exact.score.toFixed(2)} (exact configuration)`);
     return;
   }
-  const relaxed = scoreMatch(query, name, false, catalogueBaseModel);
+  const relaxed = scoreMatch(query, name, false, catalogueBaseModel, statedBrand);
   if (!relaxed.reject) {
     console.log(`     accept: score ${relaxed.score.toFixed(2)} (different configuration)`);
     return;
@@ -209,10 +217,10 @@ if (config.jsonSearch) {
     console.log(`\n✗ NO MATCH — ${rows.length} rows returned, none accepted. showing every row:\n`);
     for (const [index, row] of rows.entries()) {
       console.log(`  ${index + 1}. ${row.name.slice(0, 76)}`);
-      console.log(`     price : ${row.price}`);
+      console.log(`     price : ${row.price}${row.brand ? `  ·  brand field: ${row.brand}` : ""}`);
       // The specific rule that rejected it. "No price" on its own is
       // undebuggable — every guard produces the same empty cell.
-      printVerdict(query, row.name);
+      printVerdict(query, row.name, trustsBrandField(storeId) ? row.brand : undefined);
     }
     console.log(
       "\n  If every row is a different product, the store simply does not carry\n" +
@@ -323,8 +331,11 @@ if (!offer && extractedRows.length > 0) {
   console.log(`\n✗ NO MATCH — ${extractedRows.length} extracted rows, none accepted. showing every row:\n`);
   for (const [index, row] of extractedRows.entries()) {
     console.log(`  ${index + 1}. ${row.name.slice(0, 76)}`);
-    console.log(`     price : ${row.price}${row.wasPrice ? `  (was ${row.wasPrice})` : ""}`);
-    printVerdict(query, row.name);
+    console.log(
+      `     price : ${row.price}${row.wasPrice ? `  (was ${row.wasPrice})` : ""}` +
+        `${row.brand ? `  ·  brand field: ${row.brand}` : ""}`,
+    );
+    printVerdict(query, row.name, trustsBrandField(storeId) ? row.brand : undefined);
   }
   console.log(
     "\n  If every row is a different product, the store simply does not carry\n" +
