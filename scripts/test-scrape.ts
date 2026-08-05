@@ -11,6 +11,8 @@
  * Nothing here touches the network: HTML fixtures stand in for store pages,
  * which is also why they must be refreshed when a store reshapes its markup.
  */
+import { readFileSync } from "node:fs";
+import { normalize } from "../src/lib/search.ts";
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
 import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
@@ -3211,6 +3213,105 @@ check(
   "an English field value agrees with an Arabic query",
   explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "Samsung"),
   null,
+);
+
+// ---------------------------------------------------------------------------
+// A store's own house label is not a manufacturer
+// ---------------------------------------------------------------------------
+/**
+ * eXtra's brand facet enumerates `IN HOUSE` alongside its nine real makers. It
+ * is the store's own label, not a maker, and it is the marketplace hazard
+ * recorded for noon's seller shop names wearing different clothes — with one
+ * difference that makes it worse: noon publishes `store_name` separately, so
+ * the two can be told apart, while a house label arrives in the *same* field as
+ * `SAMSUNG` and looks exactly like a manufacturer.
+ *
+ * It appears on **no captured row**, so this is a latent hazard rather than a
+ * defect, and the assertions below are in two halves accordingly.
+ *
+ * **Half one: the behaviour.** A house label states nothing today, and for a
+ * principled reason rather than by luck — `IN HOUSE` yields no `BRAND_TOKENS`
+ * member, and the field rule is known-against-known only. That is the same
+ * silence `Zosvoses` gets two blocks up. Pinned so the day someone adds a word
+ * like `house` to `BRAND_TOKENS`, this goes red instead of a house label
+ * starting to reject genuine Samsung rows.
+ */
+const HOUSE_LABELS: Partial<Record<string, string[]>> = {
+  /** From eXtra's own `brandEn_uFilter` facet. */
+  extra: ["IN HOUSE"],
+  /**
+   * The other three are empty because they were **looked for and not found**,
+   * not because nobody checked. noon's hazard is the seller's shop name
+   * (`Raxoom`, `BURAQ`), which is a different field and already measured;
+   * jarir publishes no seller field at all; and amazon's own name is a
+   * *genuine* manufacturer in this catalogue — see the Echo pin below.
+   */
+  amazon: [],
+  jarir: [],
+  noon: [],
+};
+for (const [store, labels] of Object.entries(HOUSE_LABELS)) {
+  for (const label of labels ?? []) {
+    check(
+      `${store}'s "${label}" does not reject a genuine row`,
+      explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, label),
+      null,
+    );
+    check(
+      `${store}'s "${label}" does not confirm a brand either`,
+      scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, label)
+        .unstated.includes("brand"),
+      true,
+    );
+  }
+}
+/**
+ * The reason the list cannot simply be "the store's own name": amazon sells
+ * Echo, Fire TV and Fire HD, and the catalogue carries four of them under the
+ * brand `Amazon`. Its byline field says `Amazon` on exactly those rows and is
+ * telling the truth. Blanket-blocking a store's own name would empty them.
+ */
+check(
+  "amazon's own name is a real manufacturer here, not a house label",
+  explainMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", true, undefined, "Amazon"),
+  null,
+);
+check(
+  "…and it still confirms the brand",
+  scoreMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", true, undefined, "Amazon")
+    .unstated.includes("brand"),
+  false,
+);
+/**
+ * **Half two: the tripwire.** The assertion the hazard actually needs is not
+ * about the matcher at all — it is "has a house label started appearing in a
+ * manufacturer field". `real-corpus-titles.tsv` carries the brand field in
+ * column 4 and is committed, so this runs in CI where `tmp/captures` does not
+ * exist.
+ *
+ * It lags by exactly one regeneration of that file, which is the same lag the
+ * real-corpus gate already has and the reason it is a tripwire rather than a
+ * guard: it fires when a human next refreshes the evidence, and a human is who
+ * has to decide what the label means.
+ */
+const houseInEvidence: string[] = [];
+try {
+  const rows = readFileSync("scripts/real-corpus-titles.tsv", "utf8").split(/\r?\n/);
+  for (const line of rows) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    const [store, capture, , brand] = line.split("\t");
+    if (!brand) continue;
+    if ((HOUSE_LABELS[store] ?? []).some((l) => normalize(l) === normalize(brand))) {
+      houseInEvidence.push(`${capture}: ${brand}`);
+    }
+  }
+} catch {
+  houseInEvidence.push("real-corpus-titles.tsv unreadable — the tripwire measured nothing");
+}
+check(
+  `no house label in any captured brand field (found ${houseInEvidence.length}: ${houseInEvidence.slice(0, 3).join(", ") || "none"})`,
+  houseInEvidence.length,
+  0,
 );
 
 /**
