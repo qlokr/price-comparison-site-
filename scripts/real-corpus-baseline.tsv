@@ -3,37 +3,37 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 53316 cases, 386 classified, 75 wrong, from 1337 titles across 43 captured pages.
+# 77224 cases, 439 classified, 93 wrong, from 1888 titles across 62 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
 # fifteen were in that state when this mechanism was added.
 #
-# 389 cases stored (classified or accepted). The other
-# 52927 are unclassified rejections, which cannot move the gate.
+# 562 cases stored (classified or accepted). The other
+# 76662 are unclassified rejections, which cannot move the gate.
 #
 # Totals the gate compares directly. "accepted" is what catches a matcher
 # that loosened: newly-accepted rows arrive as *new* cases and so escape the
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=43	titles=1337	cases=53316	accepted=314
+#meta	pages=62	titles=1888	cases=77224	accepted=478
 # category        cases  accepted  classified  wrong
-# accessories      5415        37          61      8
-# cameras           642        10          13      2
-# components       1229         5           5      4
-# gaming           1771        30          34      9
-# headphones       3065        22          22     16
-# home              553        11          11      4
-# keyboards        1763         6           6      3
-# laptops          7448         9           9      1
-# mice             1378        27          27      0
-# monitors         2344         2           2      1
-# smartphones     13334        80          81      1
-# storage          2278         6           6      3
-# tablets          5580        14          16      5
-# tv               2520        30          44     18
-# wearables        3996        25          49      0
+# accessories      7792        51          72     18
+# cameras           713        12          13      2
+# components       2402        18          17      6
+# gaming           2005        30          34      9
+# headphones       4235        26          22     16
+# home              700        11          11      4
+# keyboards        2321        25          13     10
+# laptops         11068        45          14      6
+# mice             2266        51          32      1
+# monitors         3767         5           2      1
+# smartphones     18877       118          83      1
+# storage          3193         6           6      3
+# tablets          8345        24          18      6
+# tv               3459        21          44      9
+# wearables        6081        35          58      1
 galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	reject	brand-field
 airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	accept	match
@@ -41,6 +41,8 @@ airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level activ
 airpods-max-usbc|amazon|airpods max wireless headphones active noise cancelling at pro level transparency mode personalized 3d audio usb c charging case blue	accept	accept	match
 beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats white	accept	accept	match
 beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats black	accept	accept	match
+apple-homepod-mini|amazon|light guide wall mount for dot 5th gen 2022 for dot 4th 5th generation smart speaker apple homepod mini frosted matte removable for bedroom living room bathroom 1 pack circular	?	accept	match
+bose-soundlink-flex-2|amazon|soundlink flex portable bluetooth speaker 2nd gen portable outdoor speaker with hi fi audio up to 12 hours battery life waterproof and dustproof twilight blue limited edition color	?	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
@@ -109,12 +111,43 @@ spigen-liquid-air-case|amazon|ipad air 11 inch m2 liquid retina display 256gb la
 spigen-liquid-air-case|amazon|ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	reject	brand-field
 apple-pencil-pro|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
 apple-pencil-usbc|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
-samsung-q60d-55|amazon|55 inch neo qled 4k tv qn1eh quantum mini led hdr 10 motion xcelerator adpative sound airslim real qled with 100 color volume smart tv qa55qn1ehauxsa 2026 ksa version	reject	accept	match
+paperlike-screen-protector|amazon|paper matte screen protector for ipad a16 11th 10th gen 1 pack for 2025 2022 model anti glare matte finish writing drawing optimization anti fingerprint	reject	accept	match
+paperlike-screen-protector|amazon|screen protector for ipad 10 2 inches 2019	accept	accept	match
+paperlike-screen-protector|amazon|paper screen protector for ipad a16 11th 10th generation 2025 2022 anti glare matte pet film for drawing	reject	accept	match
+paperlike-screen-protector|amazon|feel screen protector matte film for 11 inch tablet paperlike writing drawing protective shield anti glare scratch resistant guard for artists no bubble easy install cover	reject	accept	match
+paperlike-screen-protector|amazon|2pack fortunemore paperlike screen compatible with ipad a16 2025 11th 10th 2022 generation 11 inch 10 9 screen protector anti glare matte pet paper film for drawing easy installation	reject	accept	match
+paperlike-screen-protector|amazon|2pcs lukione compatible with ipad 10 2 inch 9th generation 2021 8th 2020 tablet paper screen protector write like paper screen protective film	reject	accept	match
+paperlike-screen-protector|amazon|11 inch paper screen protector adapted to ipadair 11 inch m3 m2 2025 2024 anti glare matte pet film for drawing	reject	accept	match
+paperlike-screen-protector|amazon|2 pack like paper screen protector for ipad 10th 2022 10 9 ipad 11th a16 2025 11 matte anti glare pet film blue light filter eye protection cover drawing writing feel like on paper	reject	accept	match
+paperlike-screen-protector|amazon|for ipad 11th 2025 10th 2022 11 10 9 screen protector 1 pack hd clear tempered glass for ipad 11th gen 2025 and 10th gen 2022 11 10 9	reject	accept	match
+paperlike-screen-protector|amazon|screen protector tempered glass for ipad 2022 10th gen 10 9 inch ipad a16 11th 11inch generation 2025	reject	accept	match
+paperlike-screen-protector|amazon|2 pack screen protector for ipad a16 2025 11th 10th 2022 generation 11 inch 10 9 hd clear 9h hardness tempered glass film compatible with ipad 11 10 gen anti scratch impact resistant	reject	accept	match
+razer-deathadder-v3|amazon|deathadder v3 wired gaming mouse 59g ultra lightweight pro 30k optical sensor gen 3 fast switches 8k hz hyperpolling 6 programmable buttons ergonomic speedflex cable black	?	accept	match
+razer-deathadder-v3|amazon|deathadder v3 wired gaming mouse 59g ultra lightweight pro 30k optical sensor fast optical switches gen 3 8k hz hyperpolling 6 programmable buttons ergonomic speedflex cable black	?	accept	match
+razer-basilisk-v3|amazon|basilisk v3 customizable ergonomic gaming mouse fastest gaming mouse switch chroma rgb lighting 26k dpi optical sensor 11 programmable buttons hyperscroll tilt wheel classic black	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 54g lightweight 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery black	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 55g lightweight 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery white	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 54g lightweight 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery black 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery 8000 hz polling rate for pc mac	?	accept	match
+razer-viper-v3-pro|amazon|upgrade your razer viper v3 pro with premium curved glass mouse skates ultra durable smooth glide replacement feet for optimal gaming performance	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 54g 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery counter strike 2 edition	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 54g lightweight 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery faker edition	?	accept	match
+razer-viper-v3-pro|amazon|viper v3 pro wireless esports gaming mouse symmetrical 54g lightweight 8k polling 35k dpi optical sensor gen3 optical switches 8 programmable controls 95 hr battery faker edition 54g lightweight 35k dpi optical sensor gen3 optical switches 8 programmable controls symmetrical	?	accept	match
+razer-deathadder-v3-pro|amazon|deathadder v3 pro wireless gaming mouse 63g ultra lightweight focus pro 30k optical sensor fast optical switches gen 3 hyperspeed wireless 5 programmable buttons 90 hr battery black	accept	accept	match
+razer-deathadder-v3-pro|amazon|deathadder v3 pro wireless gaming mouse 64g lightweight ergonomic 30k dpi optical sensor gen 3 optical switches 8 programmable controls up to 90 hr battery white	accept	accept	match
+razer-deathadder-v3-pro|amazon|deathadder v3 pro gaming mouse 64g ultra lightweight focus pro 30k optical sensor fast optical switches gen 3 hyperspeed wireless 5 programmable buttons 90 hr battery white	accept	accept	match
+razer-deathadder-v3-pro|amazon|deathadder v3 pro wireless gaming mouse hyperpolling wireless dongle 63g lightweight optical switches gen 3 focus pro 30k optical sensor 5 programmable buttons 90 hr battery black	reject	accept	match
+razer-deathadder-v3-pro|amazon|deathadder v3 pro fortnite edition wireless esports gaming mouse focus pro 30k dpi optical sensor 63g lightweight ergonomic shape mouse switch gen 3 hyperspeed wireless fortnite	accept	accept	match
+razer-basilisk-v3-pro|amazon|basilisk v3 pro 35k wireless gaming mouse hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls rgb optical switches gen 3 up to 140 hr battery phantom green	?	accept	match
+razer-basilisk-v3-pro|amazon|basilisk v3 pro 35k wireless gaming mouse hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls chroma rgb optical switches gen 3 up to 140 hr battery black	?	accept	match
+razer-basilisk-v3-pro|amazon|basilisk v3 pro 35k wireless gaming mouse hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls chroma rgb optical switches gen 3 up to 140 hr battery white	?	accept	match
+razer-basilisk-v3-pro|amazon|basilisk v3 pro 35k wireless gaming mouse hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls chroma rgb optical switches gen 3 up to 140 hr battery black 35k dpi optical sensor gen 2 hyperscroll tilt wheel 13 customizable controls chroma rgb optical switches gen 3	?	accept	match
+razer-basilisk-v3-pro|amazon|basilisk v3 pro 35k wireless gaming mouse hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls rgb optical switches gen 3 up to 140 hr battery phantom white hyperscroll tilt wheel 35k dpi optical sensor gen 2 13 customizable controls rgb optical switches gen 3 140 hr battery	?	accept	match
+samsung-q60d-55|amazon|55 inch neo qled 4k tv qn1eh quantum mini led hdr 10 motion xcelerator adpative sound airslim real qled with 100 color volume smart tv qa55qn1ehauxsa 2026 ksa version	reject	reject	panel
 samsung-q60d-55|amazon|55 inch qled 4k smart tv 55e7q hsr 120hz quantum dot colour dolby vision atmos game mode plus voice control ai light sensor 350 nits typical brightness 8 years os update	reject	reject	brand-field
 samsung-q60d-55|amazon|55 inch 4k qled smart tv google tv 120hz vrr dolby atmos wi fi bluetooth 5 4 3 hdmi ports	reject	reject	brand-field
-samsung-q60d-55|amazon|55 inch neo qled tv qn85f 4k mini led nq4 ai gen2 processor quantum matrix technology plus dolby atmos neo quantum hdr smart tv qa55qn85fauxsa 2025 ksa version	reject	accept	match
+samsung-q60d-55|amazon|55 inch neo qled tv qn85f 4k mini led nq4 ai gen2 processor quantum matrix technology plus dolby atmos neo quantum hdr smart tv qa55qn85fauxsa 2025 ksa version	reject	reject	panel
 samsung-q60d-55|amazon|55 inch qled 4k uhd webos smart tv dolby digital audio voice control remote built in wifi bluetooth hdr airplay miracast frameless metal design black nik55meu4qled 2 year warranty	reject	reject	brand-field
-samsung-q60d-55|amazon|75 inch qled tv q60d 4k 100 color volume with quantum dot 4k upscaling air slim design secured by knox tizen smart tv qa75q60dauxsa 2024 ksa version	reject	accept	match
+samsung-q60d-55|amazon|75 inch qled tv q60d 4k 100 color volume with quantum dot 4k upscaling air slim design secured by knox tizen smart tv qa75q60dauxsa 2024 ksa version	reject	reject	generation
 samsung-q60d-55|amazon|qled smart tv 55 inch 4k ultra hd 120hz refresh rate webos dtd55qled120hz	reject	reject	brand-field
 samsung-q60d-55|amazon|55 inch qled 4k smart tv 60 hz dolby atmos vision ai smooth mothion 4k upscaler vidaa voice control	reject	reject	brand-field
 samsung-q60d-55|amazon|55 inch qled 4k smart tv 144hz vrr ai picture dolby atoms voice control	reject	reject	brand-field
@@ -140,6 +173,11 @@ sony-zv-e10-ii-kit|amazon|alpha zv e10 ii kit body lens aps c interchangeable le
 nikon-z6-iii-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
 fujifilm-x-t5-body|amazon|alpha a7 iii mirrorless digital camera body only	reject	reject	brand-field
 fujifilm-x-t5-body|amazon|alpha a7r iv mirrorless digital camera body only	reject	reject	brand-field
+xiaomi-pad-7-128|amazon|pad 7 11 2 inch tablet 8 128gb grey 8850mah battery 45w turbo charging hyperai charger not included	?	accept	match
+xiaomi-pad-7-128|amazon|xiaomi pad 7 tablet 11 2 inch 3 2k snapdragon 7 gen 3 8gb ram 128gb rom 4 speakers wifi 6e battery 8850mah grey	?	accept	match
+xiaomi-redmi-pad-se-128|amazon|redmi pad se graphite grey 4gb ram 128gb rom	accept	accept	match
+xiaomi-redmi-pad-se-128|amazon|tablet redmi pad se 8 7 inch 4 gb ram 128 gb blue	reject	accept	match
+xiaomi-redmi-buds-6-pro|amazon|redmi pad pro wi fi ocean blue 6gb ram 128gb storage 12 1 2 5k display 4nm snapdragon 7s gen 2 mobile platform smooth 120hz refresh rate quad speakers with dolby atmos	?	accept	match
 apple-silicone-case-magsafe|extra|apple iphone 15 silicone case with magsafe black	accept	accept	match
 apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe soft pink	accept	accept	match
 apple-silicone-case-magsafe|extra|apple iphone 17e silicone case with magsafe light moss	accept	accept	match
@@ -217,9 +255,9 @@ ps5-pro-2tb|extra|playstation 5 pro console with ea fc 26	reject	accept	match
 ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller	accept	accept	match
 samsung-s90d-65-oled|extra|samsung 65 inch 4k smart tv oled 165 hz	accept	accept	match
 samsung-q60d-55|extra|skyworth 55 inch qled 4k google tv 120hz black	reject	reject	brand
-lg-g4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
+lg-g4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	reject	panel
 lg-g4-65-oled|extra|lg 65 inch oled evo 4k smart tv ai c5 144 hz	reject	accept	match
-lg-c4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	accept	match
+lg-c4-65-oled|extra|lg 65 inch qned evo 4k smart tv ai 144 hz vrr	reject	reject	panel
 lg-qned80-65|extra|lg 65 inch qned 4k smart tv magic remote slim design	accept	accept	match
 lg-qned80-65|extra|lg 65 inch qned 4k smart tv	accept	accept	match
 lg-qned80-65|extra|lg 65 inch qned 4k smart tv 2026 144 hz vrr slim	reject	accept	match
@@ -230,10 +268,14 @@ hisense-u8n-65|extra|hisense 65 inch qled 4k smart tv 144hz 8 years os update ai
 hisense-u8n-65|extra|hisense 65 inch miniled 4k smart tv 8 years os update 165hz	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch miniled pro 4k smart tv 8 years os update 165hz	accept	accept	match
 hisense-u8n-65|extra|hisense 65 inch mini led 4k smart 165hz 8 years os update ai	accept	accept	match
+acer-nitro-16-rtx4060|extra|acer nitro gaming monitor flat 27 inch qhd black	?	accept	match
+lg-ultragear-27gs95qe|extra|lg ultragear qhd flat gaming monitor 27 inch 240hz 1ms gtg adjustable stand hdmi 2 1 x2 black	?	accept	match
+samsung-odyssey-oled-g9-49|extra|samsung g9 oled smart gaming odyssey curved monitor 49 inch 240hz 0 03ms silver	?	accept	match
+samsung-odyssey-oled-g9-49|extra|samsung odyssey g9 g93d curved gaming monitor 49 inch dqhd oled silver	?	accept	match
 samsung-qn90d-75|extra|samsung 75 inch neo qled 4k ai 165hz glare free dolby atmos	?	accept	match
-samsung-s90d-55-oled|extra|samsung 55 inch 4k smart tv oled 120 hz	?	accept	match
 samsung-s90d-55-oled|extra|samsung 55 inch 4k smart tv oled 165 hz	?	accept	match
-samsung-q60d-55|extra|samsung 55 inch 4k smart neoqled 120 hz dlg support ai	reject	accept	match
+samsung-s90d-55-oled|extra|samsung 55 inch 4k smart tv oled 120 hz	?	accept	match
+samsung-q60d-55|extra|samsung 55 inch 4k smart neoqled 120 hz dlg support ai	reject	reject	panel
 samsung-frame-55|extra|samsung 55inch 4k smart tv frame wireless 144 hz	accept	accept	match
 iphone-17-pro-max-512|extra|apple iphone 17 pro max 5g 6 9 inch 512gb deep blue	accept	accept	match
 iphone-17-pro-max-256|extra|apple iphone 17 pro max 5g 6 9 inch 256gb deep blue	accept	accept	match
@@ -293,6 +335,8 @@ benq-gw2790-27|jarir|benq gw2790q 27 gaming monitor led 2k qhd quad hd 100 hz 5m
 canon-eos-r100-kit|jarir|canon eos r100 mirrorless camera 24 1 mp rf18 45mm wi fi bluetooth 4k uhd 3840 x 2160	accept	accept	match
 galaxy-tab-s10-plus-256|jarir|samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb moonstone grey octa core	accept	accept	match
 galaxy-tab-s10-plus-256|jarir|samsung galaxy tab s10 tablet wi fi 2024 ai 12 4 256 gb platinum silver octa core	accept	accept	match
+dji-osmo-action-5-pro|jarir|dji osmo action 5 pro action cam 4k 3840 x 2880p black	?	accept	match
+dji-osmo-pocket-3-combo|jarir|dji osmo pocket 3 action cam 4k 3840 x 2160p black	?	accept	match
 logitech-mx-keys-s|jarir|logitech mx keys s keyboard bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	accept	accept	match
 logitech-mx-keys-s|jarir|logitech mx keys s combo desktop keyboard and mouse bluetooth wireless 2 4 ghz rf for ipados 14 or later windows 10 or later android 8 or later chromeos graphite	reject	accept	match
 logitech-mx-mechanical|jarir|logitech g915 tkl clicky lightspeed rgb mechanical gaming keyboard bluetooth wireless 2 4 ghz rf for devices with windows macos carbon black	reject	accept	match
@@ -301,12 +345,16 @@ logitech-g915-tkl|jarir|logitech g915 tkl clicky lightspeed rgb mechanical gamin
 logitech-mx-master-3s|jarir|logitech mx master 3s mouse bluetooth optical darkfield 200 8000 dpi pale grey	accept	accept	match
 logitech-mx-master-4|jarir|logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi graphite	accept	accept	match
 logitech-mx-master-4|jarir|logitech mx master 4 mouse bluetooth wireless optical darkfield 200 8000 dpi pale grey	accept	accept	match
+logitech-mx-anywhere-3s|jarir|logitech mx anywhere 3s mouse bluetooth wireless laser technology darkfield 200 8000 dpi pale grey	?	accept	match
+logitech-mx-anywhere-3s|jarir|logitech mx anywhere 3s mouse bluetooth laser technology darkfield 200 8000 dpi graphite	?	accept	match
+corsair-m75-wireless|jarir|mad catz r a t dws gaming mouse wireless optical pixart paw 3335db 16000 dpi white	?	accept	match
+hp-z3700-wireless-mouse|jarir|mad catz r a t dws gaming mouse wireless optical pixart paw 3335db 16000 dpi white	?	accept	match
 macbook-pro-16-m4-pro|jarir|apple macbook pro retina xdr laptop apple intelligence 16 m4 pro 24 gb ram 512 gb ssd macos sequoia 20 core gpu	accept	accept	match
 wd-black-sn850x-2tb|jarir|wd sn850x nvme internal ssd solid state drive 2 tb black	accept	accept	match
 wd-black-sn770-1tb|jarir|wd black sn770m nvme internal ssd solid state drive 1 tb black	reject	accept	match
 sandisk-extreme-portable-2tb|jarir|sandisk extreme v2 portable ssd solid state drive 2 tb black	reject	accept	match
 sandisk-extreme-portable-2tb|jarir|sandisk extreme portable ssd solid state drive 2 tb white	accept	accept	match
-samsung-q60d-55|jarir|samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	accept	match
+samsung-q60d-55|jarir|samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	reject	panel
 samsung-q60d-55|jarir|haier 55 smart tv 4k qled 60 hz black h6f	reject	reject	brand-field
 ipad-air-11-m2-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
 ipad-11-a16-128|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
@@ -325,6 +373,67 @@ apple-magic-keyboard-ipad|noon|nueek arabic amp english magic keyboard for ipad 
 apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	accept	match
 apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	accept	match
 apple-magic-keyboard-ipad|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+macbook-pro-16-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-16-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-pro-16-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-pro-16-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-pro-16-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-14-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-14-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-pro-14-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-pro-14-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-pro-14-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-14-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-14-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-pro-14-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-pro-14-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-pro-14-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-15-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-15-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-air-15-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-air-15-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-air-15-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-13-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-13-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-air-13-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-air-13-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-air-13-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-13-m3|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-13-m3|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+macbook-air-13-m3|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
+macbook-air-13-m3|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
+macbook-air-13-m3|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-air-13-m2|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+macbook-air-13-m2|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	accept	match
+macbook-air-13-m2|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	accept	match
+macbook-air-13-m2|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	accept	match
+macbook-air-13-m2|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+ipad-pro-13-m4-1tb|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+ipad-pro-13-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+ipad-pro-11-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+ipad-air-13-m2-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+ipad-air-11-m2-128|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+ipad-10-9-64|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	?	accept	match
+logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+logitech-k380-multi|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+keychron-k8-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+keychron-k8-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+keychron-k8-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+apple-magic-keyboard-touchid|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c white arabic 2024 official stock white	?	accept	match
+apple-magic-keyboard-touchid|noon|apple magic keyboard with touch id amp numeric keypad for mac ar keys mxk83ab a black	?	accept	match
+apple-magic-keyboard-touchid|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c black arabic 2024 official stock black	?	accept	match
+apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c white arabic 2024 official stock white	reject	accept	match
+apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id amp numeric keypad for mac ar keys mxk83ab a black	reject	accept	match
+apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c black arabic 2024 official stock black	reject	accept	match
+apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	reject	accept	match
+apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+apple-magic-keyboard-numeric|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	accept	match
+apple-magic-keyboard-numeric|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+keychron-q1-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+keychron-q1-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
+keychron-q1-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+samsung-clear-standing-cover|noon|proelife keyboard cover skin for 2023 2021 magic keyboard with touch id and numeric keypad model a2520 u s enter protector 0 12 mm tpu protector 3 keys on the left of the space bar clear	?	accept	match
 attack-shark-x3|noon|attack shark x3 lightweight wireless gaming mouse with tri mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac	accept	accept	match
 attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with triple mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac purple	accept	accept	match
 attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with 2 4g usb c wired bluetooth tri mode up to 26 000 dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac black	accept	accept	match
@@ -393,11 +502,75 @@ galaxy-buds-fe|noon|samsung galaxy s25 fe dual sim jetblack 8gb 512gb 5g middle 
 galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	reject	accept	match
 galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	reject	accept	match
 galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	reject	accept	match
+galaxy-buds-fe|noon|habltech breathable silicone sport samsung galaxy watch 7 band 40mm 44mm watch strap watchband for galaxy watch fe 40 mm galaxy watch 6 5 4 band 40mm 44mm galaxy watch 6 classic 43mm 47mm fro women men	?	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium silver titanium silver	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium gray titanium gray	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm ksa version lte smartwatch 64gb storage durable titanium casing cushion design quick button al powered health monitoring titanium blue titanium blue	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium white titanium white	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium blue titanium blue	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm ksa version lte smartwatch 64gb storage durable titanium casing cushion design quick button al powered health monitoring titanium gray titanium gray	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm ksa version lte smartwatch 64gb storage durable titanium casing cushion design quick button al powered health monitoring titanium white titanium white	accept	accept	match
+galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm ksa version lte smartwatch 64gb storage durable titanium casing cushion design quick button al powered health monitoring titanium silver titanium silver	accept	accept	match
+galaxy-watch-ultra-47|noon|waldic samsung galaxy watch ultra band 47mm compatible for samsung galaxy watch ultra silicone sport strap with magnetic buckle replacement accessory women men fit for samsung galaxy watch ultra band green	reject	accept	match
+galaxy-watch-fe-40|noon|habltech breathable silicone sport samsung galaxy watch 7 band 40mm 44mm watch strap watchband for galaxy watch fe 40 mm galaxy watch 6 5 4 band 40mm 44mm galaxy watch 6 classic 43mm 47mm fro women men	?	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire 11348 02 20g pure amd radeon rx 9070 xt gaming oc graphics card with 16gb gddr6 amd rdna 4	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pure amd radeon rx 9070 xt 16gb gddr6 graphics card 3010 mhz boost clock 2460 mhz game clock 4096 stream processors 64 compute units rdna 4 architecture tri x cooling pcie 5 0 4k display support av1 encode decode amd fidelityfx freesync argb logo 317w power consumption 11348 02 20g	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire 113480120g nitro amd radeon rx 9070 xt gaming oc graphics card with 16gb gddr6 amd rdna 4	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pulse amd radeon rx 9070 xt 16gb gddr6 graphics card pcie 5 0 2970 mhz boost clock 64 compute units 64mb infinity cache 4k 8k resolution support tri x cooling av1 encode decode freesync hdmi 2 1 displayport 2 1 304w power consumption	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pulse amd radeon rx 9070 xt 16gb gddr6 graphics card pcie 5 0 2970 mhz boost clock 64 compute units 64mb infinity cache 4k 8k resolution support tri x cooling av1 encode decode freesync hdmi 2 1 displayport 2 1 304w power consumption 11348 03 20g	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pure amd radeon rx 9070 oc graphics card 16gb gddr6 256 bit memory 2700 mhz boost clock 20 gbps memory speed 3584 stream processors pci express 5 0 x16 white 11349 02 20g	reject	accept	match
+gpu-rx-9070-xt-16gb|noon|powercolor reaper amd radeon rx 9070 xt 16gb gddr6	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire 113480320g pulse amd radeon rx 9070 xt gaming graphics card with 16gb gddr6 amd rdna 4	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pulse amd radeon rx 9070 xt 16gb gddr6 graphics card pcie 5 0 tri x cooling hdmi 2 1 displayport 2 1 4k 8k 11348 03 20g	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|xfx amd radeon rx 9070 xt quicksilver white triple fan 16gb gddr6 pcie 5 0 graphics ca	accept	accept	match
+gpu-rx-9070-xt-16gb|noon|sapphire pulse amd radeon rx 9070 graphics card 16gb gddr6 256 bit memory 2520 mhz boost clock 20 gbps memory clock 3584 stream processors pci express 5 0 x16 11349 03 20g	reject	accept	match
+gpu-rx-9070-xt-16gb|noon|powercolor hellhound amd radeon rx 9070 xt 16gb gddr6 reva edition	accept	accept	match
+gpu-rx-7800-xt-16gb|noon|sapphire pulse amd radeon rx 7800 xt gaming 16gb gddr6 dual video card	?	accept	match
+ugreen-hdmi-21-cable|noon|sapphire pulse amd radeon rx 9070 xt 16gb gddr6 graphics card pcie 5 0 2970 mhz boost clock 64 compute units 64mb infinity cache 4k 8k resolution support tri x cooling av1 encode decode freesync hdmi 2 1 displayport 2 1 304w power consumption	?	accept	match
+ugreen-hdmi-21-cable|noon|sapphire pulse amd radeon rx 9070 xt 16gb gddr6 graphics card pcie 5 0 2970 mhz boost clock 64 compute units 64mb infinity cache 4k 8k resolution support tri x cooling av1 encode decode freesync hdmi 2 1 displayport 2 1 304w power consumption 11348 03 20g	?	accept	match
 hyperx-cloud-3-wired|noon|hyperx cloud iii wired gaming headset for pc ps5 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black 727a8aa	accept	accept	match
 hyperx-cloud-3-wired|noon|hyperx cloud iii wired gaming headset for pc ps5 ps4 xbox series angled 53mm drivers noise cancelling with led mic mute indicator 10hz 21khz frequency response black red 727a9aa	accept	accept	match
 hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headset for multi platform 2 4ghz bluetooth battery life up to 120 hours 2 4ghz 200 hours bluetooth 53mm angled drivers 10mm detachable mic white	accept	accept	match
 hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black a59yzaa	accept	accept	match
 hyperx-cloud-3-wireless-s|noon|hyperx cloud iii s wireless gaming headphones 53mm angled drivers memory foam padding premium leatherette surface electret condenser microphone polar pattern black red a59z0aa	accept	accept	match
+iphone-17-pro-max-512|noon|apple iphone 17 pro max 512 gb esim only cosmic orange 5g with facetime middle east version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only cosmic orange 5g with facetime middle east version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only silver 5g with facetime middle east version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only deep blue 5g with facetime middle east version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only silver 5g with facetime international version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256gb nano sim esim cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256 gb esim only deep blue 5g with facetime international version	?	accept	match
+iphone-17-pro-max-256|noon|apple iphone 17 pro max 256gb nano sim esim deep blue 5g with facetime international version	?	accept	match
+iphone-17-pro-512|noon|apple iphone 17 pro 512 gb esim only cosmic orange 5g with facetime middle east version	?	accept	match
+iphone-17-pro-512|noon|apple iphone 17 pro 512 gb esim only deep blue 5g with facetime middle east version	?	accept	match
+iphone-17-pro-512|noon|apple iphone 17 pro 512 gb esim only cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-512|noon|apple iphone 17 pro 512 gb esim only silver 5g with facetime middle east version	?	accept	match
+iphone-17-pro-512|noon|apple iphone 17 pro 512gb nano sim esim cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only cosmic orange 5g with facetime middle east version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only silver 5g with facetime middle east version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only deep blue 5g with facetime middle east version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256gb nano sim esim cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only cosmic orange 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256gb nano sim esim deep blue 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256gb nano sim esim silver 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only silver 5g with facetime international version	?	accept	match
+iphone-17-pro-256|noon|apple iphone 17 pro 256 gb esim only deep blue 5g with facetime international version	?	accept	match
+iphone-17-256|noon|apple iphone 17 256gb esim only sage 5g with facetime middle east version	?	accept	match
+iphone-17-256|noon|apple iphone 17 256gb esim only lavender 5g with facetime middle east version	?	accept	match
+iphone-17-256|noon|apple iphone 17 256gb esim only sage 5g with facetime international version	?	accept	match
+iphone-air-256|noon|apple iphone air 256gb esim only space black 5g with facetime middle east version	?	accept	match
+iphone-air-256|noon|apple iphone air 256gb esim only light gold 5g with facetime middle east version	?	accept	match
+iphone-16-pro-max-256|noon|apple iphone 16 pro max 256gb desert titanium 5g with facetime middle east version	?	accept	match
+iphone-16-pro-max-256|noon|apple iphone 16 pro max 256gb desert titanium 5g with facetime international version	?	accept	match
+iphone-16-pro-max-256|noon|apple iphone 16 pro max physical dual sim 256gb black titanium 5g with facetime	?	accept	match
+iphone-16-pro-max-256|noon|apple iphone 16 pro max 256gb white titanium 5g with facetime middle east version	?	accept	match
+iphone-16-pro-max-256|noon|apple iphone 16 pro max physical dual sim 256gb white titanium 5g without facetime	?	accept	match
+iphone-16-pro-256|noon|apple iphone 16 pro physical dual sim 256gb natural titanium 5g with facetime	accept	accept	match
+iphone-16-pro-256|noon|apple iphone 16 pro 256gb black titanium 5g with facetime international version	accept	accept	match
+iphone-16-pro-128|noon|apple iphone 16 pro 128gb desert titanium 5g with facetime middle east version	?	accept	match
+iphone-15-pro-256|noon|apple iphone 15 pro 256gb black titanium 5g with facetime middle east version	?	accept	match
+iphone-15-pro-256|noon|apple iphone 15 pro 256gb blue titanium 5g with facetime middle east version	?	accept	match
 razer-blackwidow-v4-pro|noon|razer blackwidow v4 pro rgb mechanical gaming keyboard razer green switches command dial 5 dedicated macros keys english us layout detachable type c cable black rz03 04680100 r3m1	accept	accept	match
 hp-omen-16-rtx4070|noon|hp omen 16 u1000nx gaming laptop with 16 inch 240hz display core i9 14900hx processor 32gb ram 1tb ssd 4gb nvidia geforce rtx 4070 graphics card windows 11 english arabic shadow black	accept	accept	match
 gpu-rtx-5070-12gb|noon|galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	accept	match
@@ -406,8 +579,8 @@ gpu-gigabyte-eagle-rtx-4070|noon|colorful dual geforce rtx 4070 white oc edition
 cpu-intel-i7-14700k|noon|ajyal core i7 14700k gaming pc rtx 5070 high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black build core i7 14700k gaming pc rtx 5070	reject	accept	match
 cpu-intel-i7-14700k|noon|galax beast core i7 14700k rtx 5070 gaming pc high end 8k video rendering intel core i7 14700k processor 20 cores amp 28 threads nvidia geforce rtx 5070 12gb graphics card 32gb ddr5 6000mhz ram 1tb nvme gen4 ssd 360mm liquid cooler 850w 80 plus gold power supply windows 11 pro wi fi ready black	reject	accept	match
 samsung-q60d-55|noon|samsung 55 inch qled 4k tv 4k upscaling secured by knox free contents by samsung tv plus operating system tizen 50hz model year 2025 qa55qef1auxsa titan gray	reject	accept	match
-samsung-q60d-55|noon|samsung 55 inch neo qled 4k tv 4k ai upscaling operating system tizen motion xcelerator technology with a 144hz refresh rate mini led ava pro secured by knox model year 2025 2 year warranty qa55qn1efauxsa black	reject	accept	match
-samsung-q60d-55|noon|samsung 55 inch neo qled 4k ai upscaling 120hz dlg slim design qa55qn1ehauxsa titan gray	reject	accept	match
+samsung-q60d-55|noon|samsung 55 inch neo qled 4k tv 4k ai upscaling operating system tizen motion xcelerator technology with a 144hz refresh rate mini led ava pro secured by knox model year 2025 2 year warranty qa55qn1efauxsa black	reject	reject	panel
+samsung-q60d-55|noon|samsung 55 inch neo qled 4k ai upscaling 120hz dlg slim design qa55qn1ehauxsa titan gray	reject	reject	panel
 sandisk-extreme-pro-microsd-512|noon|sandisk 512gb extreme pro sdxc card rescuepro deluxe up to 200mb s uhs i class 10 u3 v30 sdsdxxd 512g gn4in	reject	accept	match
 xiaomi-pad-7-pro-256|noon|2 in 1 xiaomi pad 7 pad 7 pro protection pack ultra clear shockproof case amp edge to edge screen protector 360 degree protection back cover amp screen protector for xiaomi pad 7 pad 7 pro	reject	accept	match
 xiaomi-pad-7-pro-256|noon|wtech xiaomi pad 7 pad 7 pro 2024 premium series curved edges tempered glass screen protector clear	reject	accept	match
