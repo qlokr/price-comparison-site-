@@ -97,13 +97,7 @@ function toOffer(product: Product, storeId: (typeof STORE_IDS)[number], hit: Cac
      */
     confidence:
       offer.confidence ??
-      scoreMatch(
-        product.name,
-        offer.name,
-        true,
-        product.baseModel,
-        trustsBrandField(offer.storeId) ? offer.brand : undefined,
-      ).confidence,
+      scoreMatch(product.name, offer.name, { baseModel: product.baseModel, statedBrand: trustsBrandField(offer.storeId) ? offer.brand : undefined }).confidence,
     /**
      * The age, carried from the entry this function already read.
      *

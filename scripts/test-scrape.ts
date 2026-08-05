@@ -917,12 +917,7 @@ check(
   );
   check(
     "...and it names the rule",
-    explainMatch(
-      "Canon EOS R6 Mark II Body",
-      "Canon EOS R6II Mirrorless Camera, 24.2 MP, with 24 - 105 mm Lens, Wi-Fi/Bluetooth, 4K/60fps",
-      true,
-      "eos",
-    ),
+    explainMatch("Canon EOS R6 Mark II Body", "Canon EOS R6II Mirrorless Camera, 24.2 MP, with 24 - 105 mm Lens, Wi-Fi/Bluetooth, 4K/60fps", { baseModel: "eos" }),
     "body-only: listing states a lens, query asked for the body",
   );
   // The Arabic half, written alongside rather than after: the catalogue spells
@@ -1227,11 +1222,7 @@ check(
    */
   check(
     "a resolution in the feature list is not a model number",
-    explainMatch(
-      "Apple MacBook Air 13\" M2 8GB 256GB",
-      "2022 MacBook Air laptop with M2 chip: 13.6-inch Liquid Retina display, 16GB RAM, 256GB SSD storage, 1080p FaceTime HD camera",
-      false,
-    ),
+    explainMatch("Apple MacBook Air 13\" M2 8GB 256GB", "2022 MacBook Air laptop with M2 chip: 13.6-inch Liquid Retina display, 16GB RAM, 256GB SSD storage, 1080p FaceTime HD camera", { requireCapacity: false }),
     null,
   );
   check(
@@ -1314,11 +1305,7 @@ check(
   );
   check(
     "a MacBook listing that also says Laptop still matches",
-    explainMatch(
-      "Apple MacBook Air 15\" M4 16GB 256GB",
-      "Apple MacBook Air Laptop, Apple Intelligence, 15.3\", M4, 16 GB RAM, 512 GB SSD",
-      false,
-    ),
+    explainMatch("Apple MacBook Air 15\" M4 16GB 256GB", "Apple MacBook Air Laptop, Apple Intelligence, 15.3\", M4, 16 GB RAM, 512 GB SSD", { requireCapacity: false }),
     null,
   );
 
@@ -1623,7 +1610,7 @@ check(
     "Solid State Drive for Type-c Smartphone,PS5,xBOX, Laptop,Macbook/Pro/Air and more";
   check(
     "the 827.99 SSD does not answer a PS5 Pro query",
-    explainMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, false, "playstation"),
+    explainMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, { requireCapacity: false, baseModel: "playstation" }),
     'base-model: listing does not name "playstation"',
   );
   check(
@@ -1679,22 +1666,17 @@ check(
    */
   check(
     "the real PS5 Pro on Jarir is accepted",
-    explainMatch(
-      "Sony PlayStation 5 Pro 2TB",
-      "Sony PlayStation 5 Pro (DIG) 8-core Zen 2, 2 TB, 16 GB GDDR6, White",
-      false,
-      "playstation",
-    ),
+    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro (DIG) 8-core Zen 2, 2 TB, 16 GB GDDR6, White", { requireCapacity: false, baseModel: "playstation" }),
     null,
   );
   check(
     "AR: the Arabic PS5 Pro is accepted",
-    explainMatch("Sony PlayStation 5 Pro 2TB", "جهاز بلايستيشن 5 برو 2 تيرابايت من سوني", false, "playstation"),
+    explainMatch("Sony PlayStation 5 Pro 2TB", "جهاز بلايستيشن 5 برو 2 تيرابايت من سوني", { requireCapacity: false, baseModel: "playstation" }),
     null,
   );
   check(
     "an 8-core count is not HyperX's Core variant",
-    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro 8-core Zen 2, 2 TB", false),
+    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro 8-core Zen 2, 2 TB", { requireCapacity: false }),
     null,
   );
   check(
@@ -1705,7 +1687,7 @@ check(
   // Edition words reject only in the absent direction now.
   check(
     "an edition word the query never asked for is not a conflict",
-    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro (DIG) 2 TB", false),
+    explainMatch("Sony PlayStation 5 Pro 2TB", "Sony PlayStation 5 Pro (DIG) 2 TB", { requireCapacity: false }),
     null,
   );
   check(
@@ -1731,7 +1713,7 @@ check(
   // A sub-brand names the product, so it must never ride the brand free pass.
   check(
     "playstation is not auto-satisfied as a brand",
-    scoreMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, false).missing.includes("playstation"),
+    scoreMatch("Sony PlayStation 5 Pro 2TB", ps5SsdRow, { requireCapacity: false }).missing.includes("playstation"),
     true,
   );
   // Group F: a Latin term goes out verbatim, `+` and all.
@@ -1911,7 +1893,7 @@ check(
   ];
   const bodyRejects = wearables.filter((product) =>
     bodies.some((body) =>
-      explainMatch(product.name, `${product.name} Smartwatch ${body}`, true, product.baseModel)?.startsWith(
+      explainMatch(product.name, `${product.name} Smartwatch ${body}`, { baseModel: product.baseModel })?.startsWith(
         "accessory-word",
       ),
     ),
@@ -1932,7 +1914,7 @@ check(
   ];
   const accessoryLeaks = wearables.flatMap((product) =>
     accessoryRows
-      .filter((row) => explainMatch(product.name, row, true, product.baseModel) === null)
+      .filter((row) => explainMatch(product.name, row, { baseModel: product.baseModel }) === null)
       .map((row) => `${product.id}: ${row}`),
   );
   check(
@@ -1991,7 +1973,7 @@ check(
   );
   check(
     "watts spaced off a number is a unit, not a model letter",
-    explainMatch("Dyson V15 Detect Absolute Vacuum", "dyson V15 Detect Absolute Cordless Vacuum 0.77 L 660 W V15 Yellow/Iron/Nickel", true, "detect"),
+    explainMatch("Dyson V15 Detect Absolute Vacuum", "dyson V15 Detect Absolute Cordless Vacuum 0.77 L 660 W V15 Yellow/Iron/Nickel", { baseModel: "detect" }),
     null,
   );
   check(
@@ -2270,20 +2252,20 @@ check(
   );
   check(
     "MacBook query returns no iPad (relaxed pass)",
-    explainMatch('Apple MacBook Air 13" M3 8GB 256GB', "Apple iPad Air 13-inch with M3 chip", false) !== null,
+    explainMatch('Apple MacBook Air 13" M3 8GB 256GB', "Apple iPad Air 13-inch with M3 chip", { requireCapacity: false }) !== null,
     true,
   );
   check(
     "...and the rejection names the line, not the capacity",
     /^product-line/.test(
-      explainMatch('Apple MacBook Air 13" M3 8GB 256GB', "Apple iPad Air 13-inch with M3 chip", false) ?? "",
+      explainMatch('Apple MacBook Air 13" M3 8GB 256GB', "Apple iPad Air 13-inch with M3 chip", { requireCapacity: false }) ?? "",
     ),
     true,
   );
   check(
     "the reverse also holds: an iPad query returns no MacBook",
     /^product-line/.test(
-      explainMatch("Apple iPad Air 13 M3 256GB", "Apple MacBook Air 13-inch M3 256GB", false) ?? "",
+      explainMatch("Apple iPad Air 13 M3 256GB", "Apple MacBook Air 13-inch M3 256GB", { requireCapacity: false }) ?? "",
     ),
     true,
   );
@@ -2803,22 +2785,17 @@ const a36Row =
   "Galaxy A36 5G, Android Smartphone, 128GB Storage, 8GB RAM, Awesome Lime, 6x OS Upgrades, Large Display, Octa-Core Processor (KSA Version)";
 check(
   "a phone's Processor does not answer a CPU query",
-  scoreMatch("Intel Core i5-14600K Processor", a36Row, true, "processor").reject !== null,
+  scoreMatch("Intel Core i5-14600K Processor", a36Row, { baseModel: "processor" }).reject !== null,
   true,
 );
 check(
   "…and the 5 of 5G no longer satisfies the 5 of i5",
-  scoreMatch("Intel Core i5-14600K Processor", a36Row, true, "processor").missing.includes("5"),
+  scoreMatch("Intel Core i5-14600K Processor", a36Row, { baseModel: "processor" }).missing.includes("5"),
   true,
 );
 check(
   "the CPU still answers its own listing",
-  scoreMatch(
-    "Intel Core i5-14600K Processor",
-    "Intel Core i5-14600K Desktop Processor 14 cores (6 P-cores + 8 E-cores) LGA1700",
-    true,
-    "processor",
-  ).reject,
+  scoreMatch("Intel Core i5-14600K Processor", "Intel Core i5-14600K Desktop Processor 14 cores (6 P-cores + 8 E-cores) LGA1700", { baseModel: "processor" }).reject,
   null,
 );
 /**
@@ -2829,7 +2806,7 @@ check(
  */
 check(
   "a name that is only brand + category noun still matches",
-  scoreMatch("Sony WH-1000XM5 Wireless Headphones", "سوني WH-1000XM5 سماعه لاسلكيه", true).reject,
+  scoreMatch("Sony WH-1000XM5 Wireless Headphones", "سوني WH-1000XM5 سماعه لاسلكيه").reject,
   null,
 );
 
@@ -3081,7 +3058,7 @@ for (const [query, listing, want] of [
 ] as const) {
   check(
     `confidence ${want}: "${listing.slice(0, 40)}"`,
-    scoreMatch(query, listing, true).confidence,
+    scoreMatch(query, listing).confidence,
     want,
   );
 }
@@ -3135,7 +3112,7 @@ const HISENSE_ON_AMAZON =
   "55 inch QLED 4K Smart TV 55E7Q,HSR 120Hz Quantum Dot Colour,Dolby Vision.Atmos,Game Mode Plus";
 check(
   "the field rejects a Hisense answering a Samsung query",
-  explainMatch('Samsung 55" QLED 4K Q60D', HISENSE_ON_AMAZON, true, undefined, "Hisense")?.split(":")[0],
+  explainMatch('Samsung 55" QLED 4K Q60D', HISENSE_ON_AMAZON, { statedBrand: "Hisense" })?.split(":")[0],
   "brand-field",
 );
 check(
@@ -3145,7 +3122,7 @@ check(
 );
 check(
   "an agreeing field does not reject",
-  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Samsung"),
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: "Samsung" }),
   null,
 );
 /**
@@ -3156,29 +3133,23 @@ check(
  */
 check(
   "no field at all stays silent",
-  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, undefined),
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot"),
   null,
 );
 check(
   "an empty field stays silent",
-  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, ""),
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: "" }),
   null,
 );
 check(
   "a brand the catalogue has never seen states nothing",
-  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Zosvoses"),
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: "Zosvoses" }),
   null,
 );
 /** A sub-brand is its parent — the `BRAND_PARENTS` rule, through the field. */
 check(
   "PlayStation in the field is Sony, not a conflict",
-  explainMatch(
-    "Sony PlayStation 5 DualSense Controller",
-    "Playstation 5 Dualsense Wireless Controller, White",
-    true,
-    undefined,
-    "PlayStation",
-  ),
+  explainMatch("Sony PlayStation 5 DualSense Controller", "Playstation 5 Dualsense Wireless Controller, White", { statedBrand: "PlayStation" }),
   null,
 );
 /**
@@ -3188,12 +3159,12 @@ check(
  */
 check(
   "an Arabic field value agrees with an Arabic query",
-  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "سامسونج"),
+  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", { statedBrand: "سامسونج" }),
   null,
 );
 check(
   "an Arabic field value conflicts with an Arabic query",
-  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, true, undefined, "ابل")?.split(":")[0],
+  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, { statedBrand: "ابل" })?.split(":")[0],
   "brand-field",
 );
 /**
@@ -3205,13 +3176,13 @@ check(
  */
 check(
   "a brand with no Arabic form is silent in Arabic",
-  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, true, undefined, "هايسنس"),
+  explainMatch("سامسونج 55 QLED 4K Q60D", HISENSE_ON_AMAZON, { statedBrand: "هايسنس" }),
   null,
 );
 /** …and across languages, because the store and the query need not agree. */
 check(
   "an English field value agrees with an Arabic query",
-  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "Samsung"),
+  explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", { statedBrand: "Samsung" }),
   null,
 );
 
@@ -3427,12 +3398,12 @@ for (const [store, labels] of Object.entries(HOUSE_LABELS)) {
   for (const label of labels ?? []) {
     check(
       `${store}'s "${label}" does not reject a genuine row`,
-      explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, label),
+      explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: label }),
       null,
     );
     check(
       `${store}'s "${label}" does not confirm a brand either`,
-      scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, label)
+      scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: label })
         .unstated.includes("brand"),
       true,
     );
@@ -3446,12 +3417,12 @@ for (const [store, labels] of Object.entries(HOUSE_LABELS)) {
  */
 check(
   "amazon's own name is a real manufacturer here, not a house label",
-  explainMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", true, undefined, "Amazon"),
+  explainMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", { statedBrand: "Amazon" }),
   null,
 );
 check(
   "…and it still confirms the brand",
-  scoreMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", true, undefined, "Amazon")
+  scoreMatch("Amazon Echo Show 8", "Echo Show 8 (2nd Gen) Smart Display with Alexa", { statedBrand: "Amazon" })
     .unstated.includes("brand"),
   false,
 );
@@ -3493,7 +3464,7 @@ check(
  */
 check(
   "an agreeing field confirms brand on a title that names none",
-  scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", true, undefined, "Samsung")
+  scoreMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, Quantum Dot", { statedBrand: "Samsung" })
     .unstated.includes("brand"),
   false,
 );

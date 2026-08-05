@@ -115,13 +115,7 @@ for (const c of captures) {
       if (!Number.isFinite(price) || price <= 0) continue;
       // Only rows the matcher otherwise accepts: a floor rejection on a row that
       // some other rule would reject anyway costs nothing and would inflate this.
-      const match = scoreMatch(
-        product.name,
-        row.name,
-        true,
-        product.baseModel,
-        trustsBrandField(c.storeId) ? row.brand : undefined,
-      );
+      const match = scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: trustsBrandField(c.storeId) ? row.brand : undefined });
       if (match.reject) continue;
       considered += 1;
       // The app judges the floor against the store's own was-price where there
@@ -187,13 +181,7 @@ for (const c of captures) {
       const was = typeof row.wasPrice === "number" ? row.wasPrice : Number(row.wasPrice);
       if (!Number.isFinite(price) || !Number.isFinite(was) || was <= price) continue;
       if (
-        scoreMatch(
-          product.name,
-          row.name,
-          true,
-          product.baseModel,
-          trustsBrandField(c.storeId) ? row.brand : undefined,
-        ).reject
+        scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: trustsBrandField(c.storeId) ? row.brand : undefined }).reject
       )
         continue;
       // One row can match several products; its discount is still one fact.

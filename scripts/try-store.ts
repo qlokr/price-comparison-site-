@@ -42,12 +42,12 @@ import { looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, sco
  * diagnostic" failure that has cost this project four investigations.
  */
 function printVerdict(query: string, name: string, statedBrand?: string): void {
-  const exact = scoreMatch(query, name, true, catalogueBaseModel, statedBrand);
+  const exact = scoreMatch(query, name, { baseModel: catalogueBaseModel, statedBrand: statedBrand });
   if (!exact.reject) {
     console.log(`     accept: score ${exact.score.toFixed(2)} (exact configuration)`);
     return;
   }
-  const relaxed = scoreMatch(query, name, false, catalogueBaseModel, statedBrand);
+  const relaxed = scoreMatch(query, name, { requireCapacity: false, baseModel: catalogueBaseModel, statedBrand: statedBrand });
   if (!relaxed.reject) {
     console.log(`     accept: score ${relaxed.score.toFixed(2)} (different configuration)`);
     return;

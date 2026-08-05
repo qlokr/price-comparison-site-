@@ -230,9 +230,9 @@ if (process.argv.includes("--impact")) {
         if (seen.has(key)) continue;
         seen.add(key);
         const stated = trustsBrandField(store) ? row.brand : undefined;
-        const withField = scoreMatch(product.name, row.name, true, product.baseModel, stated);
+        const withField = scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: stated });
         if (withField.reject) continue;
-        const without = scoreMatch(product.name, row.name, true, product.baseModel);
+        const without = scoreMatch(product.name, row.name, { baseModel: product.baseModel });
         tally[store] ??= {};
         const move =
           without.reject

@@ -114,13 +114,7 @@ for (const file of readdirSync("tmp/captures").sort()) {
     // Passes the store's brand field, gated as `explainSelection` gates it.
     accepted: rows.filter(
       (r) =>
-        !scoreMatch(
-          product.name,
-          r.name,
-          true,
-          product.baseModel,
-          trustsBrandField(store) ? r.brand : undefined,
-        ).reject,
+        !scoreMatch(product.name, r.name, { baseModel: product.baseModel, statedBrand: trustsBrandField(store) ? r.brand : undefined }).reject,
     ).length,
     brandHits: rows.filter((r) => {
       const t = new Set(tokenizeForMatch(r.name));

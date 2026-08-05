@@ -78,7 +78,7 @@ function snapshot(): Row[] {
   ) => {
     // The required token is part of the verdict, so the corpus must pass it or
     // it would snapshot a matcher the app never runs.
-    const result = scoreMatch(query, listing, true, baseModel);
+    const result = scoreMatch(query, listing, { baseModel: baseModel });
     rows.push({
       key,
       expect,

@@ -69,12 +69,7 @@ for (const [index, hit] of hits.entries()) {
    * re-matching it as relaxed would report a cell the pipeline cannot create.
    */
   const relaxable = capacityPasses(product.category).includes(false);
-  const result = scoreMatch(
-    query,
-    offer.name,
-    relaxable ? offer.exactVariant !== false : true,
-    product.baseModel,
-  );
+  const result = scoreMatch(query, offer.name, { requireCapacity: relaxable ? offer.exactVariant !== false : true, baseModel: product.baseModel });
   const verdict = truth.get(`${product.id}|${storeId}`) ?? "right";
   const bucket = (result.reject ? "held" : "shown") + verdict[0].toUpperCase() + verdict.slice(1);
   tally[bucket as keyof typeof tally] += 1;

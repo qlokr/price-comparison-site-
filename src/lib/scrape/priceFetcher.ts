@@ -513,7 +513,7 @@ export function isPlausibleMatch(
    */
   baseModel?: string,
 ): boolean {
-  return explainMatch(queryText, candidateName, requireCapacity, baseModel) === null;
+  return explainMatch(queryText, candidateName, { requireCapacity: requireCapacity, baseModel: baseModel }) === null;
 }
 
 /**
@@ -742,18 +742,58 @@ export interface MatchResult {
  *    matter of degree, and treating it as pass/fail is what made a missing
  *    "WiFi" indistinguishable from a missing "Pro".
  */
+/**
+ * Everything about a candidate beyond the two strings, **named**.
+ *
+ * This was three trailing positional parameters, and the compiler could not
+ * tell you when a caller got them wrong. Both of these passed `tsc --strict`
+ * with exit 0:
+ *
+ * ```ts
+ * scoreMatch("q", "n", { baseModel: "basemodel" });             // no brand — a guard silently dropped
+ * scoreMatch("q", "n", { baseModel: "Samsung", statedBrand: "basemodel" });  // transposed — a plausible wrong answer
+ * ```
+ *
+ * `baseModel` and `statedBrand` are adjacent and both `string | undefined`, so
+ * transposing them was invisible to every check this project owns and produced
+ * a *plausible* result rather than an error — the worst shape a bug can have
+ * here. Eight diagnostics drifted on the first of those two mistakes and four
+ * of them misdirected an investigation; vigilance was the mitigation twice and
+ * failed twice.
+ *
+ * Named fields make both impossible: a transposition is a type error, and an
+ * omission is visible at the call site as a missing key rather than as an
+ * absent fifth argument nobody counts. `requireCapacity` moves here for the
+ * same reason — a bare `true` at a call site says nothing about what it means.
+ *
+ * The two strings stay positional because they are required and their roles
+ * are not interchangeable in practice: a title passed as a query fails loudly
+ * and immediately, which is the one mistake here that cannot hide.
+ *
+ * **Prefer passing the whole row where you can.** `explainSelection` takes a
+ * `RawCandidate` and derives all of this itself, which is why the five tools
+ * calling it needed no change when the brand field was added. This interface
+ * is for the callers that genuinely have only the pieces.
+ */
+export interface MatchOptions {
+  /** False on the relaxed second pass, which offers a different configuration. */
+  requireCapacity?: boolean;
+  /** `Product.baseModel` — the one token that must appear in the title. */
+  baseModel?: string;
+  /**
+   * The store's own brand field for this row. Passed only for stores whose
+   * field was measured as authoritative — see `explainSelection`.
+   */
+  statedBrand?: string;
+}
+
 export function scoreMatch(
   queryText: string,
   candidateName: string,
-  requireCapacity = true,
-  baseModel?: string,
-  /**
-   * The store's own brand field for this row. Optional, and passed only for
-   * stores whose field was measured as authoritative — see `explainSelection`.
-   */
-  statedBrand?: string,
+  options: MatchOptions = {},
 ): MatchResult {
-  const reject = explainMatch(queryText, candidateName, requireCapacity, baseModel, statedBrand);
+  const { requireCapacity = true, baseModel, statedBrand } = options;
+  const reject = explainMatch(queryText, candidateName, options);
   if (reject) return { reject, score: 0, missing: [], confidence: "low", unstated: [] };
 
   const { covered, required, missing, discriminating } = coverage(queryText, candidateName);
@@ -834,11 +874,9 @@ export function scoreMatch(
 export function explainMatch(
   queryText: string,
   candidateName: string,
-  requireCapacity = true,
-  baseModel?: string,
-  /** The store's own brand field for this row, where it publishes one. */
-  statedBrand?: string,
+  options: MatchOptions = {},
 ): string | null {
+  const { requireCapacity = true, baseModel, statedBrand } = options;
   const candidate = normalize(candidateName);
   if (!candidate) return "empty name";
 
@@ -2480,13 +2518,7 @@ export function explainSelection(
       verdict: { name: row.name, price, reject, score, inStock: row.inStock ?? true },
     });
 
-    const match = scoreMatch(
-      query,
-      row.name,
-      requireCapacity,
-      baseModel,
-      trustsBrandField(config.storeId) ? row.brand : undefined,
-    );
+    const match = scoreMatch(query, row.name, { requireCapacity: requireCapacity, baseModel: baseModel, statedBrand: trustsBrandField(config.storeId) ? row.brand : undefined });
     if (match.reject) return held(match.reject, null, match.score);
 
     const price = typeof row.price === "number" ? row.price : parsePrice(row.price);
@@ -2720,13 +2752,7 @@ function withConfidence(offer: ScrapedOffer, query: string): ScrapedOffer {
   const baseModel = catalogueProduct(query)?.baseModel;
   return {
     ...offer,
-    confidence: scoreMatch(
-      query,
-      offer.name,
-      offer.exactVariant !== false,
-      baseModel,
-      trustsBrandField(offer.storeId) ? offer.brand : undefined,
-    ).confidence,
+    confidence: scoreMatch(query, offer.name, { requireCapacity: offer.exactVariant !== false, baseModel: baseModel, statedBrand: trustsBrandField(offer.storeId) ? offer.brand : undefined }).confidence,
   };
 }
 

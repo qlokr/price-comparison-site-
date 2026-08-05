@@ -34,7 +34,7 @@ const STORE_SUFFIX = "Midnight Black";
 let selfOk = 0;
 const selfFailures: string[] = [];
 for (const product of PRODUCTS) {
-  const r = scoreMatch(product.name, `${product.name} ${STORE_SUFFIX}`, true, product.baseModel);
+  const r = scoreMatch(product.name, `${product.name} ${STORE_SUFFIX}`, { baseModel: product.baseModel });
   if (r.reject) selfFailures.push(`${product.id} (${r.reject.split(":")[0]})`);
   else selfOk += 1;
 }
@@ -61,11 +61,11 @@ let corpusCases = 0;
 let corpusWrong = 0;
 for (const product of PRODUCTS) {
   corpusCases += 1;
-  if (scoreMatch(product.name, `${product.name} ${STORE_SUFFIX}`, true, product.baseModel).reject) corpusWrong += 1;
+  if (scoreMatch(product.name, `${product.name} ${STORE_SUFFIX}`, { baseModel: product.baseModel }).reject) corpusWrong += 1;
   const peer = sibling(product);
   if (!peer) continue;
   corpusCases += 1;
-  if (!scoreMatch(product.name, peer.name, true, product.baseModel).reject) corpusWrong += 1;
+  if (!scoreMatch(product.name, peer.name, { baseModel: product.baseModel }).reject) corpusWrong += 1;
 }
 
 // --- real captured rows -----------------------------------------------------
@@ -192,7 +192,7 @@ for (const file of files) {
       // diagnostic — this one read titles only, and reported no change at all
       // on a commit the real-corpus gate scored at 31 fewer wrong rows.
       const stated = trustsBrandField(storeId) ? row.brand : undefined;
-      if (scoreMatch(product.name, row.name, true, product.baseModel, stated).reject) continue;
+      if (scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: stated }).reject) continue;
 
       realAccepted += 1;
       stat.accepted += 1;

@@ -1250,27 +1250,38 @@ Two structural lessons, and the second is the one worth carrying:
   to be kept in sync by hand, and four of them were not. **Pass the row, not
   its fields.**
 
-  **The reason is that the compiler cannot help you here, and that is not a
-  style opinion — it is verified.** `scoreMatch(queryText, candidateName,
-  requireCapacity, baseModel, statedBrand)` ends in a run of optional
-  parameters, so the call that silently drops a guard is *type-legal*:
+  **The compiler used to be unable to help, and that was not a style opinion —
+  it was verified.** `scoreMatch(queryText, candidateName, requireCapacity,
+  baseModel, statedBrand)` ended in a run of optional parameters, so the call
+  that silently dropped a guard was *type-legal*:
 
   ```ts
-  scoreMatch("q", "n", true, "basemodel");             // no brand — compiles
-  scoreMatch("q", "n", true, "Samsung", "basemodel");  // swapped  — compiles
+  scoreMatch("q", "n", true, "basemodel");             // no brand — compiled
+  scoreMatch("q", "n", true, "Samsung", "basemodel");  // swapped  — compiled
   ```
 
-  Both pass `tsc --strict` with exit 0. The second is the worse one and the
+  Both passed `tsc --strict` with exit 0. The second is the worse one and the
   less obvious: `baseModel` and `statedBrand` are adjacent and both
-  `string | undefined`, so transposing them is invisible to every check this
-  project owns and produces a plausible-looking wrong answer rather than an
+  `string | undefined`, so transposing them was invisible to every check this
+  project owns and produced a plausible-looking wrong answer rather than an
   error. That is the same shape as the two argument-order bugs `scripts/` was
   carrying while nothing typechecked it.
 
-  A row parameter has none of these properties: there is one argument, it is a
-  named object, and a field the callee starts reading is a field the caller was
-  already passing. **When a new signal enters the matcher, the question "which
-  call sites need updating" should have the answer "none".**
+  **The trailing parameters are now one named `MatchOptions` object, so both
+  lines above are compile errors** (`Expected 2-3 arguments, but got 4`).
+  Vigilance was the mitigation twice and failed twice; this is the structural
+  version. `requireCapacity` moved in for the same reason — a bare `true` at a
+  call site said nothing about what it meant — and because it defaults to
+  `true`, the 65 rewritten call sites mostly got shorter. The two strings stay
+  positional: they are required, and a title passed as a query fails loudly and
+  immediately, which is the one mistake here that cannot hide.
+
+  A row parameter is still better than either, and for a reason the options
+  object does not reach: there is one argument, and a field the callee *starts*
+  reading is a field the caller was already passing. **When a new signal enters
+  the matcher, the question "which call sites need updating" should have the
+  answer "none".** `MatchOptions` makes a wrong call impossible; passing the row
+  makes the call site not need changing at all.
 - **The cache-reading tools could not be fixed in the tools.** They re-score a
   cached offer's `name`, and the cache did not store the brand — so they were
   structurally incapable of reproducing the verdict production reached, and no

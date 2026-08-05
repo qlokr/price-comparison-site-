@@ -93,13 +93,7 @@ for (const page of pages) {
       // The brand field, gated exactly as `explainSelection` gates it. A
       // diagnostic that hands the matcher less than production does measures
       // the diagnostic.
-      const result = scoreMatch(
-        product.name,
-        title,
-        true,
-        product.baseModel,
-        trustsBrandField(page.store) ? row.brand : undefined,
-      );
+      const result = scoreMatch(product.name, title, { baseModel: product.baseModel, statedBrand: trustsBrandField(page.store) ? row.brand : undefined });
       const expected = truth.get(`${product.id}|${page.store}|${normalize(title)}`);
       if (result.reject) {
         const rule = result.reject.split(":")[0];

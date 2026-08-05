@@ -170,7 +170,7 @@ for (const name of files) {
     for (const product of PRODUCTS) {
       // Gated as `explainSelection` gates it — see `trustsBrandField`.
       const stated = trustsBrandField(storeId) ? row.brand : undefined;
-      if (scoreMatch(product.name, row.name, true, product.baseModel, stated).reject) continue;
+      if (scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: stated }).reject) continue;
       pairs.push({
         store: storeId,
         query: product.name,

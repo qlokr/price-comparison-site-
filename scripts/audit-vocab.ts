@@ -310,7 +310,7 @@ const ALL_RULES = [
  */
 const STORE_SUFFIX = "Midnight Black";
 const verdict = (query: string, listing: string, baseModel?: string, statedBrand?: string) =>
-  scoreMatch(query, listing, true, baseModel, statedBrand).reject?.split(":")[0] ?? "match";
+  scoreMatch(query, listing, { baseModel: baseModel, statedBrand: statedBrand }).reject?.split(":")[0] ?? "match";
 
 let corpusCases = 0;
 for (const product of PRODUCTS) {

@@ -19,7 +19,7 @@ for(const [i,hit] of hits.entries()){
   const {storeId,query}=pairs[i]!; const p=byName.get(query); const o=hit.entry.offer;
   if(!p)continue;
   const relax=capacityPasses(p.category).includes(false);
-  const r=scoreMatch(query,o.name,relax?o.exactVariant!==false:true,p.baseModel);
+  const r=scoreMatch(query, o.name, { requireCapacity: relax?o.exactVariant!==false:true, baseModel: p.baseModel });
   const verdict=truth.get(`${p.id}|${storeId}`)??"right";
   const level=r.reject?"rejected":r.confidence;
   const k=level+"|"+verdict; tally[k]=(tally[k]??0)+1;

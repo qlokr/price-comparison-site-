@@ -55,12 +55,7 @@ for (const row of rows) {
   if (!product) continue;
   const verdict = truth.get(`${row.productId}|${row.store}`) ?? "right";
   const relaxable = capacityPasses(product.category).includes(false);
-  const result = scoreMatch(
-    product.name,
-    row.title,
-    relaxable ? verdict !== "variant" : true,
-    product.baseModel,
-  );
+  const result = scoreMatch(product.name, row.title, { requireCapacity: relaxable ? verdict !== "variant" : true, baseModel: product.baseModel });
 
   const tally = perStore.get(row.store) ?? blank();
   tally.cells += 1;

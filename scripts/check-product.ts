@@ -55,12 +55,7 @@ const warn = (pid: string, check: string, detail: string) =>
 // ---------------------------------------------------------------------------
 
 function checkSelfMatch(product: Product): void {
-  const result = scoreMatch(
-    product.name,
-    `${product.name} ${STORE_SUFFIX}`,
-    true,
-    product.baseModel,
-  );
+  const result = scoreMatch(product.name, `${product.name} ${STORE_SUFFIX}`, { baseModel: product.baseModel });
   if (result.reject) {
     fail(product.id, "self-match", `own name rejected — ${result.reject}`);
   }
@@ -80,7 +75,7 @@ function checkSelfMatch(product: Product): void {
  * Arabic spelling certainly cannot join it to a store's.
  */
 function checkArabicParity(product: Product): void {
-  const result = scoreMatch(product.name, product.nameAr, true, product.baseModel);
+  const result = scoreMatch(product.name, product.nameAr, { baseModel: product.baseModel });
   if (result.reject) {
     fail(product.id, "arabic-parity", `nameAr «${product.nameAr}» rejected — ${result.reject}`);
   }
@@ -109,7 +104,7 @@ function checkSiblings(product: Product, verbose: boolean): void {
       ["takes", product.name, peer.name, product.baseModel],
       ["taken-by", peer.name, product.name, peer.baseModel],
     ] as const) {
-      const result = scoreMatch(query, listing, true, baseModel);
+      const result = scoreMatch(query, listing, { baseModel: baseModel });
       if (!result.reject) {
         fail(
           product.id,
@@ -253,7 +248,7 @@ function checkUnderSpecific(product: Product): void {
 
   const verdicts = fits.map((fit) => ({
     fit,
-    reject: scoreMatch(product.name, `${product.name} ${fit}`, true, product.baseModel).reject,
+    reject: scoreMatch(product.name, `${product.name} ${fit}`, { baseModel: product.baseModel }).reject,
   }));
   if (verdicts.some((v) => !v.reject)) return;
 

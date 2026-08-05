@@ -222,13 +222,7 @@ function snapshot(): { rows: Row[]; titles: number; pages: number } {
         // The exact-capacity pass, the one the render path runs first — and
         // gated on store trust exactly as `explainSelection` gates it, so the
         // corpus measures what the render path actually does.
-        const result = scoreMatch(
-          product.name,
-          row.name,
-          true,
-          product.baseModel,
-          trustsBrandField(storeId) ? row.brand : undefined,
-        );
+        const result = scoreMatch(product.name, row.name, { baseModel: product.baseModel, statedBrand: trustsBrandField(storeId) ? row.brand : undefined });
         detail.set(`${product.id}|${storeId}|${key}`, {
           product: product.name,
           title: row.name.replace(/\s+/g, " ").trim(),
