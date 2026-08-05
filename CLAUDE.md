@@ -1362,6 +1362,37 @@ real one-line fix and it still leaves `Colorful`, which cannot be added to
 `BRAND_TOKENS` — `Colorful Quantum Crystal` appears inside TCL's own titles,
 the Cooler Master shape exactly.
 
+**Do not measure this a third time.** See the closed list below.
+
+### Measured twice, same answer — the closed list
+
+Two levers have now been measured from two independent kinds of evidence and
+returned the same verdict both times. They are recorded here **as closed**,
+because the failure mode this section exists to prevent is a future session
+noticing an obvious-looking gap, re-deriving the same measurement, and
+spending a day arriving where the last two did.
+
+Re-open one only with **new evidence** — a capture set that did not exist when
+it was measured, or a defect it would have caught. Not with a new argument;
+both already survived a good argument.
+
+| lever | measured | result, both times | why it stays closed |
+| --- | --- | --- | --- |
+| **strict closed-world brand** — *"the listing leads with a word the catalogue has never used, and the query's own brand is known and absent"* | from a leading title token, then again from the store's brand **field** | **15 wrong removed, 2 correct lost** (`Colorful Dual GeForce RTX 4070`, a genuine board partner; a `Video Doorbell + Echo Show 8` bundle whose field is `Ring`) | coverage may fall only when *every* lost cell is classified wrong. Two correct cells makes it an ordinary trade-off, and the argument for it has not changed |
+| **screen size fused into the model code** — read `QA55…`, `55E7Q`, `T55QL2024` as an `inch` slot | against the wrong TV rows, then again beside the leading-size fix | reaches **the same single row** the one-character `numberSlots` fix reaches, and **adds a false reading**: it takes the `60` out of `Q60D` as a size, so the listing "says 60/75 inches" | strictly dominated. It buys nothing the cheap fix does not, and invents a size where the title states a model |
+
+The fused-size lever is the sharper lesson of the two, because it *looks* like
+the more thorough fix. It is the same shape as `BRAND_EXCLUSIVE_TOKENS` reading
+`QLED` as evidence of Samsung: a pattern inferred from where digits sit,
+applied to a field that already states the answer somewhere else. **A guessed
+pattern is worse than a missing one** — the missing one is an empty cell and
+the guess is a wrong number.
+
+Note what is *not* on this list. The **leading-size slot** (`numberSlots` from
+index 0) and the **panel line** both shipped, and both were measured once and
+found clean — 1 wrong / 0 correct and 8 wrong / 0 correct respectively. A
+lever being adjacent to a closed one says nothing about it.
+
 ### Ecosystem inference was considered and rejected — do not propose it again
 
 The idea is that a platform word names its maker: `webOS` → LG, `Tizen` →
