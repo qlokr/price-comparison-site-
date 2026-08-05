@@ -22,7 +22,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { htmlCandidateRows, scoreMatch, trustsBrandField } from "../src/lib/scrape/priceFetcher.ts";
-import { matchesToken, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { BRAND_TOKENS, matchesToken, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { normalize } from "../src/lib/search.ts";
 import type { StoreId } from "../src/lib/types.ts";
 
@@ -81,14 +81,54 @@ try {
   /* no truth file yet */
 }
 
+/**
+ * The case filter, and it must be **the gate's** filter.
+ *
+ * This was the name-or-brand test alone, which is what `corpus:real` used
+ * before it was widened — and keeping the old one here made the two tools
+ * disagree in exactly the place it mattered. A row stating only a rival brand,
+ * or amazon's brand-in-a-separate-field titles, carries neither the product's
+ * `baseModel` nor its brand word, so it never became a case: the panel rule
+ * removed two wrong amazon rows that the gate counted and this file could not
+ * see, and reported amazon unchanged on a commit that moved it 25 -> 23.
+ *
+ * That is the same class as the eight diagnostics that handed the matcher less
+ * than production does, one level out: a tool measuring a *narrower population*
+ * than the gate reports a smaller number and reads as "nothing moved". Kept in
+ * step with `corpus-real.ts` by hand, which is a real cost — the alternative is
+ * exporting it, and it is small enough that duplication with this note is the
+ * cheaper of the two.
+ */
+const CASE_TOKEN_OVERLAP = 3;
+
 function namesTheProduct(row: string, product: (typeof PRODUCTS)[number]): boolean {
   const tokens = new Set(tokenizeForMatch(row));
   const text = normalize(row);
   if (product.baseModel && matchesToken(product.baseModel, tokens, text)) return true;
-  return tokenizeForMatch(product.brand).some((t) => tokens.has(t));
+  if (tokenizeForMatch(product.brand).some((t) => tokens.has(t))) return true;
+
+  // Brand tokens excluded so this is reachable only by non-brand evidence;
+  // single characters excluded because `Q60D` splits to `q`,`60`,`d`.
+  const identity = tokenizeForMatch(product.name).filter((t) => t.length > 1 && !BRAND_TOKENS.has(t));
+  return (
+    identity.length >= CASE_TOKEN_OVERLAP &&
+    identity.filter((t) => tokens.has(t)).length >= CASE_TOKEN_OVERLAP
+  );
 }
 
-const perStore = new Map<StoreId, { cases: number; accepted: number; wrong: number; classified: number }>();
+const perStore = new Map<
+  StoreId,
+  { cases: number; accepted: number; wrong: number; classified: number; reachableWrong: number; reachableClassified: number }
+>();
+
+/** Production's per-store row cap. Only amazon's differs from what this file reads. */
+const PRODUCTION_LIMIT: Record<StoreId, number> = {
+  amazon: 12,
+  jarir: Number.POSITIVE_INFINITY,
+  noon: Number.POSITIVE_INFINITY,
+  extra: Number.POSITIVE_INFINITY,
+  aliexpress: Number.POSITIVE_INFINITY,
+};
 const cells = new Set<string>();
 let realCases = 0;
 let realAccepted = 0;
@@ -116,8 +156,26 @@ for (const file of files) {
   pages += 1;
   titles += rows.length;
 
-  if (!perStore.has(storeId)) perStore.set(storeId, { cases: 0, accepted: 0, wrong: 0, classified: 0 });
+  if (!perStore.has(storeId)) perStore.set(storeId, { cases: 0, accepted: 0, wrong: 0, classified: 0, reachableWrong: 0, reachableClassified: 0 });
   const stat = perStore.get(storeId)!;
+
+  /**
+   * The rows a shopper can actually reach, which is **not** the rows this
+   * corpus reads.
+   *
+   * Production calls `htmlCandidateRows(html, config)` and takes the default
+   * `HTML_CANDIDATE_LIMIT` of 12; this file passes 200, deliberately, so the
+   * corpus can see rows the cap hides. The two answer different questions and
+   * both are worth having — but reporting only the corpus number overstates
+   * what is live, and reporting only the reachable number hides what a raised
+   * cap would import. On the amazon TV page, 6 of the 8 wrong rows sit past
+   * row 12.
+   *
+   * Only amazon differs: noon's extractor is uncapped and jarir/extra are
+   * bounded by their own API page size, so for those stores the two counts are
+   * the same by construction.
+   */
+  const reachable = new Set(rows.slice(0, PRODUCTION_LIMIT[storeId]).map((r) => normalize(r.name)));
 
   const seen = new Set<string>();
   for (const product of PRODUCTS) {
@@ -143,6 +201,10 @@ for (const file of files) {
       if (verdict) {
         stat.classified += 1;
         if (verdict === "reject") stat.wrong += 1;
+        if (reachable.has(normalize(row.name))) {
+          stat.reachableClassified += 1;
+          if (verdict === "reject") stat.reachableWrong += 1;
+        }
       }
     }
   }
@@ -166,20 +228,46 @@ console.log(
 );
 console.log(`coverage            ${cells.size} (product x store) cells produced a price`);
 console.log("");
-console.log(`${"store".padEnd(10)} ${"cases".padStart(7)} ${"accepted".padStart(9)} ${"classified".padStart(11)} ${"wrong".padStart(6)}  wrong-rate`);
+console.log(
+  `${"store".padEnd(10)} ${"cases".padStart(7)} ${"accepted".padStart(9)} ${"classified".padStart(11)} ` +
+    `${"wrong".padStart(6)}  ${"wrong-rate".padEnd(11)}${"reachable".padStart(9)}  reachable-rate`,
+);
 for (const store of STORES) {
   const s = perStore.get(store);
   if (!s) continue;
   console.log(
     `${store.padEnd(10)} ${String(s.cases).padStart(7)} ${String(s.accepted).padStart(9)} ` +
-      `${String(s.classified).padStart(11)} ${String(s.wrong).padStart(6)}  ${pct(s.wrong, s.classified)}`,
+      `${String(s.classified).padStart(11)} ${String(s.wrong).padStart(6)}  ${pct(s.wrong, s.classified).padEnd(11)}` +
+      `${`${s.reachableWrong}/${s.reachableClassified}`.padStart(9)}  ${pct(s.reachableWrong, s.reachableClassified)}`,
   );
 }
 const totals = [...perStore.values()].reduce(
-  (a, b) => ({ cases: a.cases + b.cases, accepted: a.accepted + b.accepted, wrong: a.wrong + b.wrong, classified: a.classified + b.classified }),
-  { cases: 0, accepted: 0, wrong: 0, classified: 0 },
+  (a, b) => ({
+    cases: a.cases + b.cases,
+    accepted: a.accepted + b.accepted,
+    wrong: a.wrong + b.wrong,
+    classified: a.classified + b.classified,
+    reachableWrong: a.reachableWrong + b.reachableWrong,
+    reachableClassified: a.reachableClassified + b.reachableClassified,
+  }),
+  { cases: 0, accepted: 0, wrong: 0, classified: 0, reachableWrong: 0, reachableClassified: 0 },
 );
 console.log(
   `${"ALL".padEnd(10)} ${String(totals.cases).padStart(7)} ${String(totals.accepted).padStart(9)} ` +
-    `${String(totals.classified).padStart(11)} ${String(totals.wrong).padStart(6)}  ${pct(totals.wrong, totals.classified)}`,
+    `${String(totals.classified).padStart(11)} ${String(totals.wrong).padStart(6)}  ${pct(totals.wrong, totals.classified).padEnd(11)}` +
+    `${`${totals.reachableWrong}/${totals.reachableClassified}`.padStart(9)}  ${pct(totals.reachableWrong, totals.reachableClassified)}`,
+);
+/**
+ * The two columns answer different questions and neither subsumes the other.
+ * `wrong-rate` is over every captured row, which is what the real corpus and
+ * its gate measure; `reachable-rate` is over the rows production's own cap
+ * lets a shopper see. Only amazon can differ — see `PRODUCTION_LIMIT`.
+ */
+console.log(
+  `
+wrong-rate is over all captured rows (amazon read at 200); reachable-rate is over
+` +
+    `production's own cap (amazon HTML_CANDIDATE_LIMIT=12). Report both — a wrong row past
+` +
+    `the cap is not a live wrong price, and a raised cap would import it.`,
 );

@@ -19,7 +19,7 @@ import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHt
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, panelFamilies, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
@@ -3214,6 +3214,132 @@ check(
   explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "Samsung"),
   null,
 );
+
+// ---------------------------------------------------------------------------
+// The panel line, once brand and size have agreed
+// ---------------------------------------------------------------------------
+/**
+ * A `Samsung 55" QLED 4K Q60D` query took its price from **Neo QLED** rows on
+ * four separate stores. Every other rule is correctly silent: the brand field
+ * says Samsung on all of them, the size is 55 on all of them, and `modelCodes`
+ * compares only codes sharing digits, so `q:60:d` against `qn:85:f` says
+ * nothing. Measured at 7 wrong rows removed, 0 correct cells lost.
+ */
+const Q60D = 'Samsung 55" QLED 4K Q60D';
+check(
+  "Neo QLED does not answer a plain QLED query",
+  explainMatch(Q60D, "55 Inch Neo QLED 4K TV, QN1EH, Quantum Mini LED, HDR 10+")?.split(":")[0],
+  "panel",
+);
+check(
+  "…and the reverse, because Neo is a family and not a modifier",
+  explainMatch('Samsung 65" Neo QLED 4K QN90D', "65 Inch QLED TV, Q60D, 4K, Quantum Dot")?.split(":")[0],
+  "panel",
+);
+check(
+  "a QNED does not answer an OLED query",
+  explainMatch('LG 65" OLED evo G4 4K', "LG, 65 inch , QNED evo, 4K Smart TV, AI, 144 Hz VRR")?.split(":")[0],
+  "panel",
+);
+check("a plain QLED still answers its own listing", explainMatch(Q60D, "55 Inch QLED TV, Q60D, 4K, Quantum Dot"), null);
+/**
+ * Absence is silence, on the side that matters: a store is free to sell a
+ * television without naming the panel, and rejecting that manufactures empty
+ * cells across the category.
+ */
+check(
+  "a listing naming no panel says nothing",
+  explainMatch(Q60D, "Samsung 55 Inch Smart TV, 4K, Tizen, QA55Q60DAUXSA"),
+  null,
+);
+/**
+ * The read is from the **whole title, not the identity prefix** — the reverse
+ * of every other exclusion rule, and forced by eXtra's comma-first format:
+ * `identityPrefix` cuts `LG, 65 inch , QNED evo, …` down to "LG", so an
+ * identity-scoped rule sees no panel at all on the store that produced two of
+ * the seven catches.
+ */
+check(
+  "eXtra's comma-first format still yields a panel",
+  explainMatch('LG 65" OLED evo C4 4K', "LG, 65 inch , QNED evo, 4K Smart TV, AI, 144 Hz VRR")?.split(":")[0],
+  "panel",
+);
+/**
+ * `uled` folds to `qled`, and this is the calibration that cost six accepted
+ * rows before it was made. eXtra writes Hisense's ULED sets as plain "QLED" —
+ * `uled` is in 2 catalogue names and **0 of 1,189 captured titles**. The six
+ * rows reduce to two distinct hand-classified titles, both `accept`.
+ */
+check(
+  "eXtra's QLED spelling of a ULED set still matches",
+  explainMatch('Hisense 65" ULED U8N 4K', "Hisense, 65 inch, QLED 4K Smart TV,144Hz ,8 Years OS update AI"),
+  null,
+);
+check(
+  "…and an OLED does not answer that same ULED query",
+  explainMatch('Hisense 65" ULED U8N 4K', "Hisense, 65 inch, OLED 4K Smart TV, 144Hz")?.split(":")[0],
+  "panel",
+);
+/**
+ * **The tokenisation round-trip.** `tokenizeForMatch` splits on digit/letter
+ * boundaries only, so eXtra's one-word `NeoQLED` arrives as the single token
+ * `neoqled` and matches neither `neo` nor `qled`. That is the shape `5g`, `4g`
+ * and `i5` are recorded under — an entry that reads as a working rule and has
+ * never once fired.
+ *
+ * Asserted directly rather than trusted, because the failure is invisible: the
+ * rule stays silent and a Neo QLED goes on answering a QLED query.
+ */
+check("NeoQLED really does tokenise to one word", tokenizeForMatch("NeoQLED").join("|"), "neoqled");
+check(
+  "…and the fusion list decomposes it anyway",
+  explainMatch(Q60D, "Samsung, 55 inch, 4K Smart, NeoQLED, 120 Hz DLG, support AI")?.split(":")[0],
+  "panel",
+);
+/**
+ * Why the fusion is an explicit list and not a substring test. All three of
+ * these contain a panel word and none of them is one; `amoled` is the sharpest,
+ * being in two catalogue names, where reading it as OLED would have a phone's
+ * display answer a television query.
+ */
+for (const trap of ["neodymium", "neon", "amoled"]) {
+  check(`${trap} is not a panel word`, panelFamilies([trap]).size, 0);
+}
+check("neoqled is", [...panelFamilies(["neoqled"])].join(), "neo-qled");
+/**
+ * Bilingual, in the same commit and written before the English passed. Every
+ * English-only vocabulary addition in this project has shipped green on an
+ * all-English suite and failed in the language amazon.sa actually serves.
+ */
+check(
+  "an Arabic Neo QLED does not answer an Arabic QLED query",
+  explainMatch("سامسونج تلفزيون 55 بوصة كيوليد", "سامسونج تلفزيون 55 بوصة نيو كيوليد")?.split(":")[0],
+  "panel",
+);
+check(
+  "an Arabic OLED does not answer an Arabic QLED query",
+  explainMatch("سامسونج تلفزيون 55 بوصة كيوليد", "سامسونج تلفزيون 55 بوصة اوليد")?.split(":")[0],
+  "panel",
+);
+check(
+  "…and an Arabic QLED still matches its own listing",
+  explainMatch("سامسونج تلفزيون 55 بوصة كيوليد", "سامسونج تلفزيون 55 بوصة كيوليد"),
+  null,
+);
+check(
+  "the Arabic ULED spelling folds to QLED too",
+  explainMatch("هايسنس تلفزيون 65 بوصة يوليد", "هايسنس تلفزيون 65 بوصة كيوليد"),
+  null,
+);
+check("Arabic «نيو كيوليد» yields the Neo family", [...panelFamilies(["نيو", "كيوليد"])].join(), "neo-qled");
+/**
+ * `qned` has no Arabic form and cannot have one — the catalogue writes it
+ * «كيو ان اي دي», four tokens against a one-token key. Pinned so the gap is a
+ * recorded limitation rather than something a later reader quietly "fixes"
+ * with a wrong spelling. It costs a rejection that should have fired, never a
+ * wrong one.
+ */
+check("an Arabic QNED listing states no panel", panelFamilies(tokenizeForMatch("كيو ان اي دي")).size, 0);
 
 // ---------------------------------------------------------------------------
 // A store's own house label is not a manufacturer

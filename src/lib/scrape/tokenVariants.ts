@@ -282,6 +282,22 @@ export const TRANSLITERATIONS: Record<string, string[]> = {
   mechanical: ["ميكانيكي"],
   wireless: ["لاسلكي", "لاسلكيه"],
   oled: ["اوليد"],
+  /**
+   * The panel vocabulary, for `panelFamilies`. Every form here is real
+   * catalogue text — «كيوليد» is how `samsung-q60d-55` spells its `nameAr`,
+   * «نيو كيوليد» how the three Neo QLED sets spell theirs, «يوليد» Hisense's
+   * ULED and «كريستال» Samsung's Crystal UHD.
+   *
+   * `qned` has **no entry and cannot have one**: the catalogue writes it
+   * «كيو ان اي دي», four tokens against a one-token key. That is the «جي تي»
+   * limitation exactly, and it is recorded in `vocab-exemptions.tsv` rather
+   * than left to look like an oversight. It costs a rejection that should have
+   * fired on an Arabic QNED listing, never a wrong one.
+   */
+  qled: ["كيوليد"],
+  neo: ["نيو"],
+  uled: ["يوليد"],
+  crystal: ["كريستال"],
   disk: ["قرص"],
   hard: ["هارد"],
   memory: ["ذاكره"],
@@ -1978,6 +1994,95 @@ const ROMAN_GENERATIONS = new Set(["ii", "iii", "iv", "vi", "vii", "viii", "ix",
 
 export function romanGenerations(tokens: string[]): Set<string> {
   return new Set(tokens.filter((token) => ROMAN_GENERATIONS.has(token)));
+}
+
+/**
+ * The panel technology, as a conflict field.
+ *
+ * Once brand and screen size are right, the panel line is what is left between
+ * two televisions a thousand riyals apart, and nothing compared it: a
+ * `Samsung 55" QLED 4K Q60D` query took its price from **Neo QLED** rows on
+ * four separate stores — `QN1EH` at 2,699, `QN85F` at 3,799, jarir's `5QN1EF`
+ * at 3,999 — and an `LG 65" OLED evo G4` query took a **QNED** at 4,650. Every
+ * other rule is correctly silent on those: the brand field agrees, the size
+ * agrees, and `modelCodes` compares only codes sharing the same digits, so
+ * `q:60:d` against `qn:85:f` says nothing.
+ *
+ * Two axes, both measured over the real corpus at **7 wrong rows removed and
+ * 0 correct cells lost**:
+ *
+ *  - the family — `qled` / `oled` / `qned` / `crystal`;
+ *  - **Neo or not**, which is a family of its own rather than a modifier.
+ *    Samsung's Neo QLED is a Mini-LED set and its plain QLED is not; treating
+ *    `neo` as noise left five of the seven rows accepted.
+ *
+ * **`uled` maps to `qled`, and that is a measured store synonym rather than a
+ * taxonomy.** eXtra writes Hisense's ULED sets as plain "QLED" — the word
+ * `uled` appears in **2 catalogue names and 0 of 1,189 captured titles** — so
+ * keeping them apart rejected six accepted rows for `hisense-u8n-65`, all
+ * hand-classified `accept` and reducing to two distinct titles. Folding them
+ * costs a real distinction and buys back all six.
+ *
+ * **`nanocell` is deliberately absent.** No catalogue name contains it, so the
+ * entry would be unreachable in exactly the way `5g` and `i5` are — dead
+ * vocabulary that reads as a working rule.
+ *
+ * Read from the **whole title, not the identity prefix**, which is the reverse
+ * of every other exclusion rule here and is forced by the data: eXtra writes
+ * `LG, 65 inch , QNED evo, 4K Smart TV`, so `identityPrefix` cuts at the first
+ * comma and leaves just "LG". Scoped to the identity, this rule sees no panel
+ * at all on the store that produced two of its seven catches.
+ */
+export const PANEL_FAMILIES: Map<string, string> = (() => {
+  const map = new Map<string, string>();
+  const add = (word: string, family: string) => {
+    for (const variant of tokenVariants(word)) map.set(variant, family);
+  };
+  add("qled", "qled");
+  add("oled", "oled");
+  add("qned", "qned");
+  add("crystal", "crystal");
+  // The synonym, not a family of its own — see the note above.
+  add("uled", "qled");
+  return map;
+})();
+
+/**
+ * Panel words a store welds into one token, and what they decompose to.
+ *
+ * eXtra writes `NeoQLED` as a single word on four captured rows, and
+ * `tokenizeForMatch` splits only on digit/letter boundaries — so the token
+ * that reaches the rule is `neoqled`, which matches neither `neo` nor `qled`.
+ * That is the dead-vocabulary shape `5g`, `4g` and `i5` are recorded under,
+ * and it is handled here rather than by a substring test **because a substring
+ * test is measurably wrong**: across the captured titles, `neodymium` (×3),
+ * `neon` (×2) and `amoled` (×1) all contain a panel word and none of them is
+ * one. `amoled` is the sharpest — it is in two catalogue names, and reading it
+ * as `oled` would have a phone's display answer a television query.
+ *
+ * An explicit list is the honest form: it says which fusions have been seen,
+ * and a new one is a capture away from being noticed rather than silently
+ * half-matched.
+ */
+const PANEL_FUSIONS: Map<string, string[]> = new Map([["neoqled", ["neo", "qled"]]]);
+
+/**
+ * The panel line a name states, or an empty set when it states none.
+ *
+ * `neo` is folded into the family it qualifies, so a Neo QLED yields
+ * `neo-qled` and a plain QLED yields `qled` — one set-disjointness test then
+ * covers both axes, with no second comparison to keep in step.
+ */
+export function panelFamilies(tokens: string[]): Set<string> {
+  const expanded = tokens.flatMap((token) => PANEL_FUSIONS.get(token) ?? [token]);
+  // Exact tokens only. `neodymium` and `neon` are not `neo`.
+  const neo = expanded.includes("neo") || expanded.includes("نيو");
+  const found = new Set<string>();
+  for (const token of expanded) {
+    const family = PANEL_FAMILIES.get(token);
+    if (family) found.add(neo ? `neo-${family}` : family);
+  }
+  return found;
 }
 
 /**

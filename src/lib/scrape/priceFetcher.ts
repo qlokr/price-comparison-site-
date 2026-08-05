@@ -35,6 +35,7 @@ import {
   numberSlots,
   letterCodes,
   romanGenerations,
+  panelFamilies,
   wordSlots,
   catalogueProduct,
   connectivityAxis,
@@ -1320,6 +1321,35 @@ export function explainMatch(
     const listingNumerals = romanGenerations(identityTokens);
     if (listingNumerals.size > 0 && ![...queryNumerals].some((n) => listingNumerals.has(n))) {
       return `generation-numeral: listing says ${[...listingNumerals].join("/")}, query wants ${[...queryNumerals].join("/")}`;
+    }
+  }
+
+  /**
+   * The panel line, once brand and size have agreed.
+   *
+   * A `Samsung 55" QLED 4K Q60D` query took its price from **Neo QLED** rows
+   * on four separate stores, and an `LG 65" OLED evo G4` from a **QNED**. The
+   * brand field agrees on every one of them, the size agrees, and
+   * `modelCodes` compares only codes with matching digits — so `q:60:d`
+   * against `qn:85:f` is silence, correctly. The panel word is the only token
+   * carrying the distinction, which is the `PRODUCT_LINES` shape one level in.
+   *
+   * Both sides must name one, so a store omitting the panel says nothing —
+   * absence is silence, as everywhere else. Read from the **whole title**
+   * rather than the identity prefix: eXtra's comma-first format
+   * (`LG, 65 inch , QNED evo, …`) puts the panel outside the identity, and
+   * scoping this to the identity loses two of its seven catches.
+   *
+   * Measured over the real corpus: **7 wrong rows removed, 0 correct cells
+   * lost.** The one calibration that mattered is inside `panelFamilies` —
+   * `uled` folds to `qled`, because eXtra writes Hisense's ULED sets as plain
+   * QLED and keeping them apart cost six accepted rows.
+   */
+  const queryPanels = panelFamilies(tokens);
+  if (queryPanels.size > 0) {
+    const listingPanels = panelFamilies(candidateTokens);
+    if (listingPanels.size > 0 && ![...queryPanels].some((p) => listingPanels.has(p))) {
+      return `panel: listing is ${[...listingPanels].join("/")}, query wants ${[...queryPanels].join("/")}`;
     }
   }
 

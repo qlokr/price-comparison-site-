@@ -44,6 +44,7 @@ import {
   EDITION_QUALIFIERS,
   MODEL_QUALIFIERS,
   NOISE_TOKENS,
+  PANEL_FAMILIES,
   PRODUCT_LINE_GROUPS,
   SLOT_UNITS,
   TRANSLITERATIONS,
@@ -121,6 +122,9 @@ const LISTS: List[] = [
   { name: "CATEGORY_NOUNS", file: "tokenVariants.ts", entries: flat(CATEGORY_NOUNS), lookup: "set", bilingual: true, pairing: "independent" },
   { name: "NOISE_TOKENS", file: "tokenVariants.ts", entries: flat(NOISE_TOKENS), lookup: "set", bilingual: true, pairing: "independent" },
   { name: "PRODUCT_LINE_GROUPS", file: "tokenVariants.ts", entries: PRODUCT_LINE_GROUPS.flat(), lookup: "phrase", bilingual: true, pairing: "paired" },
+  // The `panel` rule compares the query's panel word against the listing's, so
+  // an English-only entry is silent on an Arabic title — bilingual, paired.
+  { name: "PANEL_FAMILIES", file: "tokenVariants.ts", entries: flat(PANEL_FAMILIES.keys()), lookup: "set", bilingual: true, pairing: "paired" },
   { name: "CAPACITY_UNITS", file: "tokenVariants.ts", entries: Object.keys(CAPACITY_UNITS), lookup: "set", bilingual: true, pairing: "paired" },
   { name: "COMPONENT_MARKERS", file: "tokenVariants.ts", entries: Object.keys(COMPONENT_MARKERS), lookup: "set", bilingual: true, pairing: "paired" },
   // Latin-only by construction: `a`/`m` name Apple silicon, and a unit token is

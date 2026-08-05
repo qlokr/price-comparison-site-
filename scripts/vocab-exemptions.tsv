@@ -161,3 +161,11 @@ roundtrip:COMPONENT_MARKERS	i9	LIVE DEFECT — same
 # The same one-token limitation recorded for OnePlus and DJI above: the Arabic
 # is two words and a brand token is one.
 BRAND_TOKENS	classpro	«كلاس برو» is two tokens against a one-token key; the fused Latin spelling is what stores print
+
+# ---- Panel technology with no single-token Arabic form --------------------
+# The `panel` rule (panelFamilies) compares the query panel word against the
+# listing's. `qned` is the one entry Arabic cannot carry: the catalogue writes
+# it «كيو ان اي دي» — four tokens against a one-token key, the «جي تي»
+# limitation exactly. It costs a rejection that should have fired on an Arabic
+# QNED listing, never a wrong one.
+PANEL_FAMILIES	qned	acronym; «كيو ان اي دي» is four tokens against a one-token key
