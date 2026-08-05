@@ -1565,7 +1565,29 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
   for (const index of componentTokenIndexes(tokens)) skip.add(index);
 
   const slots = new Map<string, Set<string>>();
-  for (let i = 1; i < tokens.length; i += 1) {
+  /**
+   * From **0**, not 1, and rule 1 below is the whole reason.
+   *
+   * This loop started at 1 because two of the three qualifier rules read
+   * `tokens[i - 1]`. The first does not — a unit *following* the number names
+   * it, and needs nothing before it — so starting at 1 made that branch
+   * unreachable at index 0 and a title leading with its screen size stated no
+   * size at all. amazon writes televisions exactly that way:
+   * `75 Inch QLED TV, Q60D, …` keyed `q:60` and `qa:75` but **no `inch`**, so
+   * a 75-inch set answered a 55-inch query with every other rule agreeing —
+   * the model code genuinely matches, because it genuinely is a Q60D.
+   *
+   * 41 of 1,189 captured titles are in this shape, and 32 of the 50 rows on
+   * one amazon TV page. **0 of 681 catalogue names lead with a number**, so
+   * this can only ever add a slot to the *listing* side: it can reject more,
+   * never accept more, which is the safe direction for a change nobody can
+   * exhaustively re-measure.
+   *
+   * Index 0 reaches rule 1 only. `previous` is `undefined` there, so rule 2's
+   * digit test is false and rule 3 yields `undefined` — both fall through to
+   * the `continue` below rather than inventing a slot out of nothing.
+   */
+  for (let i = 0; i < tokens.length; i += 1) {
     const value = tokens[i];
     if (skip.has(i) || !/^\d+$/.test(value)) continue;
     // A year dates the product; it does not identify the model.
@@ -1595,6 +1617,10 @@ export function numberSlots(tokens: string[]): Map<string, Set<string>> {
      */
     let qualifier: string | undefined;
     if (next && SLOT_UNITS.has(next)) qualifier = next;
+    // `previous` is genuinely undefined at index 0, and both remaining rules
+    // need it. Written out rather than left to `test(undefined)` coercing to
+    // the string "undefined" — that works, and reads like an accident.
+    else if (previous === undefined) qualifier = undefined;
     else if (/^\d+$/.test(previous)) qualifier = next && !/^\d+$/.test(next) ? next : undefined;
     else qualifier = previous;
     if (!qualifier) continue;

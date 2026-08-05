@@ -19,7 +19,7 @@ import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHt
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
-import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, panelFamilies, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, numberSlots, panelFamilies, SLOT_UNITS, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
@@ -3213,6 +3213,53 @@ check(
   "an English field value agrees with an Arabic query",
   explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", true, undefined, "Samsung"),
   null,
+);
+
+// ---------------------------------------------------------------------------
+// A title that leads with its screen size
+// ---------------------------------------------------------------------------
+/**
+ * `numberSlots` looped from index 1, because two of its three qualifier rules
+ * read the word *before* the number. The first rule does not — a unit
+ * following the number names it — so starting at 1 made that branch
+ * unreachable at index 0, and a title leading with its size stated no size.
+ *
+ * amazon writes televisions exactly that way. `75 Inch QLED TV, Q60D, …` keyed
+ * `q:60` and `qa:75` and **no `inch` at all**, so a 75-inch set answered a
+ * 55-inch query with every other rule correctly agreeing — the model code
+ * really does match, because it really is a Q60D.
+ */
+check("a leading size is slotted", [...(numberSlots(tokenizeForMatch("75 Inch QLED TV")).get("inch") ?? [])].join(), "75");
+check(
+  "a 75-inch Q60D does not answer a 55-inch Q60D query",
+  explainMatch('Samsung 55" QLED 4K Q60D', "75 Inch QLED TV, Q60D, 4K, 100% Color Volume with Quantum Dot")?.split(":")[0],
+  "generation",
+);
+check(
+  "…and the same title at the right size still matches",
+  explainMatch('Samsung 55" QLED 4K Q60D', "55 Inch QLED TV, Q60D, 4K, 100% Color Volume with Quantum Dot"),
+  null,
+);
+/**
+ * Index 0 must reach **rule 1 only**. `previous` is undefined there, so rules 2
+ * and 3 have nothing to key on and must fall through rather than invent a
+ * slot — a leading number with no unit after it qualifies nothing, exactly as
+ * a trailing one does.
+ */
+check("a leading number with no unit after it slots nothing", numberSlots(tokenizeForMatch("16 Pro Max")).size, 0);
+check("a leading year is still not a generation", numberSlots(tokenizeForMatch("2024 iPad mini")).size, 0);
+/**
+ * The safety argument is one-directional and worth pinning as a fact rather
+ * than a claim: **no catalogue name leads with a number**, so this can only
+ * ever add a slot to the listing side — it can reject more, never accept more.
+ */
+check(
+  "no catalogue name leads with a number a unit follows",
+  PRODUCTS.filter((p) => {
+    const t = tokenizeForMatch(p.name);
+    return t.length > 1 && /^\d+$/.test(t[0]) && SLOT_UNITS.has(t[1]);
+  }).length,
+  0,
 );
 
 // ---------------------------------------------------------------------------
