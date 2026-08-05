@@ -217,6 +217,44 @@ export interface StoreScrapeConfig {
   extractId?: (url: string) => string | undefined;
 }
 
+/**
+ * The price Jarir actually charges, out of the JSON string it hides it in.
+ *
+ * Exported for the tests, which pin both the arithmetic and — more
+ * importantly — the two fallbacks, because this function's failure mode is to
+ * quietly overstate a price rather than to throw.
+ *
+ * `fallback` is the row's `price`, which is the pre-discount figure. Returning
+ * it is what shipped before this existed, so a malformed blob degrades to the
+ * old behaviour instead of losing the row.
+ */
+export function finalPriceFromJarirBlob(blob: string | undefined, fallback: number): number {
+  if (!blob) return fallback;
+  try {
+    const parsed = JSON.parse(blob) as { GTM_final_price?: unknown };
+    const final = parsed.GTM_final_price;
+    // A discount cannot be negative, zero, or dearer than the list price —
+    // any of those means the field is not what we think it is, and the list
+    // price is the safe answer.
+    if (typeof final === "number" && Number.isFinite(final) && final > 0 && final <= fallback) {
+      return final;
+    }
+    return fallback;
+  } catch {
+    /**
+     * Loud, because this is a parser going quiet — the class CLAUDE.md
+     * records as running for weeks. Jarir changing the blob's shape would
+     * otherwise show up as every discount silently disappearing, which looks
+     * exactly like "nothing is on sale today".
+     */
+    console.warn(
+      "[scrape] jarir additionalDataToReturn did not parse; falling back to list price",
+      JSON.stringify({ length: blob.length, head: blob.slice(0, 120) }),
+    );
+    return fallback;
+  }
+}
+
 export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
   amazon: {
     storeId: "amazon",
@@ -394,12 +432,41 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
               image_url?: string;
               sku?: string;
               id?: string;
-              metadata?: { brand?: string };
+              metadata?: { brand?: string; additionalDataToReturn?: string };
             };
           };
           const name = row.value;
-          const price = row.data?.price;
-          if (!name || typeof price !== "number") return [];
+          const listPrice = row.data?.price;
+          if (!name || typeof listPrice !== "number") return [];
+
+          /**
+           * **`price` is the pre-discount price. `GTM_final_price` is what
+           * Jarir charges**, and reading the wrong one overstated 107 of 244
+           * captured rows — 43.9% — always upward. `Logitech MX Master 3S` was
+           * shown at 379 against 349 charged; the worst captured row was 1279
+           * shown against 699.
+           *
+           * Verified across every captured row, with no exceptions:
+           * `price - GTM_product_save === GTM_final_price` on the 107 rows
+           * carrying a save, and `price === GTM_final_price` on the 137 where
+           * `GTM_product_save` is the empty string. All 244 carry
+           * `GTM_final_price`, so there is no row this cannot price.
+           *
+           * **Why this was missed for so long, which is the part worth
+           * keeping.** CLAUDE.md recorded that Jarir's search API "has exactly
+           * one price field (verified across 30 products and all 47 metadata
+           * keys)" — and that audit was *correct*: there are 47 keys and
+           * `price` is the only price-like one. The discount is not a key. It
+           * is inside `additionalDataToReturn`, a **JSON string**, so no
+           * amount of key enumeration could have found it. A field hidden one
+           * `JSON.parse` deep is invisible to the exact technique that proved
+           * it absent.
+           *
+           * Fails safe in the direction that cannot invent a discount: any
+           * missing or unparseable blob falls back to `price`, which is what
+           * shipped before this and is never lower than the truth.
+           */
+          const price = finalPriceFromJarirBlob(row.data?.metadata?.additionalDataToReturn, listPrice);
 
           /**
            * The **slug** is the id, not the numeric SKU.
@@ -423,6 +490,18 @@ export const STORE_SCRAPE_CONFIG: Record<StoreId, StoreScrapeConfig> = {
                */
               brand: row.data?.metadata?.brand || undefined,
               price,
+              /**
+               * The store's own pre-discount figure, never computed — the same
+               * rule every other store's `wasPrice` follows. Passed through
+               * only when genuinely higher; the offer builder drops it
+               * otherwise, so that check stays in one place.
+               *
+               * This also gives Jarir a discount on the **search** path for
+               * the first time. CLAUDE.md said a known SKU was required
+               * because only the product page carried `regular_price` beside
+               * `final_price`; the search payload carried both all along.
+               */
+              wasPrice: listPrice > price ? listPrice : undefined,
               url: row.data?.url,
               externalId: slug ?? row.data?.sku ?? row.data?.id,
               imageUrl: row.data?.image_url,

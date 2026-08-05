@@ -2019,9 +2019,37 @@ genuinely higher than the selling price. Never computed.
   `_productPrice` (the old current-price class) and `_preReductionPrice` (the old was-price
   class) now appear **zero times** in a real response. The first cost every noon price; the
   second silently dropped every noon discount.
-- **Jarir** — its search API has exactly one price field (verified across 30 products and all
-  47 metadata keys). Only the **product page** carries `regular_price` next to `final_price`,
-  which is why Jarir needs a known SKU to show a discount.
+- **Jarir** — ~~its search API has exactly one price field~~ **wrong, and it cost 43.9% of
+  Jarir's rows a price that was too high.** The row's `price` is the *pre-discount* figure;
+  the price Jarir charges is `GTM_final_price`, and the search payload has carried it all
+  along. Read from `metadata.additionalDataToReturn` by `finalPriceFromJarirBlob()`, with the
+  list price becoming the struck `wasPrice` — so Jarir shows a discount on the **search**
+  path now, and needs no known SKU for it.
+
+  Verified over all 244 captured rows with no exceptions: `price - GTM_product_save ===
+  GTM_final_price` on the 107 carrying a save, `price === GTM_final_price` on the 137 where
+  `GTM_product_save` is `""`. Every row carries the field. Measured effect: 107 rows repriced
+  downward, mean overstatement **29.6%**, worst **61.7%** (an Odyssey G6 at 3,649 against
+  1,399 charged); 10 selected offers changed, **0 cells lost** to the sanity floor.
+
+  **Why the original audit could not have found it, which is the part to keep.** That audit
+  said "verified across 30 products and all 47 metadata keys" and it was *correct*: there are
+  47 keys and `price` is the only price-like one. The discount is **not a key** — it is inside
+  `additionalDataToReturn`, a **JSON string**, one `JSON.parse` deeper than any key
+  enumeration reaches. A field nested in a stringified blob is invisible to the exact
+  technique that proved it absent, so "I enumerated the keys" is not evidence a field is
+  missing. **Re-parse string values that start with `{` or `[` before concluding anything is
+  absent.**
+
+  The other three stores were swept for the same shape with a scanner that descends into
+  stringified JSON, and it was **positive-controlled against this very field** before its
+  negatives were believed — the first two versions of it silently found nothing, including in
+  Jarir. Result: `extra` publishes only `price`/`wasPrice` on a row; `noon` and `amazon` carry
+  **no embedded JSON prices at all** (their prices are markup-only), and amazon's `low-price`/
+  `high-price` are the price-filter slider's URL parameter names, not offers. One bound worth
+  stating: eXtra returns exactly the eight fields we ask for in `fields=`, so a promotional
+  field we have never requested could not appear in any capture. Closing that needs a live
+  `fields=*` probe, which has not been spent.
 
 **The struck price is now rejected by the markup that struck it**, not by per-store sale
 selectors. `pickPrice()` skips anything inside `<del>`, `<s>`, `[data-a-strike]`, or a class

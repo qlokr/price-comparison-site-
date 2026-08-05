@@ -17,7 +17,7 @@ import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
 import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
-import { STORE_SCRAPE_CONFIG } from "../src/lib/scrape/storeSelectors.ts";
+import { STORE_SCRAPE_CONFIG, finalPriceFromJarirBlob } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
 import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, numberSlots, panelFamilies, SLOT_UNITS, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
@@ -3185,6 +3185,68 @@ check(
   explainMatch("سامسونج 55 QLED 4K Q60D", "55 Inch QLED TV, Q60D, 4K", { statedBrand: "Samsung" }),
   null,
 );
+
+// ---------------------------------------------------------------------------
+// Jarir hides the price it charges one JSON.parse deep
+// ---------------------------------------------------------------------------
+/**
+ * `price` is the pre-discount figure; `GTM_final_price`, inside the
+ * `additionalDataToReturn` **string**, is what Jarir charges. Reading the
+ * wrong one overstated 107 of 244 captured rows (43.9%), always upward — the
+ * MX Master 3S at 379 against 349 charged, and one monitor at 1279 against
+ * 699.
+ *
+ * The audit that concluded Jarir had one price field was right about the keys
+ * and wrong about the payload: a field nested inside a JSON string cannot be
+ * found by enumerating keys.
+ */
+const blob = (o: Record<string, unknown>) => JSON.stringify(o);
+check(
+  "the discounted price wins over the list price",
+  finalPriceFromJarirBlob(blob({ GTM_final_price: 349, GTM_product_save: "30.000000" }), 379),
+  349,
+);
+check(
+  "an undiscounted row keeps its price",
+  finalPriceFromJarirBlob(blob({ GTM_final_price: 599, GTM_product_save: "" }), 599),
+  599,
+);
+/**
+ * Both fallbacks, and they matter more than the happy path: this function's
+ * failure mode is to quietly overstate a price, not to throw. Every one of
+ * these returns the list price, which is what shipped before it existed.
+ */
+check("a missing blob falls back to the list price", finalPriceFromJarirBlob(undefined, 379), 379);
+check("an empty blob falls back", finalPriceFromJarirBlob("", 379), 379);
+check("an unparseable blob falls back", finalPriceFromJarirBlob("{not json", 379), 379);
+check("a blob without the field falls back", finalPriceFromJarirBlob(blob({ GTM_sku: "1" }), 379), 379);
+check("a non-numeric final price falls back", finalPriceFromJarirBlob(blob({ GTM_final_price: "349" }), 379), 379);
+/**
+ * A "discount" dearer than the list price, or zero, or negative, means the
+ * field is not what we think it is — never a price to show. Jarir raising a
+ * price between two payload fields must not become a markup we invented.
+ */
+check("a dearer final price falls back", finalPriceFromJarirBlob(blob({ GTM_final_price: 999 }), 379), 379);
+check("a zero final price falls back", finalPriceFromJarirBlob(blob({ GTM_final_price: 0 }), 379), 379);
+check("a negative final price falls back", finalPriceFromJarirBlob(blob({ GTM_final_price: -5 }), 379), 379);
+/** End to end, through the store's own extractor, including the was-price. */
+{
+  const row = {
+    value: "Logitech MX Master 3S Mouse, Bluetooth, Optical, Darkfield 200-8000 DPI, Pale Grey",
+    data: {
+      price: 379,
+      url: "https://www.jarir.com/logitech-mx-mouse-588265.html",
+      metadata: { brand: "Logitech", additionalDataToReturn: blob({ GTM_final_price: 349, GTM_product_save: "30.000000" }) },
+    },
+  };
+  const out = STORE_SCRAPE_CONFIG.jarir.jsonSearch!.extract({ response: { results: [row] } });
+  check("extractor reports the charged price", out[0]?.price, 349);
+  check("…and the list price becomes the struck was-price", out[0]?.wasPrice, 379);
+  const plain = STORE_SCRAPE_CONFIG.jarir.jsonSearch!.extract({
+    response: { results: [{ ...row, data: { ...row.data, metadata: { brand: "Logitech", additionalDataToReturn: blob({ GTM_final_price: 379, GTM_product_save: "" }) } } }] },
+  });
+  check("an undiscounted row carries no was-price", plain[0]?.wasPrice, undefined);
+}
 
 // ---------------------------------------------------------------------------
 // A title that leads with its screen size
