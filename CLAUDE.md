@@ -1247,8 +1247,30 @@ Two structural lessons, and the second is the one worth carrying:
 - **Anything that calls `explainSelection` was right for free.** It takes the
   whole `RawCandidate` and does its own per-store gating, so five tools needed
   no change at all. Anything that calls `scoreMatch` with loose arguments has
-  to be kept in sync by hand, and four of them were not. **Prefer passing the
-  row, not its fields.**
+  to be kept in sync by hand, and four of them were not. **Pass the row, not
+  its fields.**
+
+  **The reason is that the compiler cannot help you here, and that is not a
+  style opinion — it is verified.** `scoreMatch(queryText, candidateName,
+  requireCapacity, baseModel, statedBrand)` ends in a run of optional
+  parameters, so the call that silently drops a guard is *type-legal*:
+
+  ```ts
+  scoreMatch("q", "n", true, "basemodel");             // no brand — compiles
+  scoreMatch("q", "n", true, "Samsung", "basemodel");  // swapped  — compiles
+  ```
+
+  Both pass `tsc --strict` with exit 0. The second is the worse one and the
+  less obvious: `baseModel` and `statedBrand` are adjacent and both
+  `string | undefined`, so transposing them is invisible to every check this
+  project owns and produces a plausible-looking wrong answer rather than an
+  error. That is the same shape as the two argument-order bugs `scripts/` was
+  carrying while nothing typechecked it.
+
+  A row parameter has none of these properties: there is one argument, it is a
+  named object, and a field the callee starts reading is a field the caller was
+  already passing. **When a new signal enters the matcher, the question "which
+  call sites need updating" should have the answer "none".**
 - **The cache-reading tools could not be fixed in the tools.** They re-score a
   cached offer's `name`, and the cache did not store the brand — so they were
   structurally incapable of reproducing the verdict production reached, and no
