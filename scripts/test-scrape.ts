@@ -11,7 +11,7 @@
  * Nothing here touches the network: HTML fixtures stand in for store pages,
  * which is also why they must be refreshed when a store reshapes its markup.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { normalize } from "../src/lib/search.ts";
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
@@ -3346,6 +3346,46 @@ check(
       'sku:"N53419040A",sku_config:"N53419040A",brand:null,name:"x"',
   )[0]?.brand,
   undefined,
+);
+
+// ---------------------------------------------------------------------------
+// The TSVs the gates read must be LF, and this is the check that says so
+// ---------------------------------------------------------------------------
+/**
+ * `core.autocrlf=true` is set globally on the machine this repo is developed
+ * on, so every text file checked out grows CRLF endings — and a loader
+ * splitting on `"\n"` then leaves a trailing `\r` on the **last column of every
+ * line**.
+ *
+ * Whether that breaks a gate is pure luck. `check-product-baseline.tsv` has two
+ * columns, so every key became `<id>|sibling\r`, nothing matched, and the gate
+ * reported `KNOWN=0 NEW=626 FIXED=605`: it had stopped comparing anything at
+ * all while still exiting non-zero, which reads as noise rather than as a
+ * broken gate. `real-corpus-truth.tsv` survived the identical treatment only
+ * because its verdict is column 4 of 5 and a free-text note absorbed the `\r`.
+ *
+ * Both ends are now fixed — `.gitattributes` pins `*.tsv` to LF, and every
+ * loader splits on `/\r?\n/`. Neither is self-announcing, so this asserts the
+ * outcome directly: split the way the *broken* loaders did, deliberately, and
+ * require that no field comes back carrying a carriage return.
+ *
+ * It covers a stale working tree as well as a hand-edit, which is what it
+ * caught when it was written: two files were still CRLF on disk while the
+ * attribute claimed LF, because they had not been checked out since the
+ * attribute landed. That is invisible to `git status`, which normalises on
+ * read.
+ */
+const crlfFiles: string[] = [];
+for (const name of readdirSync("scripts").filter((f) => f.endsWith(".tsv"))) {
+  // The naive split, on purpose: this is the failure being asserted against.
+  const lines = readFileSync(`scripts/${name}`, "utf8").split("\n");
+  const dirty = lines.filter((line) => line.includes("\r")).length;
+  if (dirty > 0) crlfFiles.push(`${name} (${dirty}/${lines.length} lines)`);
+}
+check(
+  `every scripts/*.tsv is LF, so the last column is not \\r-tainted (${crlfFiles.join(", ") || "all clean"})`,
+  crlfFiles.length,
+  0,
 );
 
 console.log(`
