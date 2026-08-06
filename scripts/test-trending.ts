@@ -272,7 +272,15 @@ const [a, b, c] = PRODUCTS;
    */
   const CARD_PX = 240; // w-[15rem]
   const GAP_PX = 12; // gap-3
-  const REFERENCE_VIEWPORT_PX = 1280;
+  /**
+   * **The container's width, not the viewport's** — measured, not assumed.
+   *
+   * `npm run diag:stripgeom` reports `clientWidth` at 1120 for both a 1280px
+   * and a 1920px window: the page has a max-width wrapper, so the row can
+   * never be wider than this and 1920 is not a separate case. Using 1280 here
+   * would demand one more card than the row actually needs.
+   */
+  const REFERENCE_VIEWPORT_PX = 1120;
   const strip = readFileSync("src/components/TrendingStrip.tsx", "utf8");
   check("the card is still w-[15rem]", strip.includes("w-[15rem]"), true);
   check("the row still uses gap-3", strip.includes("gap-3"), true);

@@ -47,7 +47,8 @@
     "pin:skus": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/pin-skus.ts",
     "audit:brandfield": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/audit-brandfield.ts",
     "diag:striprender": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-striprender.ts",
-    "warm:now": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/warm-now.ts"
+    "warm:now": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/warm-now.ts",
+    "diag:stripgeom": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-hooks.mjs ./scripts/diag-stripgeom.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.0",

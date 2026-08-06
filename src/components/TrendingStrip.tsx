@@ -189,6 +189,33 @@ export function TrendingStrip({ items }: { items: TrendingCard[] }) {
 
       if (userTookOver || hovering || focused || touching || document.hidden) return;
 
+      /**
+       * **A row that already fits does not drift, and that is deliberate.**
+       *
+       * Motion here exists to reveal cards that are off-screen. When every
+       * card is visible there is nothing to reveal, so drifting would be
+       * decoration that slides a click target out from under the pointer.
+       *
+       * Measured with `npm run diag:stripgeom`, against the real pool:
+       *
+       *   cards   390px max   1280px max   1920px max
+       *       4         528            0            0   static on desktop
+       *       5         780          128          128   drifts everywhere
+       *       7        1284          632          632   drifts everywhere
+       *
+       * `clientWidth` caps at **1120** for both 1280 and 1920 — the page has a
+       * max-width wrapper — so the threshold is `252n - 12 > 1120`, i.e. five
+       * cards, and 1920 is not a separate case. Mobile overflows from two
+       * cards up and always drifts.
+       *
+       * The alternative considered was duplicating the cards to force overflow.
+       * Rejected: a marquee of four cards shows the same four again, so the
+       * motion carries no information, and it would cost aria-hidden clones,
+       * focus-order surgery and a seamless-wrap implementation — the carousel
+       * complexity this component exists without. A static row on a
+       * nearly-empty cache is the honest rendering of a nearly-empty cache;
+       * the fix for that is warming it, not animating around it.
+       */
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 1) return;
 
