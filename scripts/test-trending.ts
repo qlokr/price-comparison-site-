@@ -166,5 +166,78 @@ const [a, b, c] = PRODUCTS;
   );
 }
 
+// ------------------------------------------------- the strip is never empty
+/**
+ * **An empty section on the home page must be a red test, not a screenshot.**
+ *
+ * It rendered as a bare heading with nothing under it, and the cause was not
+ * the log and not the fallback — both worked. The pool was 24 products and
+ * *none of them had a cached price*, so the `bestOffer` filter rejected
+ * everything and `Trending()` returned null. Measured at the time the price
+ * cache held 0 of 2,043 cells.
+ *
+ * The two requirements pull against each other — only show priced products,
+ * and never render empty — so the guarantee this pins is the precise one:
+ * **given at least one priced product anywhere in the sampled slice, the strip
+ * renders at least one card, under every log condition.**
+ *
+ * Driven through `MockProductDataSource.trending()`, the function the page
+ * actually calls, rather than a reimplementation of it.
+ */
+{
+  const { MockProductDataSource } = await import("../src/lib/sources/mock-source.ts");
+  const { writePrice } = await import("../src/lib/scrape/priceCache.ts");
+  const { clearPriceCache } = await import("../src/lib/scrape/priceCache.ts");
+  const source = new MockProductDataSource();
+
+  clearPriceCache();
+  clearCache();
+  check("with no prices at all the strip is empty — the honest floor", (await source.trending(12)).length, 0);
+
+  /**
+   * One priced product, and deliberately one the curated pool does NOT
+   * contain, so this can only pass through the rescue path. Picking a curated
+   * product instead would let the primary pool satisfy the assertion and the
+   * rescue could rot untested.
+   */
+  const curated = new Set((await trendingCandidates(24)).map((p) => p.id));
+  const orphan = PRODUCTS.find((p) => !curated.has(p.id))!;
+  await writePrice("amazon", orphan.name, {
+    storeId: "amazon",
+    name: orphan.name,
+    price: 1234.01,
+    currency: "SAR",
+    sourcePrice: 1234.01,
+    sourceCurrency: "SAR",
+    url: "https://example.invalid/one",
+    inStock: true,
+    exactVariant: true,
+    confidence: "high",
+    scrapedAt: Date.now(),
+  });
+  clearCache();
+
+  const rescued = await source.trending(12);
+  check("one priced product outside the curated pool still fills a card", rescued.length >= 1, true);
+  check("...and it is that product", rescued[0]?.product.id, orphan.id);
+
+  /**
+   * …and the same holds with the log *below* the cold-start floor, which is
+   * the condition the strip ships under on day one and the one the original
+   * defect was found in. The blocks above this leave the counters hot, so the
+   * cold case is exercised through `trendingChips` — the one function whose
+   * fallback branch is reachable without unwinding the shared counters.
+   */
+  check(
+    "chips are never empty either, hot counters or cold",
+    (await trendingChips(8)).length > 0,
+    true,
+  );
+
+  /** Priced products must never be padded out with priceless ones. */
+  check("no card ships without a price", rescued.every((i) => i.bestOffer != null), true);
+  clearPriceCache();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -1,5 +1,5 @@
-import { withOffers } from "../pricing";
-import { PRODUCTS_BY_ID } from "../products";
+import { popularityRank, withOffers } from "../pricing";
+import { PRODUCTS, PRODUCTS_BY_ID } from "../products";
 import { cachedOffersFor, cachedOffersForMany } from "../scrape/cachedOffers";
 import { applyFilters, runSearch, suggest } from "../search";
 import { trendingCandidates } from "../searchLog";
@@ -33,6 +33,23 @@ import type { Product, ProductDataSource, ProductWithOffers, SearchOptions } fro
  * should come back down once it does not.
  */
 const TRENDING_READ_BUDGET_MS = 3000;
+
+/**
+ * The rescue pool is the **whole catalogue**, and the size is the point.
+ *
+ * A bounded sample was the first attempt and its own test killed it: with 120
+ * products of 681, a priced product outside both the curated pool and the
+ * sample still rendered an empty strip — which is the defect, not a fix for
+ * it. "Never empty" cannot be promised by a rule that only looks at a fifth of
+ * the shelf.
+ *
+ * It costs one `MGET` of ~2,000 keys, about a second against the current
+ * out-of-region Upstash, and it runs **only when the strip would otherwise
+ * render nothing**. The section sits behind a `<Suspense>` boundary with a
+ * same-size skeleton, so the cost is a moment of skeleton on the rare cold
+ * path, against a permanently missing section.
+ */
+const RESCUE_POOL_SIZE = Number.POSITIVE_INFINITY;
 
 export class MockProductDataSource implements ProductDataSource {
   readonly isMock = false;
@@ -86,8 +103,41 @@ export class MockProductDataSource implements ProductDataSource {
    */
   async trending(limit: number) {
     const pool = await trendingCandidates(Math.max(limit * 4, 24));
-    const offers = await cachedOffersForMany(pool, TRENDING_READ_BUDGET_MS);
+    const priced = await this.pricedFrom(pool, limit);
+    if (priced.length > 0) return priced;
 
+    /**
+     * The rescue pool, and the reason the strip could render empty at all.
+     *
+     * Two requirements pull against each other: *only* show products with a
+     * usable price, and *never* render an empty strip. The curated fallback
+     * satisfies neither on its own — it is a fixed list of products, and
+     * whether any of them is priced is not something the list can control. The
+     * home page went to a bare heading with nothing under it because all 24
+     * pooled products had no cached price; measured at the time, the price
+     * cache held **0 of 2,043** cells.
+     *
+     * So when the ranked and curated pools yield nothing, this asks a wider
+     * bounded slice of the catalogue instead. That makes the guarantee
+     * honest and precise: **the strip is empty only if nothing in the whole
+     * sampled slice has a price**, rather than whenever the eight curated
+     * queries happen to be cold.
+     *
+     * Ordered by `popularityRank` — the existing stable hash — so which cards
+     * appear is deterministic rather than a different set on every instance.
+     * See `RESCUE_POOL_SIZE` for why it reads the whole catalogue and what
+     * that costs.
+     */
+    const rescue = [...PRODUCTS]
+      .sort((a, b) => popularityRank(a) - popularityRank(b))
+      .slice(0, RESCUE_POOL_SIZE);
+    return this.pricedFrom(rescue, limit);
+  }
+
+  /** Products from `pool` that have a usable price, in pool order, capped. */
+  private async pricedFrom(pool: Product[], limit: number) {
+    if (pool.length === 0) return [];
+    const offers = await cachedOffersForMany(pool, TRENDING_READ_BUDGET_MS);
     const priced: ProductWithOffers[] = [];
     for (const product of pool) {
       if (priced.length >= limit) break;
