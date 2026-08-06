@@ -1,3 +1,4 @@
+import { loadEnvLocal } from "./env-local.ts";
 /**
  * Why the trending strip renders empty — every stage of the real pipeline.
  *
@@ -21,6 +22,10 @@ import {
 } from "../src/lib/searchLog.ts";
 import { cachedOffersForMany } from "../src/lib/scrape/cachedOffers.ts";
 import { withOffers } from "../src/lib/pricing.ts";
+
+// Plain `node` does not read `.env.local`; the price cache key is prefixed by
+// PRICE_CACHE_KEY_PREFIX, so without this the cache reads as empty. See env-local.ts.
+loadEnvLocal();
 
 const STRIP_LENGTH = 12;
 const line = (s = "") => console.log(s);

@@ -1,3 +1,4 @@
+import { loadEnvLocal } from "./env-local.ts";
 /**
  * The real-cell corpus: every cached (product × store) price, with the store's
  * own title, read in one MGET.
@@ -24,6 +25,10 @@ import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { readManyPrices } from "../src/lib/scrape/priceCache.ts";
 import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+
+// Plain `node` does not read `.env.local`; the price cache key is prefixed by
+// PRICE_CACHE_KEY_PREFIX, so without this the cache reads as empty. See env-local.ts.
+loadEnvLocal();
 
 /**
  * Hand-classified ground truth, so "wrong-match rate" is measured against a

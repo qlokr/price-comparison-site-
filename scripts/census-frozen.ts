@@ -1,3 +1,4 @@
+import { loadEnvLocal } from "./env-local.ts";
 /**
  * The real-cell census, re-run against a **frozen** snapshot instead of the
  * live cache — per store, so a rule change can be judged store by store.
@@ -20,6 +21,10 @@ import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
 import type { StoreId } from "../src/lib/types.ts";
+
+// Plain `node` does not read `.env.local`; the price cache key is prefixed by
+// PRICE_CACHE_KEY_PREFIX, so without this the cache reads as empty. See env-local.ts.
+loadEnvLocal();
 
 const file = process.argv[2] ?? "tmp/calib/baseline-cells.tsv";
 

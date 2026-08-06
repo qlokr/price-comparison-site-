@@ -126,6 +126,18 @@ curl "http://localhost:3000/api/clicks"                          # dev only; 404
   guard or a dynamic `import()`. That file is bundled for the edge and browser builds too,
   and webpack resolves statically: the build dies with `UnhandledSchemeError: Reading from
   "node:dns" is not handled by plugins`.
+- **A cache-reading script without `.env.local` reports an EMPTY CACHE.** `next dev` loads
+  that file; plain `node` does not, and the price cache key is prefixed by
+  `PRICE_CACHE_KEY_PREFIX` (`v2` here, so keys are `v2.0:price:amazon:…`). Run a diagnostic
+  without it and it looks under `price:amazon:…`, finds nothing, and reports **0 cells** —
+  which is indistinguishable from a genuinely cold cache. That was believed for a whole
+  report: `census:cells` said "0 of 2,043 probed" while Redis held 18 price keys and the
+  home strip could have rendered 7 cards. `scripts/env-local.ts` now loads it for the
+  cache-reading diagnostics (`census:cells`, `census:frozen`, `diag:confidence`,
+  `diag:striprender`); an inline variable still wins, so `CACHE_BACKEND=memory npm run …`
+  keeps working. It is **not** loaded globally from `register-hooks.mjs` on purpose — that
+  would set `SCRAPE_*` for every script and break `test:pipeline`'s one-enabled-store
+  assertions, the same trap already recorded for sourcing the file into a shell.
 - After editing `src/lib/data/*.ts` the in-process cache can serve stale results for up to
   `SEARCH_CACHE_TTL_SECONDS`. Restart if numbers look frozen.
 

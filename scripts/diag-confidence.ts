@@ -1,8 +1,13 @@
+import { loadEnvLocal } from "./env-local.ts";
 import type { StoreId } from "../src/lib/types.ts";
 import { readFileSync } from "node:fs";
 import { PRODUCTS } from "../src/lib/products.ts";
 import { readManyPrices } from "../src/lib/scrape/priceCache.ts";
 import { capacityPasses, scoreMatch } from "../src/lib/scrape/priceFetcher.ts";
+
+// Plain `node` does not read `.env.local`; the price cache key is prefixed by
+// PRICE_CACHE_KEY_PREFIX, so without this the cache reads as empty. See env-local.ts.
+loadEnvLocal();
 const truth=new Map();
 for(const line of readFileSync("scripts/cell-truth.tsv","utf8").split(/\r?\n/)){
   if(!line.trim()||line.startsWith("#"))continue;
