@@ -239,5 +239,77 @@ const [a, b, c] = PRODUCTS;
   clearPriceCache();
 }
 
+// --------------------------------------------- enough cards to actually drift
+/**
+ * **The auto-motion cannot start unless the row overflows**, and that is a data
+ * property, not a CSS one.
+ *
+ * The strip was reported as "does not move". It was not the animation: the
+ * `requestAnimationFrame` loop, the hover/focus/touch pauses, the permanent
+ * stop after a manual scroll, reduced-motion and the RTL sign are all verified
+ * green by `npm run diag:strip` against a real browser. The cause was upstream
+ * — **zero cards rendered**, so `TrendingStrip` returned `null` and there was
+ * nothing to animate. The loop also returns early when `scrollWidth -
+ * clientWidth <= 1`, so even one or two cards would sit still on a wide screen
+ * and look identical to a broken animation.
+ *
+ * So this asserts the condition the animation needs and that a unit test can
+ * actually reach: given enough priced products, the strip ships enough cards to
+ * overflow a reference desktop viewport. The browser-side timing properties
+ * stay in `diag:strip`, which needs Chrome and a running server and cannot be
+ * a CI unit test.
+ */
+{
+  const { MockProductDataSource } = await import("../src/lib/sources/mock-source.ts");
+  const { writePrice, clearPriceCache } = await import("../src/lib/scrape/priceCache.ts");
+  const { readFileSync } = await import("node:fs");
+
+  /**
+   * Card geometry, taken from `TrendingStrip.tsx`. Asserted against the source
+   * rather than trusted, because the arithmetic below is meaningless if the
+   * card is re-sized and this is not — the two would drift silently and the
+   * test would keep passing while the row stopped overflowing.
+   */
+  const CARD_PX = 240; // w-[15rem]
+  const GAP_PX = 12; // gap-3
+  const REFERENCE_VIEWPORT_PX = 1280;
+  const strip = readFileSync("src/components/TrendingStrip.tsx", "utf8");
+  check("the card is still w-[15rem]", strip.includes("w-[15rem]"), true);
+  check("the row still uses gap-3", strip.includes("gap-3"), true);
+  check("an empty list still renders nothing at all", strip.includes("if (items.length === 0) return null;"), true);
+
+  clearPriceCache();
+  clearCache();
+  const source = new MockProductDataSource();
+  const wanted = 12;
+  for (const product of PRODUCTS.slice(0, 40)) {
+    await writePrice("amazon", product.name, {
+      storeId: "amazon",
+      name: product.name,
+      price: 999.01,
+      currency: "SAR",
+      sourcePrice: 999.01,
+      sourceCurrency: "SAR",
+      url: "https://example.invalid/x",
+      inStock: true,
+      exactVariant: true,
+      confidence: "high",
+      scrapedAt: Date.now(),
+    });
+  }
+  clearCache();
+
+  const cards = await source.trending(wanted);
+  const rowWidth = cards.length * CARD_PX + Math.max(0, cards.length - 1) * GAP_PX;
+  const minCards = Math.ceil((REFERENCE_VIEWPORT_PX + GAP_PX) / (CARD_PX + GAP_PX));
+  check(`with 40 products priced the strip ships ${cards.length} cards`, cards.length >= minCards, true);
+  check(
+    `…which is ${rowWidth}px, wide enough to overflow ${REFERENCE_VIEWPORT_PX}px and drift`,
+    rowWidth > REFERENCE_VIEWPORT_PX,
+    true,
+  );
+  clearPriceCache();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
