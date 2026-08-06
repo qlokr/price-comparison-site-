@@ -3187,6 +3187,155 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// Price fidelity: we must never quote more than the store's own lowest price
+// ---------------------------------------------------------------------------
+/**
+ * **The invariant that would have caught the Jarir defect on day one, and it
+ * needs no ground truth.**
+ *
+ * Jarir's row carried `price: 379` and, inside a stringified blob,
+ * `GTM_final_price: 349`. We quoted 379 on 43.9% of its rows. Nothing detected
+ * it for as long as the field went unread, because every check in this project
+ * asks *which product* a row is, and none asked whether the **number** was the
+ * one the store charges.
+ *
+ * The rule is store-agnostic and deliberately blunt: collect every price-named
+ * field on a row — descending into JSON held in strings, which is where Jarir
+ * hides its — and require the price we publish to be **no higher than the
+ * lowest of them**.
+ *
+ *  • a "was"/list price is always higher, so it never trips this;
+ *  • a discount or saving is a *delta*, not a price, so `save`/`discount` are
+ *    excluded by name — including them would flag every discounted row;
+ *  • anything lower than what we quote is, by definition, a price the shopper
+ *    could have paid and we did not offer.
+ *
+ * It needs no truth file and no hand classification: it is an internal
+ * consistency check between the payload and our own output.
+ */
+type PriceField = { key: string; value: number };
+const PRICE_NAME = /price/i;
+const NOT_A_PRICE = /save|saving|discount|percent|off\b/i;
+
+/** Every price-like number on a row, including inside stringified JSON. */
+function priceFields(node: unknown, depth = 0, out: PriceField[] = []): PriceField[] {
+  if (depth > 12) return out;
+  if (Array.isArray(node)) {
+    for (const v of node) priceFields(v, depth + 1, out);
+  } else if (node && typeof node === "object") {
+    for (const [k, v] of Object.entries(node)) {
+      const n = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : null;
+      if (n !== null && n > 0 && PRICE_NAME.test(k) && !NOT_A_PRICE.test(k)) out.push({ key: k, value: n });
+      priceFields(v, depth + 1, out);
+    }
+  } else if (typeof node === "string") {
+    const t = node.trim();
+    // The Jarir shape: JSON held in a string, one parse deeper than a key scan.
+    if (t.startsWith("{") || t.startsWith("[")) {
+      try {
+        priceFields(JSON.parse(t), depth + 1, out);
+      } catch {
+        /* not JSON after all */
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The regression fixture, in the exact shape Jarir serves. Pre-fix this quoted
+ * 379 against a stated 349 and the invariant fires; post-fix it quotes 349.
+ */
+{
+  const jarirRow = {
+    value: "Logitech MX Master 3S Mouse, Bluetooth, Optical, Darkfield 200-8000 DPI, Pale Grey",
+    data: {
+      price: 379,
+      url: "https://www.jarir.com/logitech-mx-mouse-588265.html",
+      metadata: {
+        brand: "Logitech",
+        additionalDataToReturn: JSON.stringify({ GTM_final_price: 349, GTM_product_save: "30.000000" }),
+      },
+    },
+  };
+  const fields = priceFields(jarirRow);
+  check(
+    "the invariant sees the price hidden inside a stringified blob",
+    fields.some((f) => f.key === "GTM_final_price" && f.value === 349),
+    true,
+  );
+  const parsed = STORE_SCRAPE_CONFIG.jarir.jsonSearch!.extract({ response: { results: [jarirRow] } })[0];
+  const lowest = Math.min(...fields.map((f) => f.value));
+  check("jarir: we quote no more than the store's lowest stated price", Number(parsed?.price) <= lowest, true);
+  check("…and the pre-fix value would have failed it", 379 <= lowest, false);
+}
+/** eXtra's `wasPrice` is higher, so a was-price must never trip the rule. */
+{
+  const row = { nameEn: "x", price: 75, wasPrice: 249, available: "true", productCode: "1" };
+  const fields = priceFields(row);
+  check("extra: a was-price does not trip the invariant", 75 <= Math.min(...fields.map((f) => f.value)), true);
+}
+
+/**
+ * …and the same invariant over **every captured row of every JSON store**, so
+ * it is checked against real payloads rather than only the fixture. Skipped
+ * with a stated count when there are no captures, i.e. in CI — the fixtures
+ * above are what fail there.
+ */
+{
+  const violations: string[] = [];
+  let scanned = 0;
+  let files = 0;
+  /**
+   * Each raw row is extracted **on its own**, rather than pairing the parsed
+   * list back to the payload by title.
+   *
+   * Pairing by title was the first attempt and it reported four violations
+   * that were not real: eXtra returns the same `nameEn` twice at different
+   * prices (`Samsung, 65 inch 4K Smart TV Frame` at 4,799 and 6,099), so the
+   * lookup matched the dearer extracted row against the cheaper raw one. A
+   * scanner whose false positives look exactly like the defect it hunts is
+   * worse than no scanner — extracting one row at a time is exact.
+   */
+  const single: Record<string, (row: unknown) => unknown> = {
+    jarir: (row) => ({ response: { results: [row] } }),
+    extra: (row) => ({ response: { products: [row] } }),
+  };
+  try {
+    for (const name of readdirSync("tmp/captures").filter((f) => f.endsWith(".json"))) {
+      const store = (["jarir", "extra"] as const).find((s) => name.startsWith(s));
+      if (!store) continue;
+      const config = STORE_SCRAPE_CONFIG[store];
+      if (!config.jsonSearch) continue;
+      files += 1;
+      const raw = JSON.parse(readFileSync(`tmp/captures/${name}`, "utf8"));
+      const rows: unknown[] =
+        store === "jarir"
+          ? ((raw as { response?: { results?: unknown[] } }).response?.results ?? [])
+          : ((raw as { response?: { products?: unknown[] } }).response?.products ?? []);
+      for (const row of rows) {
+        const [parsed] = config.jsonSearch.extract(single[store](row));
+        if (!parsed || typeof parsed.price !== "number") continue;
+        scanned += 1;
+        const fields = priceFields(row);
+        if (fields.length === 0) continue;
+        const lowest = Math.min(...fields.map((f) => f.value));
+        if (parsed.price > lowest + 0.001) {
+          violations.push(`${name} quotes ${parsed.price} over ${lowest} — ${parsed.name.slice(0, 54)}`);
+        }
+      }
+    }
+  } catch {
+    /* no captures — the fixtures above are the CI gate */
+  }
+  check(
+    `price fidelity over ${scanned} real rows in ${files} JSON captures (${violations.slice(0, 2).join("; ") || "clean"})`,
+    violations.length,
+    0,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Naming the product in a compatibility clause is not naming the product
 // ---------------------------------------------------------------------------
 /**

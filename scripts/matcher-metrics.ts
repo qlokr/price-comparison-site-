@@ -130,6 +130,8 @@ const PRODUCTION_LIMIT: Record<StoreId, number> = {
   aliexpress: Number.POSITIVE_INFINITY,
 };
 const cells = new Set<string>();
+/** Classified verdicts grouped per (product x store) cell — see the note below. */
+const cellVerdicts = new Map<string, { right: number; wrong: number }>();
 let realCases = 0;
 let realAccepted = 0;
 let titles = 0;
@@ -205,6 +207,25 @@ for (const file of files) {
           stat.reachableClassified += 1;
           if (verdict === "reject") stat.reachableWrong += 1;
         }
+        /**
+         * The same verdicts re-aggregated per **cell**, which is the number a
+         * shopper experiences.
+         *
+         * The row rate is diluted by page shape: noon returns eight colourways
+         * of one Galaxy Watch, so eight correct rows counts eight times while
+         * a product with one wrong row counts once. Per (product x store) cell
+         * each product counts exactly once per store.
+         *
+         * A cell is **wrong** only when *every* classified row in it is wrong.
+         * One correct row means the selection path has something right to pick,
+         * so calling the cell wrong would blame the matcher for a page that
+         * also carried the answer. Pure re-aggregation — no new evidence.
+         */
+        const cell = `${product.id}|${storeId}`;
+        const seenCell = cellVerdicts.get(cell) ?? { right: 0, wrong: 0 };
+        if (verdict === "reject") seenCell.wrong += 1;
+        else seenCell.right += 1;
+        cellVerdicts.set(cell, seenCell);
       }
     }
   }
@@ -263,6 +284,28 @@ console.log(
  * its gate measure; `reachable-rate` is over the rows production's own cap
  * lets a shopper see. Only amazon can differ — see `PRODUCTION_LIMIT`.
  */
+{
+  let wrongCells = 0;
+  let rightCells = 0;
+  for (const v of cellVerdicts.values()) {
+    if (v.right === 0 && v.wrong > 0) wrongCells += 1;
+    else if (v.right > 0) rightCells += 1;
+  }
+  const total = wrongCells + rightCells;
+  console.log(
+    `
+per-CELL (product x store, each counted once): ${wrongCells} wrong of ${total} classified` +
+      `  =  ${pct(wrongCells, total)}`,
+  );
+  console.log(
+    `  a cell is wrong only when EVERY classified row in it is wrong; one correct row
+` +
+      `  means the page carried the answer. This is the rate a shopper experiences —
+` +
+      `  the row rate above is diluted by pages that return eight colourways of one product.`,
+  );
+}
+
 console.log(
   `
 wrong-rate is over all captured rows (amazon read at 200); reachable-rate is over
