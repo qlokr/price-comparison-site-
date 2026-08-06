@@ -3,28 +3,28 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 77224 cases, 439 classified, 93 wrong, from 1888 titles across 62 captured pages.
+# 77224 cases, 440 classified, 93 wrong, from 1888 titles across 62 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
 # fifteen were in that state when this mechanism was added.
 #
-# 562 cases stored (classified or accepted). The other
-# 76662 are unclassified rejections, which cannot move the gate.
+# 563 cases stored (classified or accepted). The other
+# 76661 are unclassified rejections, which cannot move the gate.
 #
 # Totals the gate compares directly. "accepted" is what catches a matcher
 # that loosened: newly-accepted rows arrive as *new* cases and so escape the
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=62	titles=1888	cases=77224	accepted=478
+#meta	pages=62	titles=1888	cases=77224	accepted=479
 # category        cases  accepted  classified  wrong
 # accessories      7792        51          72     18
 # cameras           713        12          13      2
 # components       2402        18          17      6
 # gaming           2005        30          34      9
 # headphones       4235        26          22     16
-# home              700        11          11      4
+# home              700        12          12      4
 # keyboards        2321        25          13     10
 # laptops         11068        45          14      6
 # mice             2266        51          32      1
@@ -250,6 +250,7 @@ macbook-air-13-m4|extra|apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu s
 macbook-air-13-m4|extra|apple macbook air m4 16gb 256gb ssd 13 inch 8 core gpu silver	accept	accept	match
 logitech-mx-master-3s|extra|logitech mx master 3s wireless mouse graphite	accept	accept	match
 logitech-mx-master-3s|extra|logitech mx master 3s wireless mouse pale grey	accept	accept	match
+philips-airfryer-3000-4-2|extra|philips 3000 series airfryer 4 2l	accept	accept	match
 ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller 2t ssd	accept	accept	match
 ps5-pro-2tb|extra|playstation 5 pro console with ea fc 26	reject	accept	match
 ps5-pro-2tb|extra|sony playstation 5 pro console with wireless controller	accept	accept	match

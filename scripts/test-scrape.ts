@@ -3187,6 +3187,52 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// The same words in a different order are not a contradiction
+// ---------------------------------------------------------------------------
+/**
+ * `numberSlots` keys a number by the word beside it, so a store re-ordering the
+ * same words moves it into a different slot. Every other notation defect in
+ * this project produced *silence* when that happened. This one produces a false
+ * **rejection**, because both sides key the same word with different values:
+ *
+ *   catalogue  Philips Airfryer 3000 Series 4.2L  ->  airfryer:3000  series:4
+ *   eXtra      Philips 3000 Series Airfryer 4.2L  ->  philips:3000   airfryer:4
+ */
+check(
+  "a re-ordered airfryer is still the same airfryer",
+  explainMatch("Philips Airfryer 3000 Series 4.2L", "Philips 3000 Series Airfryer 4.2L"),
+  null,
+);
+check(
+  "…and a different capacity of it still conflicts",
+  explainMatch("Philips Airfryer 3000 Series 4.2L", "Philips 3000 Series Airfryer 6.2L")?.split(":")[0],
+  "generation",
+);
+/**
+ * **Set equality, not subset — the whole safety argument.** These are the cases
+ * a subset test would have silenced, and each is a defect this project already
+ * paid for.
+ */
+check(
+  "Series 10 46mm still does not answer Series 11 46mm",
+  explainMatch("Apple Watch Series 11 46mm GPS", "Apple Watch Series 10 46mm GPS")?.split(":")[0],
+  "generation",
+);
+// Rejected by `model-number`, which runs first — asserted as "still rejected"
+// rather than by rule name, because which guard gets there first is not the
+// requirement and pinning it would break on an unrelated reordering.
+check(
+  "a 75-inch TV still does not answer a 27-inch monitor",
+  explainMatch('HP M27f 27" FHD Monitor', "75 Inch Neo QLED TV, QN70F, 4K, Mini LED") !== null,
+  true,
+);
+check(
+  "an iPhone 15 whose chip donates a 16 is still rejected",
+  explainMatch("Apple iPhone 16 128GB", "Apple iPhone 15, 128 GB, Black, 5G, Apple A16") !== null,
+  true,
+);
+
+// ---------------------------------------------------------------------------
 // Jarir hides the price it charges one JSON.parse deep
 // ---------------------------------------------------------------------------
 /**
