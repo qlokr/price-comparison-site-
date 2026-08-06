@@ -156,7 +156,16 @@ export const TRANSLITERATIONS: Record<string, string[]> = {
   // and the generation conflict goes unseen — the English-only fix passing while
   // the Arabic title, which is what amazon.sa actually serves, still matched.
   series: ["سيريز"],
-  buds: ["بادز"],
+  /**
+   * Both spellings, and the second was the gap.
+   *
+   * «بادز» (alif) was here alone; every catalogue `nameAr` writes «بودز» (waw)
+   * — `سامسونج جالكسي بودز 3 برو`. So the pair existed, passed a bilingual
+   * audit, and could not match the catalogue's own Arabic. It stayed invisible
+   * while `galaxy-buds*` required only `galaxy`; promoting the requirement to
+   * `buds` turned it into two `arabic-parity` failures immediately.
+   */
+  buds: ["بادز", "بودز"],
   tab: ["تاب"],
   book: ["بوك"],
 
@@ -2267,6 +2276,35 @@ export function networkTokenIndexes(tokens: string[]): Set<number> {
  * about themselves ("مناسب للألعاب").
  */
 const COMPATIBILITY_MARKERS = ["لجهاز", "متوافق", "compatible", "بديل ل", "replacement for"];
+
+/**
+ * Tokens after which a title has stopped saying what the thing *is* and
+ * started saying what it *fits*.
+ *
+ * Bilingual by construction rather than by a second table: «ل» is a prefix
+ * Arabic fuses to the noun (`لجهاز`), so the two Arabic entries here are whole
+ * tokens the tokeniser really produces, and `متوافق` is already in
+ * `COMPATIBILITY_MARKERS` above.
+ */
+const COMPATIBILITY_BOUNDARY = new Set(["for", "compatible", "fits", "لجهاز", "متوافق", "يناسب"]);
+
+/**
+ * The part of a title that describes the product itself, as tokens.
+ *
+ * Everything from the first compatibility boundary onward is what the listing
+ * *fits*, not what it is — and the distinction is the whole of the
+ * `base-model` defect below. `MACALLY Wireless Bluetooth Keyboard **for** Mac -
+ * Compatible Apple Keyboard or **MacBook** Pro/Air` is a keyboard, and the only
+ * reason it satisfied a `macbook` requirement is that the word appears in the
+ * half of the title listing the laptops it plugs into.
+ *
+ * Returns the whole token list when there is no boundary, which is the common
+ * case and must stay free.
+ */
+export function selfDescribedTokens(tokens: string[]): string[] {
+  const boundary = tokens.findIndex((token) => COMPATIBILITY_BOUNDARY.has(token));
+  return boundary === -1 ? tokens : tokens.slice(0, boundary);
+}
 
 /**
  * How far into a title to look.

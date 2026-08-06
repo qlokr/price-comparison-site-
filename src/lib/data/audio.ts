@@ -31,9 +31,9 @@ export const AUDIO: Product[] = [
   device("bose-soundlink-flex-2", "Bose SoundLink Flex (2nd gen)", "بوز ساوند لينك فليكس الجيل 2", "Bose", "headphones", SPEAKER, 749, { battery: "حتى 12 ساعة", connectivity: "Bluetooth 5.3, USB-C", extra: "مقاوم للماء IP67" }, ["بوز", "bose", "سبيكر"], "SLFlex2", "soundlink"),
 
   // ---------------------------------------------------------------- Samsung
-  device("galaxy-buds3-pro", "Samsung Galaxy Buds3 Pro", "سامسونج جالكسي بودز 3 برو", "Samsung", "headphones", EARBUDS, 849, { battery: "حتى 6 ساعات + 20 مع العلبة", connectivity: "Bluetooth 5.4, USB-C", extra: "عزل ضوضاء نشط، ترجمة فورية" }, ["بودز", "buds", "سماعة"], "SM-R630", "galaxy"),
-  device("galaxy-buds3", "Samsung Galaxy Buds3", "سامسونج جالكسي بودز 3", "Samsung", "headphones", EARBUDS, 599, { battery: "حتى 6 ساعات + 24 مع العلبة", connectivity: "Bluetooth 5.4, USB-C", extra: "عزل ضوضاء نشط" }, ["بودز", "buds", "سماعة"], "SM-R530", "galaxy"),
-  device("galaxy-buds-fe", "Samsung Galaxy Buds FE", "سامسونج جالكسي بودز اف اي", "Samsung", "headphones", EARBUDS, 299, { battery: "حتى 6 ساعات + 21 مع العلبة", connectivity: "Bluetooth 5.2, USB-C", extra: "عزل ضوضاء نشط" }, ["بودز", "buds", "سماعة"], "SM-R400", "galaxy"),
+  device("galaxy-buds3-pro", "Samsung Galaxy Buds3 Pro", "سامسونج جالكسي بودز 3 برو", "Samsung", "headphones", EARBUDS, 849, { battery: "حتى 6 ساعات + 20 مع العلبة", connectivity: "Bluetooth 5.4, USB-C", extra: "عزل ضوضاء نشط، ترجمة فورية" }, ["بودز", "buds", "سماعة"], "SM-R630", "buds"),
+  device("galaxy-buds3", "Samsung Galaxy Buds3", "سامسونج جالكسي بودز 3", "Samsung", "headphones", EARBUDS, 599, { battery: "حتى 6 ساعات + 24 مع العلبة", connectivity: "Bluetooth 5.4, USB-C", extra: "عزل ضوضاء نشط" }, ["بودز", "buds", "سماعة"], "SM-R530", "buds"),
+  device("galaxy-buds-fe", "Samsung Galaxy Buds FE", "سامسونج جالكسي بودز اف اي", "Samsung", "headphones", EARBUDS, 299, { battery: "حتى 6 ساعات + 21 مع العلبة", connectivity: "Bluetooth 5.2, USB-C", extra: "عزل ضوضاء نشط" }, ["بودز", "buds", "سماعة"], "SM-R400", "buds"),
 
   // -------------------------------------------------------------------- JBL
   device("jbl-tour-one-m2", "JBL Tour One M2 Headphones", "جي بي ال تور ون ام 2", "JBL", "headphones", OVER_EAR, 1099, { battery: "حتى 50 ساعة", connectivity: "Bluetooth 5.3, USB-C, 3.5mm", extra: "عزل ضوضاء تكيفي" }, ["جي بي ال", "jbl", "سماعة راس"], "TourOneM2", "tour"),

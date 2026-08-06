@@ -3,45 +3,45 @@
 # The gate (npm run corpus:real -- --gate) diffs against this case by case,
 # so a changed capture set shows up as added/dropped cases, never as a rate.
 #
-# 77224 cases, 440 classified, 93 wrong, from 1888 titles across 62 captured pages.
+# 77071 cases, 478 classified, 62 wrong, from 1888 titles across 62 captured pages.
 #
 # Per-category coverage AT THE TIME THIS WAS WRITTEN. A category with 0
 # classified rows has an UNKNOWN wrong-rate, not a zero one — four of
 # fifteen were in that state when this mechanism was added.
 #
-# 563 cases stored (classified or accepted). The other
-# 76661 are unclassified rejections, which cannot move the gate.
+# 559 cases stored (classified or accepted). The other
+# 76512 are unclassified rejections, which cannot move the gate.
 #
 # Totals the gate compares directly. "accepted" is what catches a matcher
 # that loosened: newly-accepted rows arrive as *new* cases and so escape the
 # case-by-case diff entirely, which is the one direction that puts a wrong
 # price in front of a shopper. Only compared when the capture set is
 # identical — a new capture legitimately adds accepted rows.
-#meta	pages=62	titles=1888	cases=77224	accepted=479
+#meta	pages=62	titles=1888	cases=77071	accepted=406
 # category        cases  accepted  classified  wrong
-# accessories      7792        51          72     18
+# accessories      7792        45          73     13
 # cameras           713        12          13      2
 # components       2402        18          17      6
-# gaming           2005        30          34      9
-# headphones       4235        26          22     16
-# home              700        12          12      4
-# keyboards        2321        25          13     10
-# laptops         11068        45          14      6
+# gaming           2005        29          34      8
+# headphones       4082        10          20      2
+# home              700        11          12      3
+# keyboards        2321        19          16      7
+# laptops         11068        10          44      1
 # mice             2266        51          32      1
 # monitors         3767         5           2      1
 # smartphones     18877       118          83      1
 # storage          3193         6           6      3
-# tablets          8345        24          18      6
+# tablets          8345        16          24      4
 # tv               3459        21          44      9
 # wearables        6081        35          58      1
-galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	reject	brand-field
+galaxy-s24-128|amazon|soundform wired headphones with usb c connector in ear earphones with microphone for iphone 16 15 ipad mini galaxy s24 android more pink	reject	reject	base-model
 airpods-max-usbc|amazon|airpods max 2 wireless over ear headphones active noise cancellation adaptive audio personalized spatial audio bluetooth headphones for iphone midnight	reject	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone midnight	accept	accept	match
 airpods-max-usbc|amazon|airpods max wireless over ear headphones pro level active noise cancellation transparency mode personalized spatial audio usb c charging bluetooth headphones for iphone orange	accept	accept	match
 airpods-max-usbc|amazon|airpods max wireless headphones active noise cancelling at pro level transparency mode personalized 3d audio usb c charging case blue	accept	accept	match
 beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats white	accept	accept	match
 beats-fit-pro|amazon|fit pro true wireless noise cancelling earbuds active noise cancelling sweat resistant earphones compatible with apple android class 1 bluetooth built in microphone beats black	accept	accept	match
-apple-homepod-mini|amazon|light guide wall mount for dot 5th gen 2022 for dot 4th 5th generation smart speaker apple homepod mini frosted matte removable for bedroom living room bathroom 1 pack circular	?	accept	match
+apple-homepod-mini|amazon|light guide wall mount for dot 5th gen 2022 for dot 4th 5th generation smart speaker apple homepod mini frosted matte removable for bedroom living room bathroom 1 pack circular	reject	reject	base-model
 bose-soundlink-flex-2|amazon|soundlink flex portable bluetooth speaker 2nd gen portable outdoor speaker with hi fi audio up to 12 hours battery life waterproof and dustproof twilight blue limited edition color	?	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
 apple-watch-series-11-46|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	accept	accept	match
@@ -52,14 +52,14 @@ xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black alumin
 xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with jet black aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
 xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band m l sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
 xiaomi-watch-s4|amazon|watch series 11 gps 46mm smartwatch with space grey aluminium case with black sport band s m sleep score fitness tracker health monitoring always on display water resistant	reject	reject	brand-field
-apple-silicone-case-magsafe|amazon|compatible with apple watch series 11 10 46mm case 2pcs silicone protective case cover anti scratch shockproof protective shell bezel bumper frame for iwatch 10 11 46mm accessories	reject	accept	match
+apple-silicone-case-magsafe|amazon|compatible with apple watch series 11 10 46mm case 2pcs silicone protective case cover anti scratch shockproof protective shell bezel bumper frame for iwatch 10 11 46mm accessories	reject	reject	base-model
 apple-clear-case-magsafe|amazon|2 pack hard clear case with tempered glass screen protector for apple watch ultra thin anti scratch protective cover for iwatch compatible with 46mm apple watch series 11 2025 series 10	reject	accept	match
 amazon-echo-show-8|amazon|echo show 8 newest gen vibrant hd 8 7 display with spatial audio and alexa graphite	accept	accept	match
 amazon-echo-show-8|amazon|echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa charcoal	accept	accept	match
 amazon-echo-show-8|amazon|echo show 8 2nd gen 8 hd smart display with bluetooth and alexa use your voice to control smart home devices play the quran or music and more speaks english khaleeji white	accept	accept	match
 amazon-echo-show-8|amazon|echo show 8 3rd generation 2023 release hd smart touchscreen with spatial audio smart home hub and alexa glacier white	accept	accept	match
 amazon-echo-show-8|amazon|echo show 8 2nd gen white bundle with ring video doorbell 2nd gen	reject	accept	match
-amazon-echo-show-8|amazon|adjustable magnetic speaker holder with anti slip base rotatable mount bracket universal stand compatible with amazon echo show 8 echo show 10 and more smart display devices	reject	accept	match
+amazon-echo-show-8|amazon|adjustable magnetic speaker holder with anti slip base rotatable mount bracket universal stand compatible with amazon echo show 8 echo show 10 and more smart display devices	reject	reject	base-model
 amazon-echo-show-8|amazon|amazon echo show 8 3 generation benutzerhandbuch	reject	accept	match
 amazon-echo-show-8|amazon|amazon echo show 8 das detaillierteste handbuch für das amazon echo show 8 anleitungen einstellung ifttt skills lustiges	reject	accept	match
 amazon-echo-show-8|amazon|video doorbell 3 by amazon echo show 8 white	accept	accept	match
@@ -80,13 +80,9 @@ galaxy-a16-128|amazon|galaxy a16 android smartphone dual sim mobile phone 4gb ra
 galaxy-a16-128|amazon|galaxy a16 android smartphone dual sim mobile phone 4gb ram 128gb storage black ksa version	accept	accept	match
 galaxy-a16-128|amazon|galaxy a16 5g android smartphone dual sim mobile phone 4gb ram 128gb storage blue black ksa version	accept	accept	match
 galaxy-a06-64|amazon|galaxy a06 lte android smartphone dual sim mobile phone 4gb ram 64gb storage light blue ksa version	accept	accept	match
-galaxy-buds-fe|amazon|galaxy s25 fe ai phone icyblue 8gb ram 128gb storage 50mp camera 6 7 display slim lighter design exclusive 6 months extended manufacturer warranty ksa version	reject	accept	match
-galaxy-buds-fe|amazon|galaxy s25 fe 5g smartphone android 8gb ram octa core 1 3ghz 6 7 inch full hd 120hz jetblack 128gb	reject	accept	match
-galaxy-buds-fe|amazon|galaxy s23 fe 5g dual sim android smartphone 8gb ram 128gb storage graphite ksa version	reject	accept	match
-galaxy-buds-fe|amazon|galaxy s21 fe dual sim 128gb rom 6gb ram gsm cdma factory unlocked 5g smartphone graphite international version	reject	accept	match
-xbox-series-x-1tb|amazon|blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	reject	brand-field
+xbox-series-x-1tb|amazon|blackshark v3 x hyperspeed wireless gaming headset for xbox 50mm drivers cardioid mic 2 4 ghz bluetooth usb works with pc mac ps5 nintendo switch long battery life black	reject	reject	base-model
 nintendo-switch-oled|amazon|cloud alpha gaming headset dual chamber drivers legendary comfort aluminum frame detachable microphone works on pc ps4 ps5 xbox one xbox series x s nintendo switch and mobile red	reject	reject	brand-field
-nintendo-switch-oled|amazon|hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	reject	accept	match
+nintendo-switch-oled|amazon|hyperxss cloud 3 iii wired gaming headset with dts sound mic support hyperxss software usb gaming headphone for pc pss хвoxѕ switch c3 black red	reject	reject	base-model
 hyperx-cloud-stinger-2|amazon|cloud stinger 2 gaming headset dts headphone x spatial audio lightweight over ear headset with mic swivel to mute function 50mm drivers pc compatible black	accept	accept	match
 logitech-g735-wireless|amazon|cloud alpha wireless gaming headset for pc 300 hour battery life dts headphone x spatial audio memory foam dual chamber drivers noise canceling mic durable aluminum frame red black	reject	reject	brand-field
 logitech-g735-wireless|amazon|cloud jet gaming wireless headset black	reject	reject	brand-field
@@ -109,17 +105,17 @@ ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb space grey 7th generation	acce
 ipad-mini-7-256|amazon|2024 ipad mini wi fi 256gb starlight 7th generation	accept	accept	match
 spigen-liquid-air-case|amazon|ipad air 11 inch m2 liquid retina display 256gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life blue	reject	reject	brand-field
 spigen-liquid-air-case|amazon|ipad air 13 inch m2 liquid retina display 512gb landscape 12mp front camera 12mp back camera wi fi 6e 5g cellular with esim touch id all day battery life space grey	reject	reject	brand-field
-apple-pencil-pro|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
-apple-pencil-usbc|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	product-line
+apple-pencil-pro|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	base-model
+apple-pencil-usbc|amazon|stylus pen for apple ipad 2018 2026 with 13 min fast charge purple palm rejection pencil with tilt sensitivity for ipad air 3 4 5 6 mini 5 6 ipad 6 7 8 9 10 ipad pro 11 12 9 m4 writing	reject	reject	base-model
 paperlike-screen-protector|amazon|paper matte screen protector for ipad a16 11th 10th gen 1 pack for 2025 2022 model anti glare matte finish writing drawing optimization anti fingerprint	reject	accept	match
 paperlike-screen-protector|amazon|screen protector for ipad 10 2 inches 2019	accept	accept	match
 paperlike-screen-protector|amazon|paper screen protector for ipad a16 11th 10th generation 2025 2022 anti glare matte pet film for drawing	reject	accept	match
 paperlike-screen-protector|amazon|feel screen protector matte film for 11 inch tablet paperlike writing drawing protective shield anti glare scratch resistant guard for artists no bubble easy install cover	reject	accept	match
 paperlike-screen-protector|amazon|2pack fortunemore paperlike screen compatible with ipad a16 2025 11th 10th 2022 generation 11 inch 10 9 screen protector anti glare matte pet paper film for drawing easy installation	reject	accept	match
-paperlike-screen-protector|amazon|2pcs lukione compatible with ipad 10 2 inch 9th generation 2021 8th 2020 tablet paper screen protector write like paper screen protective film	reject	accept	match
+paperlike-screen-protector|amazon|2pcs lukione compatible with ipad 10 2 inch 9th generation 2021 8th 2020 tablet paper screen protector write like paper screen protective film	reject	reject	base-model
 paperlike-screen-protector|amazon|11 inch paper screen protector adapted to ipadair 11 inch m3 m2 2025 2024 anti glare matte pet film for drawing	reject	accept	match
 paperlike-screen-protector|amazon|2 pack like paper screen protector for ipad 10th 2022 10 9 ipad 11th a16 2025 11 matte anti glare pet film blue light filter eye protection cover drawing writing feel like on paper	reject	accept	match
-paperlike-screen-protector|amazon|for ipad 11th 2025 10th 2022 11 10 9 screen protector 1 pack hd clear tempered glass for ipad 11th gen 2025 and 10th gen 2022 11 10 9	reject	accept	match
+paperlike-screen-protector|amazon|for ipad 11th 2025 10th 2022 11 10 9 screen protector 1 pack hd clear tempered glass for ipad 11th gen 2025 and 10th gen 2022 11 10 9	reject	reject	base-model
 paperlike-screen-protector|amazon|screen protector tempered glass for ipad 2022 10th gen 10 9 inch ipad a16 11th 11inch generation 2025	reject	accept	match
 paperlike-screen-protector|amazon|2 pack screen protector for ipad a16 2025 11th 10th 2022 generation 11 inch 10 9 hd clear 9h hardness tempered glass film compatible with ipad 11 10 gen anti scratch impact resistant	reject	accept	match
 razer-deathadder-v3|amazon|deathadder v3 wired gaming mouse 59g ultra lightweight pro 30k optical sensor gen 3 fast switches 8k hz hyperpolling 6 programmable buttons ergonomic speedflex cable black	?	accept	match
@@ -357,13 +353,13 @@ sandisk-extreme-portable-2tb|jarir|sandisk extreme v2 portable ssd solid state d
 sandisk-extreme-portable-2tb|jarir|sandisk extreme portable ssd solid state drive 2 tb white	accept	accept	match
 samsung-q60d-55|jarir|samsung 55 smart tv 4k neo qled 100 hz black 5qn1ef	reject	reject	panel
 samsung-q60d-55|jarir|haier 55 smart tv 4k qled 60 hz black h6f	reject	reject	brand-field
-ipad-air-11-m2-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+ipad-air-11-m2-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	reject	base-model
 ipad-11-a16-128|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
-ipad-11-a16-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
+ipad-11-a16-128|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	reject	base-model
 ipad-10-9-64|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	reject	accessory-word
 apple-smart-folio-ipad|noon|apple magic keyboard folio ipad keyboard for ipad a16 and 10th generation detachable two piece design that attaches magnetically built in trackpad arabic white	reject	accept	match
 apple-smart-folio-ipad|noon|apple magic keyboard folio for ipad 10th generation international english white	reject	accept	match
-apple-smart-folio-ipad|noon|baeko 13 inch tablet sleeve bag protective case for ipad pro m4 2024 6 5 4 3 gen 2018 2022 compatible with magic keyboard amp smart keyboard folio black	reject	reject	product-line
+apple-smart-folio-ipad|noon|baeko 13 inch tablet sleeve bag protective case for ipad pro m4 2024 6 5 4 3 gen 2018 2022 compatible with magic keyboard amp smart keyboard folio black	reject	reject	base-model
 apple-pencil-pro|noon|tinymoose ipad keyboard amp pencil pro 2 bundle spacepad pro magic keyboard for ipad pro 11 quot m4 amp m5 with arabic english backlit keys 5 way multi touch touchpad led battery display 7 color backlit adjustable stand pencil pro 2 ipad pen for all ipad models 2018 2026	reject	reject	product-line
 apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 13 inch m5 and m4 great typing experience built in trackpad function row arabic black	accept	accept	match
 apple-magic-keyboard-ipad|noon|apple magic keyboard for ipad pro 11 inch m4 black	accept	accept	match
@@ -374,50 +370,50 @@ apple-magic-keyboard-ipad|noon|nueek arabic amp english magic keyboard for ipad 
 apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english white	accept	accept	match
 apple-magic-keyboard-ipad|noon|apple ipad magic keyboard for ipad pro 11 inch m5 and m4 great typing experience built in trackpad function row interntational english black	accept	accept	match
 apple-magic-keyboard-ipad|noon|remax 11 inch magic magnetic keyboard in english compatible with ipad pro 1st 2nd 3rd 4th generation 10 9 inch ipad air 4th 5th generation ipad air m2 m3 keyboard cover with battery indicator magnetic back cover and smart trackpad floating stand and smart cover	reject	accept	match
-macbook-pro-16-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-pro-16-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-pro-16-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-pro-16-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-pro-16-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-pro-14-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-pro-14-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-pro-14-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-pro-14-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-pro-14-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-pro-14-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-pro-14-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-pro-14-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-pro-14-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-pro-14-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-15-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-15-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-air-15-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-air-15-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-air-15-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-13-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-13-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-air-13-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-air-13-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-air-13-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-13-m3|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-13-m3|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-macbook-air-13-m3|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	?	accept	match
-macbook-air-13-m3|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	?	accept	match
-macbook-air-13-m3|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-macbook-air-13-m2|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
-macbook-air-13-m2|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	accept	match
-macbook-air-13-m2|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	accept	match
-macbook-air-13-m2|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	accept	match
-macbook-air-13-m2|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
-ipad-pro-13-m4-1tb|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-ipad-pro-13-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-ipad-pro-11-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-ipad-air-13-m2-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-ipad-air-11-m2-128|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-ipad-10-9-64|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
-logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	?	accept	match
-logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-logitech-k380-multi|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
+macbook-pro-16-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-pro-16-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-pro-16-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-pro-16-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-pro-16-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-pro-14-m4-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-pro-14-m4-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-pro-14-m4-pro|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-pro-14-m4-pro|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-pro-14-m4-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-pro-14-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-pro-14-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-pro-14-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-pro-14-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-pro-14-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-15-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-15-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-air-15-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-air-15-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-air-15-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m4|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m4|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-air-13-m4|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-air-13-m4|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-air-13-m4|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m3|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m3|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-air-13-m3|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-air-13-m3|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-air-13-m3|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m2|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+macbook-air-13-m2|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+macbook-air-13-m2|noon|macally backlit wired keyboard for mac compatible apple keyboard with numeric keypad comfortable all day typing usb keyboard for macbook pro air imac mac mini pro	reject	reject	base-model
+macbook-air-13-m2|noon|macally wired keyboard for mac compatible apple keyboard with numeric keypad slim space saving design for macbook pro air laptop imac replacement	reject	reject	base-model
+macbook-air-13-m2|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+ipad-pro-13-m4-1tb|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+ipad-pro-13-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+ipad-pro-11-m4-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+ipad-air-13-m2-256|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+ipad-air-11-m2-128|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+ipad-10-9-64|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	reject	base-model
+logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	reject	reject	base-model
+logitech-k380-multi|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
+logitech-k380-multi|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
 keychron-k8-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
 keychron-k8-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
 keychron-k8-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
@@ -427,14 +423,14 @@ apple-magic-keyboard-touchid|noon|apple magic keyboard with touch id and numeric
 apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c white arabic 2024 official stock white	reject	accept	match
 apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id amp numeric keypad for mac ar keys mxk83ab a black	reject	accept	match
 apple-magic-keyboard-numeric|noon|apple magic keyboard with touch id and numeric keypad for mac models with apple silicon usb c black arabic 2024 official stock black	reject	accept	match
-apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	reject	accept	match
-apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac or windows pc multi device keyboard up to 3 devices compatible apple keyboard rechargeable with 110 keys 20 shortcuts and numeric keypad white	reject	reject	base-model
+apple-magic-keyboard-numeric|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
 apple-magic-keyboard-numeric|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	reject	accept	match
-apple-magic-keyboard-numeric|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	accept	match
+apple-magic-keyboard-numeric|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	reject	reject	base-model
 keychron-q1-pro|noon|macally wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
 keychron-q1-pro|noon|macally wireless bluetooth numeric keypad keyboard for laptop apple mac imac macbook pro air ipad windows pc tablet or desktop computer rechargeable 18 key slim number pad numerical numpad white	?	accept	match
 keychron-q1-pro|noon|rayihni wireless bluetooth keyboard for mac compatible apple keyboard or macbook pro air imac multi device up to 3 devices with 110 keys 20 shortcuts numeric keypad and rechargeable silver	?	accept	match
-samsung-clear-standing-cover|noon|proelife keyboard cover skin for 2023 2021 magic keyboard with touch id and numeric keypad model a2520 u s enter protector 0 12 mm tpu protector 3 keys on the left of the space bar clear	?	accept	match
+samsung-clear-standing-cover|noon|proelife keyboard cover skin for 2023 2021 magic keyboard with touch id and numeric keypad model a2520 u s enter protector 0 12 mm tpu protector 3 keys on the left of the space bar clear	reject	reject	base-model
 attack-shark-x3|noon|attack shark x3 lightweight wireless gaming mouse with tri mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac	accept	accept	match
 attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with triple mode 2 4g usb c wired bluetooth up to 26k dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac purple	accept	accept	match
 attack-shark-x3|noon|attack shark x3 wireless lightweight gaming mouse with 2 4g usb c wired bluetooth tri mode up to 26 000 dpi paw3395 optical sensor 5 programmable buttons for pc laptop win mac black	accept	accept	match
@@ -462,8 +458,8 @@ dyson-v12-detect-slim|noon|dyson detect slim absolute cordless vacuum 545 w v12 
 fujifilm-x100vi|noon|fujifilm digital camera x100vi silver	accept	accept	match
 fujifilm-x100vi|noon|fujifilm digital camera x100vi black	accept	accept	match
 fujifilm-x100vi|noon|fujifilm x100vi digital camera silver	accept	accept	match
-samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras silver 4555	reject	accept	match
-samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras black 4556	reject	accept	match
+samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras silver 4555	reject	reject	base-model
+samsung-silicone-case-grip|noon|smallrig x100vi x100v handgrip l shape grip with quick release plate for arca lightweight silicone side handle shutter button and hot shoe cover for fujifilm x100vi x100v cameras black 4556	reject	reject	base-model
 galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	accept	accept	match
 galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	accept	accept	match
 galaxy-s25-fe-256|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	accept	accept	match
@@ -493,17 +489,17 @@ galaxy-a16-128|noon|samsung galaxy a16 dual sim 4g black 4gb ram 128gb middle ea
 galaxy-a16-128|noon|samsung galaxy a16 4g dual sim light green 4gb ram 128gb middle east version	accept	accept	match
 galaxy-s25-edge-256|noon|samsung galaxy s25 edge ai phone dual sim titanium icyblue 12gb ram 256gb middle east version	accept	accept	match
 galaxy-tab-a9-plus-128|noon|samsung galaxy tab a9 plus silver 8gb ram 128gb 5g middle east version	accept	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe dual sim jetblack 8gb 512gb 5g middle east version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	reject	accept	match
-galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	reject	accept	match
-galaxy-buds-fe|noon|habltech breathable silicone sport samsung galaxy watch 7 band 40mm 44mm watch strap watchband for galaxy watch fe 40 mm galaxy watch 6 5 4 band 40mm 44mm galaxy watch 6 classic 43mm 47mm fro women men	?	accept	match
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 128gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g icyblue 8gb ram 128gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 128gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 256gb middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe dual sim jetblack 8gb 512gb 5g middle east version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g jetblack 8gb ram 256gb international version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g navy 8gb ram 128gb international version	reject	reject	base-model
+galaxy-buds-fe|noon|samsung galaxy s25 fe ai dual sim 5g white 8gb ram 256gb international version	reject	reject	base-model
+galaxy-buds-fe|noon|habltech breathable silicone sport samsung galaxy watch 7 band 40mm 44mm watch strap watchband for galaxy watch fe 40 mm galaxy watch 6 5 4 band 40mm 44mm galaxy watch 6 classic 43mm 47mm fro women men	reject	reject	base-model
 galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium silver titanium silver	accept	accept	match
 galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm international version lte smartwatch durable titanium casing cushion design quick button al powered health monitoring titanium gray titanium gray	accept	accept	match
 galaxy-watch-ultra-47|noon|samsung galaxy watch ultra 2025 47mm ksa version lte smartwatch 64gb storage durable titanium casing cushion design quick button al powered health monitoring titanium blue titanium blue	accept	accept	match

@@ -35,6 +35,7 @@ import {
   numberSlots,
   letterCodes,
   romanGenerations,
+  selfDescribedTokens,
   panelFamilies,
   wordSlots,
   catalogueProduct,
@@ -902,8 +903,46 @@ export function explainMatch(
    * (`Xiaomi 15`) has no such token, and inventing one would reject its own
    * listings.
    */
-  if (baseModel && !matchesToken(baseModel, new Set(tokenizeForMatch(candidateName)), candidate)) {
-    return `base-model: listing does not name "${baseModel}"`;
+  if (baseModel) {
+    const allTokens = tokenizeForMatch(candidateName);
+    if (!matchesToken(baseModel, new Set(allTokens), candidate)) {
+      return `base-model: listing does not name "${baseModel}"`;
+    }
+    /**
+     * …and it must name it as **what it is**, not as what it fits.
+     *
+     * The required token was checked against the whole title, so a listing
+     * naming the product only in its *compatibility* clause satisfied it.
+     * `MACALLY Wireless Bluetooth Keyboard for Mac - Compatible Apple Keyboard
+     * or MacBook Pro/Air` is a keyboard, and it answered a query for a
+     * `MacBook Air` because `macbook` appears in the half of the title listing
+     * the laptops it plugs into.
+     *
+     * `looksLikeCompatibilityItem` cannot reach these and it is worth saying
+     * why, because the obvious move is to widen it instead. It reads the
+     * **head field** — everything before the first delimiter — deliberately, so
+     * that `Sony DualSense Wireless Controller, Wireless, For PlayStation 5`
+     * stays a product. The Macally head is `MACALLY Wireless Bluetooth Keyboard
+     * for Mac`, which names none of the query's distinctive tokens on either
+     * side of its `for`, so the rule is correctly silent. The word that does
+     * the damage — `MacBook` — is past the ` - ` delimiter, outside the head
+     * entirely.
+     *
+     * So this is not a compatibility *classifier*, it is a narrowing of where
+     * the requirement may be satisfied: before the first `for` / `compatible` /
+     * `fits` / «لجهاز» / «متوافق». A title with no such boundary is unaffected,
+     * which is nearly all of them.
+     *
+     * Safe for the shape that looks most at risk — Apple's own
+     * `AirPods Max Wireless Over-Ear Headphones, …, Bluetooth Headphones for
+     * iPhone – Midnight` says `for iPhone` too, and still passes, because
+     * `airpods` is the first word and the requirement only has to be met
+     * *somewhere* before the boundary.
+     */
+    const selfTokens = selfDescribedTokens(allTokens);
+    if (!matchesToken(baseModel, new Set(selfTokens), selfTokens.join(" "))) {
+      return `base-model: listing names "${baseModel}" only as something it is compatible with`;
+    }
   }
 
   // Token presence is checked against the whole title (generous: capacity and

@@ -3187,6 +3187,79 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// Naming the product in a compatibility clause is not naming the product
+// ---------------------------------------------------------------------------
+/**
+ * The required token was checked against the whole title, so a listing that
+ * names the product only in its *compatibility* clause satisfied it. noon's
+ * `MACALLY Wireless Bluetooth Keyboard for Mac - Compatible Apple Keyboard or
+ * MacBook Pro/Air` is a keyboard, and it answered queries for **seven**
+ * different MacBooks and six iPads because `macbook` appears in the half of the
+ * title listing what it plugs into.
+ *
+ * Measured: 58 accepted rows removed, **all 58 hand-classified wrong**, zero
+ * correct cells lost. noon's wrong count went 81 -> 29.
+ *
+ * `looksLikeCompatibilityItem` cannot reach these, and widening it is the wrong
+ * move: it reads the **head field** on purpose so that a genuine peripheral
+ * naming a console after `for` stays a product. The Macally head is
+ * `MACALLY Wireless Bluetooth Keyboard for Mac`, which names none of the
+ * query's distinctive tokens on either side of its `for` — the damaging word
+ * sits past the ` - ` delimiter, outside the head entirely.
+ */
+const MACALLY = "MACALLY Wireless Bluetooth Keyboard for Mac - Compatible Apple Keyboard or MacBook Pro/Air, iMac - Multi-Device";
+check(
+  "a keyboard is not a MacBook because it lists MacBooks",
+  explainMatch('Apple MacBook Air 13" M2 8GB 256GB', MACALLY, { baseModel: "macbook" })?.split(":")[0],
+  "base-model",
+);
+check(
+  "…and the message says which of the two base-model failures it is",
+  explainMatch('Apple MacBook Air 13" M2 8GB 256GB', MACALLY, { baseModel: "macbook" })?.includes("compatible with"),
+  true,
+);
+/**
+ * The safety cases, and the first is the one that looks most at risk: Apple's
+ * own AirPods Max listing really does end `Bluetooth Headphones for iPhone`.
+ * It passes because the requirement only has to be met *somewhere* before the
+ * boundary, and `AirPods` is the first word.
+ */
+check(
+  "Apple's own 'Headphones for iPhone' title still matches AirPods Max",
+  explainMatch(
+    "Apple AirPods Max (USB-C)",
+    "AirPods Max Wireless Over-Ear Headphones, Pro-Level Active Noise Cancellation, USB-C Charging, Bluetooth Headphones for iPhone – Midnight",
+    { baseModel: "airpods" },
+  ),
+  null,
+);
+check(
+  "a DualSense named before the 'For' is still the controller",
+  explainMatch(
+    "Sony DualSense Wireless Controller",
+    "Sony DualSense Wireless Controller, Wireless, For PlayStation 5",
+    { baseModel: "dualsense" },
+  ),
+  null,
+);
+check(
+  "a title with no compatibility boundary is untouched",
+  explainMatch('Apple MacBook Air 13" M2 8GB 256GB', "Apple MacBook Air 13 inch M2 8GB 256GB Midnight", { baseModel: "macbook" }),
+  null,
+);
+/** Bilingual, written with the English. «لجهاز» is the fused Arabic form. */
+check(
+  "an Arabic compatibility clause does not satisfy the requirement either",
+  explainMatch("ابل ماك بوك اير 13 انش ام 2", "كيبورد لاسلكي لجهاز ماك بوك اير", { baseModel: "بوك" })?.includes("compatible with"),
+  true,
+);
+check(
+  "…and an Arabic listing naming it first still matches",
+  explainMatch("ابل ماك بوك اير 13 انش ام 2", "ماك بوك اير 13 انش ام 2 ميدنايت", { baseModel: "بوك" }),
+  null,
+);
+
+// ---------------------------------------------------------------------------
 // The same words in a different order are not a contradiction
 // ---------------------------------------------------------------------------
 /**
