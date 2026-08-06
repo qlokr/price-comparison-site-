@@ -1727,6 +1727,47 @@ selection path until the full amazon title turned out to say "Processor"; a GPU
 cell looked like a fresh over-rejection until the full title turned out to end
 "Graphics Card". Print the whole string, and print "showing N of M".
 
+### Why the wrong rows are wrong — the four buckets, measured
+
+The 20-product audit turned up three WRONG rows of which **two had no rejecting
+rule to blame**: every token of the catalogue name was present in the listing,
+the brand agreed, and the listing was simply a *more specific* SKU. No matcher
+rule can reach those — there is nothing to contradict. So the 93 hand-classified
+wrong rows were bucketed to find out how much of the problem that is:
+
+| bucket | rows | products | what it is |
+| --- | --- | --- | --- |
+| **other** | **45** | **19** | mostly the `baseModel` token satisfied by a *compatibility* mention |
+| accessory-or-bundle | 28 | 15 | a case, strap, stand or bundle that survived the accessory rules |
+| **under-specified catalogue name** | **16** | **10** | the listing is a more specific SKU of the same product |
+| rival-brand | 4 | 4 | the closed-world brand hole, already measured twice and closed |
+
+**Under-specification is the smallest actionable bucket, not the largest.** Ten
+products, sixteen rows — `Apple Magic Keyboard with Numeric Keypad` taking the
+`with Touch ID and Numeric Keypad` SKU 180 SAR dearer, `BenQ GW2790` taking a
+`GW2790Q`, `SanDisk Extreme Portable` taking an `Extreme V2`, `Logitech MX
+Keys S` taking the `MX Keys S Combo Desktop`. Two of the sixteen are German
+*user manuals* for an Echo Show 8, which is its own small comedy.
+
+The capture-independent bound is **28 of 681**: products whose discriminating
+tokens are entirely contained in a same-brand, same-category sibling's name.
+Most of those 28 are already covered — the extra word is `Pro Max`, `FE`,
+`Plus` or `Pro+`, all `MODEL_QUALIFIERS` entries — so 28 is the structural
+exposure, not the defect count. The uncovered residue is where the extra word
+is something no rule knows: `Touch ID`, `Combo Desktop`, `V2`, a trailing `Q`.
+
+**The largest bucket is a different defect and worth naming.** Of the 45
+"other" rows, the dominant shape is a `baseModel` satisfied by a listing that
+merely says what it is *compatible with*: `macbook-air-13-m2` accepts four
+Macally keyboards that say "for MacBook Pro/Air", and `galaxy-buds-fe` accepts
+**thirteen Galaxy S25 FE phones** because it shares `galaxy` and `fe` and its
+required token is not the word that separates them. `looksLikeCompatibilityItem`
+exists for exactly this and is not reaching them.
+
+Fixing the catalogue is cheap for the sixteen (rename to the SKU the store
+prints) and does nothing for the forty-five. Recorded so the next person picks
+the bigger one first.
+
 ### Knowingly unfixed
 
 - ~~**`Xiaomi Watch S4 46mm` ← amazon's unbranded `Watch Series 11 GPS 46mm`.**~~
