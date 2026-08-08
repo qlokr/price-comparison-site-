@@ -39,6 +39,20 @@ export default function HomePage() {
           سعر المنتج في أمازون وجرير ونون وإكسترا وعلي إكسبريس، في صفحة واحدة.
         </p>
 
+        {/* The one entry point to the AI path, and the only thing this feature
+            adds to an existing file. `NL_SEARCH_ENABLED` unset renders null —
+            no element, no gap — and /ai-search 404s, so the default install is
+            unchanged. */}
+        {process.env.NL_SEARCH_ENABLED === "1" && (
+          <Link
+            href="/ai-search"
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-brand-300 px-4 py-2 text-xs font-bold text-brand-700 transition hover:bg-brand-50 dark:border-brand-700 dark:text-brand-300 dark:hover:bg-ink-800"
+          >
+            ابحث بالذكاء الاصطناعي
+            
+          </Link>
+        )}
+
         <RecentSearches />
       </section>
 
