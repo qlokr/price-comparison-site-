@@ -34,6 +34,34 @@ export const SITE_NAME_AR = "قارِن";
 export const SITE_NAME_EN = "Qarin";
 
 /**
+ * The names a shopper types when looking for *this site* rather than for the
+ * category, in both languages.
+ *
+ * «قارِن» on its own is an ordinary Arabic verb and "Qarin" is a person's
+ * name, so a bare brand query reaches everything except us. The variants that
+ * have a chance of ranking are the ones carrying the *idea* — «موقع مقارنة
+ * أسعار», "Qarin price comparison" — which is also why the diacritic-free
+ * «قارن» is listed beside the diacritic'd form: a crawler folds neither, and
+ * nobody types the kasra.
+ *
+ * These go into `alternateName` (schema.org takes an array) as well as the
+ * keyword tag, because a name is a stronger signal to a crawler than a keyword
+ * is.
+ */
+export const SITE_NAME_ALIASES = [
+  SITE_NAME_EN,
+  "قارن",
+  "موقع قارن",
+  "قارن الأسعار",
+  "موقع مقارنة الأسعار",
+  "مقارنة الأسعار السعودية",
+  "Qarin price comparison",
+  "Qarin KSA",
+  "Saudi price comparison site",
+  "مقارنة اسعار المتاجر",
+];
+
+/**
  * Bilingual keywords, and why both languages sit on an Arabic-first site.
  *
  * The interface is Arabic (see CLAUDE.md) and that does not change. But the
@@ -55,6 +83,13 @@ export const KEYWORDS_AR = [
   "أسعار نون",
   "أسعار إكسترا",
   "كوبونات وخصومات",
+  "موقع مقارنة أسعار",
+  "مقارنة أسعار الجوالات",
+  "مقارنة أسعار اللابتوبات",
+  "أين أشتري بأرخص سعر",
+  "أسعار علي إكسبريس بالريال",
+  "مقارنة اسعار المتاجر",
+  "اسعار امازون و نون",
 ];
 
 export const KEYWORDS_EN = [
@@ -67,9 +102,14 @@ export const KEYWORDS_EN = [
   "compare prices KSA",
   "Amazon.sa vs Jarir vs noon",
   "SAR price tracker",
+  "price comparison site",
+  "compare phone prices Saudi Arabia",
+  "compare laptop prices KSA",
+  "cheapest price in Saudi Arabia",
+  "online shopping deals Saudi Arabia",
 ];
 
-export const KEYWORDS = [...KEYWORDS_AR, ...KEYWORDS_EN];
+export const KEYWORDS = [...KEYWORDS_AR, ...KEYWORDS_EN, ...SITE_NAME_ALIASES];
 
 /**
  * This module holds **no JSX**, and that is a constraint rather than a
@@ -127,7 +167,7 @@ export const organizationLd = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
   name: SITE_NAME_AR,
-  alternateName: SITE_NAME_EN,
+  alternateName: SITE_NAME_ALIASES,
   url: SITE_URL,
   logo: `${SITE_URL}/icon.svg`,
 };
@@ -149,7 +189,7 @@ export const websiteLd = {
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
       name: SITE_NAME_AR,
-      alternateName: SITE_NAME_EN,
+      alternateName: SITE_NAME_ALIASES,
       inLanguage: ["ar-SA", "en"],
       publisher: { "@id": `${SITE_URL}/#organization` },
       potentialAction: {
