@@ -81,6 +81,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 
+  verification: { google: "jh-gj7iDBE1lvEM5-h9MjrTNsDE9IqBh4x7KefXFiFk" },
+
   /**
    * Explicit rather than implied.
    *
