@@ -89,3 +89,21 @@ export function categoryLabelAr(category: Category): string {
 export function isCategory(value: string): value is Category {
   return value in CATEGORY_LABELS;
 }
+
+/**
+ * The one spelling of a category's URL.
+ *
+ * Four callers need this exact string and each had built it itself: the home
+ * page's category tiles, `sitemap.ts`, the canonical on the results page, and
+ * the `categoryLanding` check that decides whether that page may be indexed at
+ * all. Those last two are the dangerous pair — if the check and the canonical
+ * disagree by one character, the sitemap advertises a URL whose own markup
+ * tells Google to drop it, and nothing in the build would say so.
+ *
+ * `encodeURIComponent` on the label, not on the whole path: the label is the
+ * one segment that is Arabic, and encoding the slashes would make it a single
+ * path segment named `results/…`.
+ */
+export function categoryUrl(category: Category): string {
+  return `/results/${encodeURIComponent(CATEGORY_LABELS[category].ar)}?category=${category}`;
+}

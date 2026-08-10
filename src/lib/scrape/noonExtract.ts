@@ -223,10 +223,42 @@ export function extractNoonProducts(html: string): RawCandidate[] {
     const name = fromDomTitle ?? fromLd?.name ?? fromImage;
     if (!name) continue;
 
+    /**
+     * The row's product photo.
+     *
+     * noon was the one enabled store returning **no image at all** — 0 of 679
+     * captured rows — because this extractor is the store's real path (the CSS
+     * selectors in `storeSelectors.ts` are only ever a fallback and for noon
+     * match nothing) and it simply never read one. Every noon-priced product
+     * therefore rendered the generated tile, which looks exactly like "no
+     * photo exists" rather than "nobody wrote the four lines".
+     *
+     * **Keyed on the `/p/` path, not on a class and not on the SKU**, and all
+     * three were measured over the 18 captures on disk:
+     *
+     *   f.nooncdn.com/p/    679/679  100.0%   <- this
+     *   _productImage class 661/679   97.3%
+     *   sku inside the URL  457/679   67.3%
+     *
+     * The SKU looks like the natural key — this file already joins names and
+     * prices on it — and it would have silently dropped a third of the rows.
+     * The hashed class is the trap CLAUDE.md already records twice: noon has
+     * renamed those at least twice, which is why prices and then discounts
+     * vanished. A path prefix is a routing convention, not a build artefact.
+     *
+     * The `/p/` prefix is also what excludes the **placeholder**: the first
+     * `<img>` inside every image section is
+     * `/s/app/com/noon/images/media-placeholder.svg`, so "first image in the
+     * block" would have returned a grey SVG for every row on the page and
+     * looked like it was working.
+     */
+    const imageUrl = /src="(https:\/\/f\.nooncdn\.com\/p\/[^"]+)"/.exec(block)?.[1];
+
     seen.add(sku);
     found.push({
       name,
       brand: brands.get(sku),
+      imageUrl,
       price,
       // Only kept when it is genuinely higher — a "was" price at or below the
       // selling price is a rendering artefact, not a discount.

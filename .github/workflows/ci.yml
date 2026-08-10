@@ -54,6 +54,16 @@ jobs:
       - name: Trending suite
         run: npm run test:trending
 
+      # The indexability guard. `categoryLanding` decides which result URLs may
+      # be indexed, and its first cut read the query string without the path
+      # segment — so `/results/<anything>?category=smartphones` was indexable
+      # AND self-canonicalising, an unbounded set of URLs serving the same
+      # fifteen listings. Nothing else here can see that: tsc does not read
+      # policy, and it looked correct. Also asserts the invariant three files
+      # depend on — every URL sitemap.ts publishes is one this function accepts.
+      - name: Indexability + sitemap agreement
+        run: npm run test:seo
+
       # The honest regression bar. The generated corpus measures the catalogue
       # against itself and has missed every real defect in CLAUDE.md; this one
       # replays the matcher over real captured store titles.
@@ -64,6 +74,18 @@ jobs:
       # nothing, which is the failure mode to watch for if it ever goes quiet.
       - name: Real-title corpus gate
         run: npm run corpus:real -- --gate
+
+      # The one visual gate. `next build` drops a class it cannot emit without
+      # a warning, so `surface/95` left the sticky header transparent on every
+      # page for the life of the file and nothing here could see it: tsc does
+      # not read strings, `next lint` is unusable, and both suites are pure
+      # functions. Needs the build above it — it diffs `src` against the CSS
+      # Tailwind actually wrote.
+      - name: Build
+        run: npm run build
+
+      - name: Emitted-class audit
+        run: npm run audit:classes
 
       # Reporting only, and red on arrival: commit 752de4d added `folio`,
       # `powerbank`, `stylus`, `backpack` and `mount` to PRODUCT_LINE_GROUPS

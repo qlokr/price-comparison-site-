@@ -94,22 +94,61 @@ const CATEGORY_GLYPH: Record<Category, string> = {
   accessories: "◇",
 };
 
+/** Stable 32-bit hash. Same one `popularityRank` uses — never for prices. */
+function hashOf(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
 /**
  * Deterministic SVG product image, generated locally.
  *
  * Real product photography needs rights we do not have, and an external image
  * host would break the "no third-party requests" property of the app. This
- * gives every product a stable, recognisable tile instead: brand initials on a
- * hue derived from the product id, with a glyph hinting at the category.
+ * gives every product a stable, recognisable tile instead: brand initials over
+ * a glyph hinting at the category.
+ *
+ * **The hue comes from the brand, not the product id**, and that is the whole
+ * change from the first version. Seeding on the id gave every product its own
+ * hue out of 360 at 68% saturation, so a twenty-row results page rendered
+ * twenty unrelated saturated gradients — the loudest thing on a page whose
+ * palette otherwise reserves colour for meaning (green is the cheapest offer
+ * and nothing else). Worse, the noise carried no information: two iPhones sat
+ * under two unrelated colours while the one fact a shopper could have scanned
+ * for, the maker, was a single letter.
+ *
+ * Per-brand hue makes the tiles a family — every Apple row in the same blue —
+ * and the id then moves the hue and the top gradient stop by a few points
+ * **within** that family, so a page of one brand is still scannable row to row
+ * instead of twenty identical squares.
+ *
+ * **A pale tint with dark ink, not a saturated block with white ink**, and
+ * that was measured rather than chosen. White initials on a mid-tone tile
+ * bottom out at **2.07:1** — the failure is at yellow, where HSL lightness and
+ * perceived lightness diverge most, so a hue-blind formula is legible for most
+ * of the wheel and mushy for the rest. Inverting it puts the worst case at
+ * **4.92:1** across all 360 hues (`test:scrape` pins the floor). It also lands
+ * the tile in the same register as the `bg-brand-50` pills and muted panels the
+ * rest of the site already uses, instead of twenty saturated squares competing
+ * with the one colour that carries meaning here — green, for the cheapest offer.
+ *
+ * The bands below are the measured-safe ones. Widen either and the yellow end
+ * goes under AA first; the check will say so.
+ *
  * Swap this for real `<Image>` sources once you have licensed photos.
  */
 export function productImage(seedText: string, label: string, category?: Category): string {
-  let h = 0;
-  for (let i = 0; i < seedText.length; i += 1) {
-    h = (h * 31 + seedText.charCodeAt(i)) >>> 0;
-  }
-  const hue = h % 360;
-  const hue2 = (hue + 40) % 360;
+  const family = hashOf((label || seedText).trim().toLowerCase());
+  const unit = hashOf(seedText);
+
+  // ±10°: enough to tell two rows of one brand apart, not enough to read as a
+  // different brand.
+  const hue = ((((family % 360) + (unit % 21) - 10) % 360) + 360) % 360;
+  const top = 88 + ((unit >>> 8) % 5); // 88–92; the foot of the gradient is fixed
+
   const initials = label
     .split(/\s+/)
     .slice(0, 2)
@@ -119,18 +158,34 @@ export function productImage(seedText: string, label: string, category?: Categor
   const glyph = category ? CATEGORY_GLYPH[category] : "◇";
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0%" stop-color="hsl(${hue} 68% 68%)"/>
-<stop offset="100%" stop-color="hsl(${hue2} 62% 52%)"/>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="hsl(${hue} 45% ${top}%)"/>
+<stop offset="100%" stop-color="hsl(${hue} 45% 84%)"/>
 </linearGradient></defs>
 <rect width="320" height="320" rx="30" fill="url(#g)"/>
-<circle cx="252" cy="70" r="88" fill="rgba(255,255,255,0.16)"/>
-<circle cx="66" cy="258" r="58" fill="rgba(0,0,0,0.08)"/>
 <text x="160" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="96" font-weight="700"
- fill="rgba(255,255,255,0.95)" text-anchor="middle" dominant-baseline="central">${initials}</text>
+ fill="hsl(${hue} 65% 24%)" text-anchor="middle" dominant-baseline="central">${initials}</text>
 <text x="160" y="228" font-family="Segoe UI, Arial, sans-serif" font-size="44"
- fill="rgba(255,255,255,0.75)" text-anchor="middle" dominant-baseline="central">${glyph}</text>
+ fill="hsl(${hue} 50% 36%)" text-anchor="middle" dominant-baseline="central">${glyph}</text>
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+/**
+ * The reachable colour bands of `productImage`, exported for the contrast
+ * assertion in `test:scrape`.
+ *
+ * Exported rather than re-typed in the test on purpose: the whole point of the
+ * check is that it fails when *these* numbers move, and a test holding its own
+ * copy of them would keep passing while the tiles went illegible.
+ */
+export const TILE_BANDS = {
+  /** Gradient foot to gradient head — every lightness a tile can paint. */
+  bgLightness: [84, 92] as const,
+  bgSaturation: 45,
+  ink: { saturation: 65, lightness: 24 },
+  glyph: { saturation: 50, lightness: 36 },
+  /** Measured worst case over all 360 hues. Do not lower without re-measuring. */
+  minInkContrast: 4.5,
+};

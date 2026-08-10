@@ -2345,6 +2345,43 @@ export function parseSearchHtml(
 }
 
 /**
+ * The product page's own canonical image, from its Open Graph tag.
+ *
+ * **Both known-SKU paths were building an offer with no `imageUrl` at all**, so
+ * a pinned product silently lost its photograph while every search-path row
+ * kept one. Only one SKU is pinned today, which is the only reason this was not
+ * visible — CLAUDE.md calls pinning "the structural fix" and lists 69 more
+ * pinnable, so the hole grows exactly as that work proceeds.
+ *
+ * `og:image` rather than a per-store selector, and the reason is that there are
+ * **no product-page captures on disk**: a hand-written CSS selector per store
+ * would be an unmeasured guess, which is the defect that put `cdn.jarir.com` in
+ * the host list. Open Graph is a standard every major storefront emits, it is
+ * the store's own choice of canonical image, and it needs nothing per store.
+ *
+ * It is safe to ship unverified because the change is **strictly
+ * non-regressive**: no tag yields `undefined` (today's behaviour), and a URL on
+ * an unmeasured host is rejected by `isRenderableStoreImage` at render and
+ * falls back to the generated tile. Only a correct, allowlisted URL can change
+ * what a shopper sees.
+ *
+ * Both attribute orders are matched — `property` before `content` and after —
+ * and `name=` as well as `property=`, because all four spellings occur in the
+ * wild and a regex that assumes one is a rule that silently never fires.
+ */
+export function ogImageFromHtml(html: string): string | undefined {
+  const patterns = [
+    /<meta[^>]+(?:property|name)=["']og:image["'][^>]*content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image["']/i,
+  ];
+  for (const pattern of patterns) {
+    const found = pattern.exec(html)?.[1]?.trim();
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
  * Builds an offer from a product page whose data is embedded JSON rather than
  * markup — Jarir's shape.
  *
@@ -2371,6 +2408,9 @@ function buildOfferFromProductJson(
     sourceCurrency: config.currency,
     url: config.productPage!.url.replaceAll("{id}", encodeURIComponent(externalId)),
     externalId,
+    // The page's own Open Graph image. Absent on the search path's cousin until
+    // now, which is why a pinned SKU lost its photograph.
+    imageUrl: absoluteUrl(ogImageFromHtml(html), config.origin),
     inStock: parsed.inStock,
     // A SKU names one configuration, so this is exact by construction.
     exactVariant: true,
@@ -2419,6 +2459,10 @@ export function parseProductPage(
     sourceCurrency,
     url: page.url.replaceAll("{id}", encodeURIComponent(externalId)),
     externalId,
+    // As in `buildOfferFromProductJson`: the SKU path had no image at all, so a
+    // pinned product rendered the generated tile while its unpinned neighbours
+    // showed photographs.
+    imageUrl: absoluteUrl(ogImageFromHtml(html), config.origin),
     inStock,
     // A SKU names one configuration, so this is exact by construction.
     exactVariant: true,

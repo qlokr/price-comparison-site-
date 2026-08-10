@@ -15,11 +15,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { normalize } from "../src/lib/search.ts";
 import { parsePrice, detectCurrency } from "../src/lib/scrape/parsePrice.ts";
 import { evaluateRobots } from "../src/lib/scrape/robots.ts";
-import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, parseSearchHtml, parseSearchJson, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
+import { explainMatch, scoreMatch, isPlausibleMatch, looksBlocked, ogImageFromHtml, parseSearchHtml, parseSearchJson, pickFromCandidates, structuredPriceFromHref, explainPriceSanity } from "../src/lib/scrape/priceFetcher.ts";
 import { extractNoonProducts } from "../src/lib/scrape/noonExtract.ts";
 import { STORE_SCRAPE_CONFIG, finalPriceFromJarirBlob } from "../src/lib/scrape/storeSelectors.ts";
 import { findProductsInJson, readEmbeddedJson } from "../src/lib/scrape/embeddedJson.ts";
 import { BRAND_EXCLUSIVE_TOKENS, conditionMarker, cpuFamily, extractComponents, modelCodes, numberSlots, panelFamilies, SLOT_UNITS, toLatinQuery, tokenizeForMatch } from "../src/lib/scrape/tokenVariants.ts";
+import { TILE_BANDS } from "../src/lib/format.ts";
+import { isRenderableStoreImage } from "../src/lib/storeImageHosts.ts";
 import { isComparableOffer, isShowableOffer, withOffers } from "../src/lib/pricing.ts";
 import { PRODUCTS } from "../src/lib/products.ts";
 import type { AvailableOffer, Product, StoreOffer } from "../src/lib/types.ts";
@@ -506,6 +508,157 @@ check(
   // A hash change must not break it — only the semantic part is matched.
   const rehashed = noonHtml.replace(/_productPrice_1g0br_27/g, "_productPrice_zz999_11");
   check("noon survives class-hash churn", extractNoonProducts(rehashed)[0]?.price, 3216.5);
+}
+
+/**
+ * noon's product photo, and the placeholder that sits in front of it.
+ *
+ * noon was the only enabled store returning no image at all — 0 of 679
+ * captured rows — so every noon-priced product rendered the generated tile and
+ * looked like a product with no photograph. This extractor is noon's real
+ * path; the CSS selectors in `storeSelectors.ts` are a fallback that matches
+ * nothing here, so the image had to be read in this file or nowhere.
+ *
+ * The first `<img>` in every image section is a grey `media-placeholder.svg`
+ * on `/s/app/…`. "First image in the block" would have returned it for every
+ * row on the page and looked like it was working, which is why the assertion
+ * below is that the placeholder is *not* selected rather than merely that
+ * something was.
+ *
+ * `/p/` is a routing prefix, not a hashed class: measured at 679/679 across
+ * the captures, against 97.3% for `_productImage` and 67.3% for keying on the
+ * SKU. This file already records what noon's class renames cost twice.
+ */
+{
+  const withImage = `
+<div data-qa="plp-product-box">
+  <a href="/saudi-en/iphone-16-128gb-black/N70105548V/p/?o=abc"></a>
+  <div data-qa="productImagePLP_iPhone 16">
+    <img class="_placeholderContainer_a0aok_7" src="https://f.nooncdn.com/s/app/com/noon/images/media-placeholder.svg" alt="placeholder"/>
+    <img class="_productImage_1yztz_82" src="https://f.nooncdn.com/p/pzsku/ZABC123/45/1748256013/real.jpg?width=800" alt="iPhone 16"/>
+  </div>
+  <strong class="_productPrice_1g0br_27">3,216.50</strong>
+</div>`;
+
+  const row = extractNoonProducts(withImage)[0];
+  check(
+    "noon extracts the product photo",
+    row?.imageUrl,
+    "https://f.nooncdn.com/p/pzsku/ZABC123/45/1748256013/real.jpg?width=800",
+  );
+  check("noon skips the placeholder svg", row?.imageUrl?.includes("media-placeholder"), false);
+
+  // The class is hashed and noon has renamed it before. The `/p/` path is what
+  // is actually being matched, so the row must survive losing the class.
+  const declassed = withImage.replace(/_productImage_1yztz_82/g, "_x_zz999_1");
+  check(
+    "noon photo survives class-hash churn",
+    extractNoonProducts(declassed)[0]?.imageUrl?.includes("/p/pzsku/"),
+    true,
+  );
+
+  // A row with no product image at all must stay undefined rather than fall
+  // back to page furniture — the logo and the language icons are also on
+  // f.nooncdn.com, under /s/app/.
+  const noImage = withImage.replace(/<img[^>]*_productImage[^>]*\/>/, "");
+  check("noon states no image rather than the chrome", extractNoonProducts(noImage)[0]?.imageUrl, undefined);
+}
+
+/**
+ * The host allowlist, which is the difference between a tile and a broken card.
+ *
+ * `next/image` does not throw on a host `next.config.ts` omits: it renders an
+ * `<img>` whose optimiser URL answers `400`, so the shopper gets the browser's
+ * broken-image glyph. That is strictly worse than the generated tile it
+ * replaced, and nothing logs it.
+ *
+ * It has already happened once. The first cut of the host list was written
+ * from memory and said `cdn.jarir.com`; Jarir serves `ak-asset.jarir.com`, so
+ * all 244 captured Jarir rows would have rendered broken. The first assertion
+ * below is that exact URL pair.
+ */
+{
+  check(
+    "jarir's real asset host is renderable",
+    isRenderableStoreImage("https://ak-asset.jarir.com/akeneo-prod/asset/a/2/7/f/a27.jpg"),
+    true,
+  );
+  check(
+    "the remembered jarir host is NOT renderable",
+    isRenderableStoreImage("https://cdn.jarir.com/akeneo-prod/asset/a/2/7/f/a27.jpg"),
+    false,
+  );
+  check(
+    "noon photos are renderable",
+    isRenderableStoreImage("https://f.nooncdn.com/p/pzsku/ZABC/45/1/real.jpg?width=800"),
+    true,
+  );
+  check(
+    "amazon photos are renderable",
+    isRenderableStoreImage("https://m.media-amazon.com/images/I/71ihnpd4N3L._AC_UL320_.jpg"),
+    true,
+  );
+  check(
+    "extra photos are renderable",
+    isRenderableStoreImage("https://media.extra.com/s/aurora/100347939_800/x?locale=en-GB,en-*,*"),
+    true,
+  );
+  // Every rejection below currently renders as the tile, which is correct.
+  check("an unlisted host is rejected", isRenderableStoreImage("https://evil.example.com/x.jpg"), false);
+  check("http is rejected", isRenderableStoreImage("http://m.media-amazon.com/x.jpg"), false);
+  check(
+    "a srcset is not a URL",
+    isRenderableStoreImage("https://m.media-amazon.com/a.jpg 1x, https://m.media-amazon.com/b.jpg 2x"),
+    false,
+  );
+  check("a relative path is rejected", isRenderableStoreImage("/images/x.jpg"), false);
+  check("undefined is rejected", isRenderableStoreImage(undefined), false);
+}
+
+/**
+ * The known-SKU path had no image at all.
+ *
+ * Both product-page builders — `parseProductPage` and
+ * `buildOfferFromProductJson` — assembled a `ScrapedOffer` without `imageUrl`,
+ * so a **pinned** product rendered the generated tile while its unpinned
+ * neighbours showed photographs. One SKU is pinned today, which is the only
+ * reason nobody saw it; CLAUDE.md calls pinning the structural fix and lists 69
+ * more as pinnable, so the hole widens exactly as that work proceeds.
+ *
+ * Read from `og:image` rather than a per-store selector because there are no
+ * product-page captures on disk, and a hand-written selector per store would be
+ * the same unmeasured guess that put `cdn.jarir.com` in the host list.
+ *
+ * All four spellings are asserted. A regex that assumes `property` comes before
+ * `content` is a rule that silently never fires on half the stores — the
+ * dead-vocabulary shape this file records for `5g` and `i5`.
+ */
+{
+  const img = "https://ak-asset.jarir.com/akeneo-prod/asset/a/b/c/real.jpg";
+  check(
+    "og:image, property before content",
+    ogImageFromHtml(`<meta property="og:image" content="${img}"/>`),
+    img,
+  );
+  check(
+    "og:image, content before property",
+    ogImageFromHtml(`<meta content="${img}" property="og:image"/>`),
+    img,
+  );
+  check("og:image via name=", ogImageFromHtml(`<meta name="og:image" content="${img}">`), img);
+  check(
+    "og:image with single quotes",
+    ogImageFromHtml(`<meta property='og:image' content='${img}'>`),
+    img,
+  );
+  check("no og:image is silence", ogImageFromHtml("<html><head></head></html>"), undefined);
+  // og:image:width sits next to og:image on most pages and must not be read as
+  // the image — the pattern requires the exact property value.
+  check(
+    "og:image:width is not the image",
+    ogImageFromHtml(`<meta property="og:image:width" content="800">`),
+    undefined,
+  );
 }
 
 /**
@@ -3861,6 +4014,55 @@ check(
   crlfFiles.length,
   0,
 );
+
+// --- the product tile stays legible at every hue ---------------------------
+/**
+ * `productImage` paints a per-brand hue, so its contrast is a property of the
+ * whole colour wheel rather than of any one product — and it fails at one end
+ * of that wheel first. The previous tile put white initials on a mid-tone fill,
+ * which measures 4.4:1 at blue and **2.07:1 at yellow**: legible everywhere a
+ * developer happens to look, mushy for Nikon and Ferrari-orange brands. That is
+ * the same shape as every other defect in this file — correct for the case it
+ * was written against, silent for the rest.
+ *
+ * Sampled every degree, so the yellow corner cannot be stepped over.
+ */
+{
+  const srgb = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = (h: number, s: number, l: number) => {
+    const sat = s / 100;
+    const light = l / 100;
+    const a = sat * Math.min(light, 1 - light);
+    const channel = (n: number) => {
+      const k = (n + h / 30) % 12;
+      return light - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+    };
+    return 0.2126 * srgb(channel(0)) + 0.7152 * srgb(channel(8)) + 0.0722 * srgb(channel(4));
+  };
+  const contrast = (a: number, b: number) =>
+    (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+  const [lowBg, highBg] = TILE_BANDS.bgLightness;
+  let worst = Infinity;
+  let worstHue = -1;
+  for (let hue = 0; hue < 360; hue += 1) {
+    const ink = luminance(hue, TILE_BANDS.ink.saturation, TILE_BANDS.ink.lightness);
+    for (let l = lowBg; l <= highBg; l += 1) {
+      const ratio = contrast(luminance(hue, TILE_BANDS.bgSaturation, l), ink);
+      if (ratio < worst) {
+        worst = ratio;
+        worstHue = hue;
+      }
+    }
+  }
+
+  check(
+    `product tile initials clear ${TILE_BANDS.minInkContrast}:1 at every hue ` +
+      `(worst ${worst.toFixed(2)}:1 at hue ${worstHue})`,
+    worst >= TILE_BANDS.minInkContrast,
+    true,
+  );
+}
 
 console.log(`
 ${pass} passed, ${fail} failed`);

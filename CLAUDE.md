@@ -153,6 +153,66 @@ Numbers are the exception: prices, specs and model numbers stay in Western digit
 `.ltr-nums` (`direction: ltr; unicode-bidi: isolate`). Without that wrapper `4,699.00 ر.س`
 renders with its parts reordered.
 
+### A class Tailwind cannot emit is dropped in silence
+
+`layout.tsx` carried `surface/95` on the sticky header for the life of the
+file. `surface` is a Tailwind v4 `@utility` declared as a plain block, and such
+a utility has **no opacity modifier** — so `surface/95` matched no rule, was
+dropped at build time with no warning, and **the header painted no background
+on any page**. It did not look absent: `backdrop-blur` still applies to a
+transparent element, so scrolled content showed through it blurred, which reads
+as a browser artefact rather than as a missing class.
+
+Nothing here could have caught it. `tsc` does not read strings, `next lint` is
+unusable (see above), and both suites are pure functions over the matcher. This
+is the same shape as `5g` in `NOISE_TOKENS` and the rotted noon selectors: an
+entry that is spelled plausibly and reaches nothing.
+
+```bash
+npm run build && npm run audit:classes   # in CI, after the build step
+```
+
+It diffs every class the components ask for against the CSS Tailwind actually
+wrote, and exits non-zero on any that emits nothing — a bad modifier, or a
+plain typo like `bg-brnad-700`. Two things it learned the hard way, both the
+ways a checker like this reports noise and gets muted:
+
+- **Scanning every string literal turns SVG path data into classes.**
+  `d="M4 13v-1a8 8 0 0 1 16 0v1"` is eight "tokens". Only `const`/`let`/`var`
+  initialisers are scanned outside `className`, because the declaration keyword
+  is the one thing a JSX attribute cannot have.
+- **`css.includes(".16")` matches `rgba(255,255,255,0.16)`.** A substring test
+  cannot tell a class selector from the decimal point in a colour, so numeric
+  tokens resolved against arbitrary numbers. The lookup is selector-boundary
+  aware.
+
+Verified in both directions: it names `surface/95` and `bg-brnad-700` when they
+are injected, and reports clean when they are not.
+
+### The product tile is per-brand, and its contrast was measured
+
+`productImage()` seeds on the **brand**, not the product id. Seeding on the id
+gave each product its own hue out of 360 at 68% saturation, so a twenty-row
+results page rendered twenty unrelated saturated gradients — the loudest thing
+on a page whose palette otherwise reserves colour for meaning, green being the
+cheapest offer and nothing else. The noise also carried no information: two
+iPhones sat under two unrelated colours while the one scannable fact, the
+maker, was a single letter. The id now moves hue ±10° and the gradient head a
+few points **within** the brand's family, so one brand reads as one family and
+rows are still distinguishable.
+
+**It is a pale tint with dark ink, and that direction was measured rather than
+chosen.** White initials on a mid-tone fill bottom out at **2.07:1**, and the
+failure is at yellow — HSL lightness and perceived lightness diverge most
+there, so a hue-blind formula is legible for most of the wheel and mushy for
+the rest. Inverted, the worst case over all 360 hues is **4.92:1**.
+
+`TILE_BANDS` is exported from `format.ts` and `test:scrape` samples every
+degree against it. Exported rather than re-typed in the test on purpose: the
+check exists to fail when *those* numbers move, and a test holding its own copy
+would keep passing while the tiles went illegible. Pinned by positive control —
+lightening the ink to 55% reports `1.23:1 at hue 60`.
+
 ## Architecture
 
 ### Where prices come from
@@ -2294,6 +2354,7 @@ npm run report:suspicion         # where the next defect probably is
 npm run metrics:matcher          # the four numbers that must not move
 npm run pin:skus                 # what can be pinned from captures already on disk
 npm run audit:brandfield         # is the manufacturer a field, or only a word in the title?
+npm run test:seo                 # which result URLs may be indexed + sitemap agreement
 ```
 
 ### The four shapes, and why listing them is worth more than listing the fixes
@@ -2765,10 +2826,286 @@ the deployment's region makes the read ~10ms and this whole section moot.
   hand-verified entry. A fabricated SKU sends shoppers to a hard 404; `undefined` correctly
   degrades to a store search.
 - Product images are locally generated SVG data URIs (`productImage()`) and store "logos" are
-  brand-coloured initial chips — real assets need rights from each store.
+  brand-coloured initial chips — real assets need rights from each store. **A store's own
+  photo is now renderable but ships off**: see *Store photos are a flag* below.
 - Outbound links carry `rel="nofollow sponsored noopener"` and the footer shows the Arabic
   affiliate disclosure, required by Amazon Associates.
-- Results pages set `robots: { index: false }`.
+- Results pages set `robots: { index: false }` — **except the fifteen category landings**,
+  see *The indexable surface* below. Free-text, filtered and paginated result URLs are
+  unchanged.
 - An affiliate tag still holding `ADD_YOUR_…` is treated as absent; `cleanUnresolved()`
   strips the empty `tag=`. Each store's fallback search URL lives in **three** places that
   must stay in sync: `FALLBACK_SEARCH` in `affiliate.ts`, `.env.local`, `.env.example`.
+
+## The indexable surface, and the one exception to results-are-noindex
+
+Everything Google reads is built from `SITE_URL` in `src/lib/seo.tsx`. **Set
+`NEXT_PUBLIC_SITE_URL` before launch.** Unset it falls back to
+`http://localhost:3000`, and the failure mode is not an error — the site
+happily serves `<link rel="canonical" href="http://localhost:3000">` to a
+crawler, i.e. tells Google its real address is the crawler's own machine. On
+Vercel the project's production URL is used, so a preview canonicalises to
+itself instead of to production.
+
+`metadataBase` is the line the rest depends on: without it Next emits
+`og:image` and `canonical` as **relative** paths, which every crawler and chat
+preview resolves against its own origin.
+
+**Canonical is set per page, never in the root layout.** Metadata is
+shallow-merged down the tree, so an `alternates.canonical` on the layout is
+inherited by every page that forgets to override it — and the pages most likely
+to forget are the result URLs, which would then all declare themselves to be
+the home page.
+
+### The exception, and the path check that is the whole guard
+
+"Results pages set `robots: { index: false }`" exists because this route can
+mint a URL for every string a shopper types — an unbounded set of
+near-identical pages. That reason does not reach the **fifteen** URLs the home
+page's own category tiles link to: a fixed, enumerable set, each a real
+listing. So `categoryLanding()` in `src/lib/seo.ts` allows indexing only when
+**all** of these hold:
+
+1. a known `category`, **and**
+2. the path segment is **that category's own Arabic label**, and
+3. no `brands` / `min` / `max`, and
+4. page 1.
+
+**Condition 2 is the guard, and the first cut of this shipped without it.**
+`?category=` is crawler-supplied and the path segment is free text, so
+`/results/<anything>?category=smartphones` passed every other test, rendered
+the same fifteen listings, and **canonicalised to itself** — the unbounded
+indexable set the constraint exists to prevent, reintroduced by the very
+exception meant to be narrower than it. The property being protected is
+*enumerability*, so every condition is an equality against the enumerated set
+rather than a shape the URL happens to have.
+
+`categoryLanding` returns the `Category`, not a boolean, so the caller builds
+the canonical from `categoryUrl()` too. **A canonical re-derived from the
+incoming request can only ever point at itself**, which is what made the bad
+URLs self-canonicalising; deriving it from `CATEGORY_LABELS` makes that
+impossible rather than merely fixed.
+
+**Three files must name the same URL** — `sitemap.ts`, the home page's tiles,
+and this canonical — or the sitemap advertises pages whose own markup says
+`noindex`. All three call `categoryUrl()` in `products.ts`; there is one
+spelling, and `test:seo` asserts every sitemap URL is one `categoryLanding`
+accepts.
+
+`npm run test:seo` pins it and is **positive-controlled**: deleting condition 2
+turns exactly the four trap assertions red. Verified live on all four shapes —
+landing → canonical + `ItemList`, no `noindex`; the trap URL, `&page=2` and
+free-text → `noindex, follow`, no canonical.
+
+### `Disallow` and `noindex` are alternatives, never a pair
+
+The first cut of `robots.ts` disallowed `/*?brands=`, `/*?min=`, `/*?max=` and
+`/*?page=`. Wrong twice over.
+
+It does not match: `?` is a **literal** in robots.txt, not a wildcard, so
+`/*?page=` matches `…?page=2` and never `…?category=x&page=2` — the only form a
+paginated URL takes here, since pagination lives inside a filtered view.
+
+And had it matched it would have been worse. Those pages carry
+`robots: { index: false }`, and **a crawler forbidden to fetch a page can never
+read the `noindex` on it** — the URL stays indexable from an inbound link, with
+no snippet and no way to remove it. The meta tag is the mechanism, so crawling
+has to stay open for it to be seen. `robots.ts` disallows `/api/` and `/go/`
+only. `/search` is crawlable on purpose: it is a 308, and blocking a redirect
+strands whatever still links to the old path.
+
+### `lib/seo.ts` holds no JSX, and that is a constraint
+
+`JsonLd` lives in `components/JsonLd.tsx`. The suites in `scripts/` run under
+plain node, which strips types but **cannot parse JSX**, so one component in
+`lib/seo` made the whole module — `categoryLanding` included — impossible to
+import from a test. `scripts/ts-hooks.mjs` resolves `.ts` only, and teaching it
+`.tsx` would not help: the parse is what fails, not the resolution. Logic in
+`lib/`, JSX in `components/`.
+
+### Structured data is generated from the page's own strings
+
+`listingLd()` builds `Product`/`AggregateOffer` from `bestOffer` — the same
+number «السعر الأرخص» is computed from — and **omits `offers` entirely for a
+product with no fetched price**. A price in markup that is not on the page is a
+policy violation and is the invented-price failure this project deleted a whole
+code path to avoid.
+
+Same rule on `/about`: the four Q&A sections and the `FAQPage` markup are
+rendered from one `FAQ` array. They were about to be two copies of the same
+prose, which is the drift defect this file keeps recording — the split price
+grids, `isComparableOffer`.
+
+### The OG card is Latin by construction
+
+The old note here said `og:image` was impossible because `next/og` ships Latin
+faces only and «قارِن» would render as tofu. That was right about the fonts and
+wrong about the options: `opengraph-image.tsx` renders a card that **contains
+no Arabic string at all** — a mock price comparison, four store chips, Latin
+numerals — so it cannot break that way. The `og:title` beside it is still
+Arabic. Swap for an Arabic card when a licensed Arabic face is bundled; only
+`fonts` on the `ImageResponse` options changes.
+
+## Store photos are a flag, and the flag is about rights
+
+Every fetcher has been populating `ScrapedOffer.imageUrl` and **`toOffer` was
+dropping it** — byte for byte the `fetchedAt` defect recorded under *Cache age
+is part of the price*: the request was paid for, the field was cached, and the
+one line that carried it into `StoreOffer` was missing. Nothing was broken;
+nothing was rendered either.
+
+`NEXT_PUBLIC_STORE_IMAGES=1` renders it. **Off by default, and that is the
+rights constraint above, not a performance one** — store photography is
+licensed to the store, the same class of question as `SCRAPE_*`, settled the
+same way: not in code.
+
+What it does **not** cost is a third-party request. `next/image` fetches the
+original server-side and serves an optimised copy from this origin, so a
+shopper's IP never reaches a store's CDN — a stronger guarantee than the data
+URIs gave, not a weaker one. The trade is that `next.config.ts` must list every
+CDN hostname; one that is missing throws at render rather than degrading.
+Positive- and negative-controlled through the optimizer: a listed host serves
+`200 image/jpeg`, `evil.example.com` gets `400 "url" parameter is not allowed`.
+
+`ProductThumb` picks the photo from **any** store that has one, not a preferred
+one. Ordering by store would mean an Amazon-only product renders a photo while
+an identical Jarir-only product renders a tile, for no reason a reader could
+infer. The generated tile is not an apology — it is the default state of most
+cells, since a price is only fetched for products someone asked about.
+
+### "Some products get a picture, some don't" was two separate defects
+
+Both were found by measuring the 63 captures through the production extraction
+path, and neither was visible from the code:
+
+| store | before | after | host |
+| --- | --- | --- | --- |
+| amazon | 572/572 | 572/572 | `m.media-amazon.com` |
+| extra | 393/393 | 393/393 | `media.extra.com` |
+| jarir | 244/244 | 244/244 | **`ak-asset.jarir.com`** |
+| noon | **0/679** | 679/679 | `f.nooncdn.com` |
+
+**noon returned no image at all.** Its real path is `extractFromHtml`
+(`noonExtract.ts`) — the CSS selectors in `storeSelectors.ts` are only ever a
+fallback and for noon match nothing — and that extractor never read one. So
+every noon-priced product rendered the tile and looked like a product with no
+photograph.
+
+**The hostname list was written from memory and was wrong for Jarir.** It said
+`cdn.jarir.com`; Jarir serves `ak-asset.jarir.com`. `next/image` does not throw
+on an unlisted host — it renders a URL the optimiser answers `400`, so the card
+shows the browser's broken-image glyph, which is **worse than the tile it
+replaced** and logs nothing. Hence `src/lib/storeImageHosts.ts`: one list,
+imported by `next.config.ts` *and* by `ProductThumb`, which rejects a
+non-renderable URL before rendering it. An unlisted host, a store changing CDN,
+or a `data-srcset` that is not a URL now costs a tile instead of a broken card.
+
+AliExpress is **deliberately not in the list** — there are no AliExpress
+captures, so its host is unmeasured, and a guess is the defect above.
+
+**Read noon's image by the `/p/` path, never by class or SKU.** Measured over
+the same captures: `/p/` 679/679, the hashed `_productImage` class 661/679
+(97.3%), the SKU inside the URL 457/679 (67.3%). The SKU looks like the natural
+key — that file already joins names and prices on it — and would have dropped a
+third of the rows silently. The `/p/` prefix is also what excludes the
+**placeholder**: the first `<img>` in every image section is
+`/s/app/…/media-placeholder.svg`, so "first image in the block" returns a grey
+SVG for every row and looks like it is working. Pinned in `test:scrape` and
+positive-controlled — dropping `/p/` fails exactly four assertions, one of them
+being that a row with no photo stays `undefined` rather than falling back to
+page furniture.
+
+**A cached price predates the fix.** `imageUrl` is stored on the cache entry,
+so noon cells already in Redis carry no photo until they turn over —
+`PRICE_CACHE_TTL_HOURS` is 12. `npm run cache:clear` forces it. An unchanged
+card after enabling the flag is usually this, not a bug.
+
+### A pinned SKU had no photograph, and the hole widens as you pin more
+
+`parseProductPage` and `buildOfferFromProductJson` both assembled a
+`ScrapedOffer` with **no `imageUrl` field at all**, so a product with a pinned
+SKU rendered the generated tile while every unpinned neighbour showed a
+photograph. One SKU is pinned today (`iphone-16-128` → jarir), which is the only
+reason nobody saw it — and *Pinning is the structural fix* lists **69** more as
+pinnable, so this would have grown precisely as that work proceeded.
+
+Read from **`og:image`**, not a per-store selector, because there are no
+product-page captures on disk: a hand-written selector per store is the same
+unmeasured guess that put `cdn.jarir.com` in the host list. Open Graph is
+emitted by every major storefront and is the store's own canonical image.
+
+It ships without a live probe because it is **strictly non-regressive**: no tag
+yields `undefined`, which is today's behaviour, and a URL on an unmeasured host
+is rejected by `isRenderableStoreImage` and falls back to the tile. Only a
+correct, allowlisted URL can change what a shopper sees. All four attribute
+spellings are pinned in `test:scrape` — a regex assuming `property` precedes
+`content` is a rule that silently never fires, the `5g`/`i5` shape.
+
+### A page past the last one threw, and `error.tsx` hid it
+
+`logSearch(result.items[0].product.id)` ran straight after a `total === 0`
+guard, which cannot see the case where the query matched but *this page* is
+empty. `?page=999` on a nine-result query gives `total: 9, items: []`, so the
+render threw `Cannot read properties of undefined` — surfacing as a **200**
+only because `error.tsx` caught it and painted a generic error page for a URL
+with an ordinary answer.
+
+`EmptyState` is the wrong destination too: «لا توجد نتائج مطابقة» with links to
+search the stores instead is a lie when the catalogue holds `total` matches one
+page back. The out-of-range branch says so and links to page 1.
+
+### A search shows a photo without a single extra request
+
+A fresh search is by definition products nobody has fetched, so the server —
+which renders from the price cache and **never** the network — has no photo for
+any of them. The picture would appear on your *second* search for the same
+product, which is the «تحديث الأسعار» defect wearing a different coat: an
+outcome that reads as a reward for interacting.
+
+**The photo was already on the wire.** `/api/prices` streams a complete
+`StoreFetchResult`, whose `offer` is a whole `ScrapedOffer`, and `imageUrl` has
+been on that object all along — it died in `LiveResult.offer` in
+`PriceSection.tsx`, the same client type boundary where `wasPrice` died
+(defect 4). Adding the field costs no fetch and no store traffic. **Never
+"solve" this by fetching an image on the render path**: a results page is 20
+products, and CLAUDE.md's whole pricing design exists because 80 outbound
+requests per page view is the abuse the rate limiter is for.
+
+`ProductCardBody` is the lift. The thumbnail is in the card header and the live
+prices are in the footer panel, so the nearest common parent owns the photo;
+the middle of the card (badges, title, specs) passes through as `children` and
+stays server-rendered, so the scrape config never enters the browser bundle.
+
+**Amazon first, and it is an ordering, not a filter** (`PHOTO_STORE_ORDER`).
+Amazon shoots on white with consistent framing, so a grid sourced Amazon-first
+reads as one set rather than four studios. Filtering to Amazon alone would
+delete the noon, Jarir and eXtra photos and re-create the missing-picture
+complaint that started this — for strict Amazon-only, cut the array to
+`["amazon"]` and change nothing else. **`SCRAPE_AMAZON=1` is required for
+Amazon to ever be the source**; with it off the order silently falls through to
+noon.
+
+`pickStorePhoto` lives in `storeImageHosts.ts` and is called by both the cached
+card and the live grid, so a live price replacing a cached one cannot change
+which photo the product has — the "same offer rendering two shapes" defect.
+
+**The generated tile is the placeholder, via `blurDataURL`.** `next/image`
+paints nothing until the remote bytes arrive, so the box went tile → *blank* →
+photo, and the blank frame is longest on the slowest connection. The tile is
+already generated for the fallback, so handing it over costs no element and no
+request, keeps the brand colour through the load instead of flashing white, and
+covers the one failure the host allowlist cannot: an allowed host that 404s.
+The `<Image>` is keyed on the URL so a photo arriving after first paint
+remounts and replays `settle` — without the key React swaps `src` in place, the
+mount animation never runs, and the picture changes in a single frame seconds
+after the card settled, which reads as a glitch.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

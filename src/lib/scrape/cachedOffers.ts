@@ -82,6 +82,10 @@ function toOffer(product: Product, storeId: (typeof STORE_IDS)[number], hit: Cac
     // A mapped SKU is authoritative: it came from a human-verified URL,
     // whereas a scraped one was parsed off whatever the search matched.
     externalId: skuFor(product.id, storeId) ?? offer.externalId,
+    // Carried, not re-fetched: this is the same cache entry the price came
+    // from. It was being dropped here while every fetcher populated it — see
+    // the field's note in `types.ts`.
+    imageUrl: offer.imageUrl,
     exactVariant: offer.exactVariant,
     // What differs, not merely that something does.
     variantCapacity: offer.variantCapacity,

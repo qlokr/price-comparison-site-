@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -7,8 +8,17 @@ import { SearchBar } from "@/components/SearchBar";
 import { TrendingStrip } from "@/components/TrendingStrip";
 import { getTrending } from "@/lib/data-source";
 import { formatPrice } from "@/lib/format";
-import { CATEGORY_LABELS, FEATURED_CATEGORIES } from "@/lib/products";
-import type { Category } from "@/lib/types";
+import { CATEGORY_LABELS, FEATURED_CATEGORIES, categoryUrl } from "@/lib/products";
+
+/**
+ * Canonical is set here, not in the layout.
+ *
+ * Metadata is shallow-merged down the tree, so `alternates.canonical` on the
+ * root layout would be inherited by every page that does not override it — and
+ * the pages most likely to forget are the result URLs, which would then all
+ * declare themselves to be the home page. One line per page, deliberately.
+ */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function HomePage() {
   return (
@@ -27,8 +37,13 @@ export default function HomePage() {
           the top right, and a centred column makes the field's start edge move
           with the length of the heading above it. */}
       <section className="mx-auto max-w-3xl">
+        {/* The heading is the page's strongest ranking signal and it was
+            spending it on four words. «أفضل سعر» is added because it is the
+            other phrase a shopper types for this exact intent — not padding:
+            the badge on every result says which offer is the best price, so
+            the heading is describing what the page does. */}
         <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
-          قارن الأسعار قبل الشراء
+          قارن الأسعار واعثر على أفضل سعر قبل الشراء
         </h1>
 
         <div className="mt-4">
@@ -36,7 +51,8 @@ export default function HomePage() {
         </div>
 
         <p className="mt-3 text-xs text-muted sm:text-sm">
-          سعر المنتج في أمازون وجرير ونون وإكسترا وعلي إكسبريس، في صفحة واحدة.
+          سعر المنتج في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس في صفحة واحدة — أرخص
+          سعر متاح والعروض والتخفيضات، بالريال السعودي.
         </p>
 
         {/* The one entry point to the AI path, and the only thing this feature
@@ -141,8 +157,11 @@ export default function HomePage() {
   );
 }
 
-const categoryHref = (category: Category) =>
-  `/results/${encodeURIComponent(CATEGORY_LABELS[category].ar)}?category=${category}`;
+// Was a fourth hand-built copy of this string. It is now `categoryUrl`, shared
+// with `sitemap.ts` and with the canonical/indexability pair on the results
+// page — those two must agree exactly, and a tile linking somewhere slightly
+// different is how they stop agreeing.
+const categoryHref = categoryUrl;
 
 /** How many cards the strip aims for. It ships fewer rather than padding. */
 const STRIP_LENGTH = 12;

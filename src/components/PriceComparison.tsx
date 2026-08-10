@@ -36,7 +36,7 @@ export function PriceComparison({
             {/* The denominator is derived, not typed: it read a literal "4" and
                 went stale the moment a fifth store was added. */}
             <span className="text-muted">
-              أسعار مباشرة من <span className="ltr-nums">{availableCount}</span> من{" "}
+              أسعار مباشرة  <span className="ltr-nums">{availableCount}</span> من{" "}
               <span className="ltr-nums">{STORE_IDS.length}</span> متاجر
             </span>
           </>

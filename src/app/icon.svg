@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!--
+    The tab mark. Picked up automatically by the App Router as <link rel="icon">;
+    the site had none at all, so every tab and bookmark showed the browser's
+    blank-document glyph.
+
+    Deliberately NOT the header's ﷼: a glyph is only as good as the font the
+    renderer happens to have, and at 16px an Arabic letterform is a smudge in
+    any font. Three bars are drawn, so they need no font, and they say what the
+    site does — the shortest bar is the answer, which is why it is the only one
+    at full opacity. Same object as the header mark (brand-700 rounded square,
+    white device), different glyph for a 16px medium.
+  -->
+  <rect width="32" height="32" rx="7" fill="#1d63d8"/>
+  <g fill="#ffffff">
+    <rect x="6.5" y="7"  width="4.6" height="18" rx="1.6" opacity="0.45"/>
+    <rect x="13.7" y="12" width="4.6" height="13" rx="1.6" opacity="0.45"/>
+    <rect x="20.9" y="17" width="4.6" height="8"  rx="1.6"/>
+  </g>
+</svg>

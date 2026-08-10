@@ -155,6 +155,20 @@ export type StoreOffer =
       /** Store-side SKU / ASIN when known — enables deep product links. */
       externalId?: string;
       /**
+       * The store's own product photo, absolute.
+       *
+       * Already scraped and already cached (`ScrapedOffer.imageUrl`, populated
+       * by all four fetchers) and `toOffer` was dropping it on the floor — the
+       * same shape as `fetchedAt`, which was read from the cache entry and
+       * discarded until the age had to be rendered. The request was paid for;
+       * only the field was missing.
+       *
+       * Optional and stays optional. A product renders the generated tile when
+       * no store has answered yet, which is most cells most of the time — see
+       * `ProductThumb`.
+       */
+      imageUrl?: string;
+      /**
        * False when the store's listing is the same model in a different
        * configuration (e.g. 512GB where 256GB was asked for). The price is
        * real, but for a different variant, so the UI must say so.

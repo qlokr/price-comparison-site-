@@ -14,6 +14,7 @@ import {
   QueueDropped,
   reportRateLimited,
 } from "@/lib/priceQueue";
+import { pickStorePhoto } from "@/lib/storeImageHosts";
 import { getStore } from "@/lib/stores";
 import { STORE_IDS } from "@/lib/stores";
 import type { ProductWithOffers, StoreId } from "@/lib/types";
@@ -37,6 +38,16 @@ interface LiveResult {
     price: number;
     /** The store's own pre-discount price. Was omitted here, which is defect 4. */
     wasPrice?: number;
+    /**
+     * The store's product photo.
+     *
+     * **The server has always sent this.** `/api/prices` streams a complete
+     * `StoreFetchResult`, whose `offer` is a whole `ScrapedOffer`, and
+     * `imageUrl` has been on that object the entire time — it died here, at the
+     * client type boundary, exactly as `wasPrice` did on the line above. The
+     * fix is a field, not a request: no extra fetch, no extra store traffic.
+     */
+    imageUrl?: string;
     inStock: boolean;
     exactVariant: boolean;
     /** Confidence from the matcher — decides the badge and the withhold. */
@@ -77,10 +88,21 @@ type StreamLine =
 export function PriceSection({
   item,
   autoFetch = false,
+  onPhoto,
 }: {
   item: ProductWithOffers;
   /** True when at least one store is enabled — otherwise auto-fetching is pointless traffic. */
   autoFetch?: boolean;
+  /**
+   * Called with a product photo once a store answers, so the card's thumbnail
+   * can replace the generated tile without a reload.
+   *
+   * A callback rather than the section rendering the image itself: the
+   * thumbnail lives in the card *header*, several DOM levels up, and the live
+   * results only exist down here. `ProductCardBody` owns the state and hands
+   * this down — see the note there for why the lift is small.
+   */
+  onPhoto?: (url: string) => void;
 }) {
   const { product } = item;
   const [state, setState] = useState<State>({ status: "idle" });
@@ -100,6 +122,32 @@ export function PriceSection({
   const generation = useRef<number>(0);
   if (generation.current === 0) generation.current = beginPriceGeneration();
   const inFlight = useRef<AbortController | null>(null);
+
+  /**
+   * Hand the card's thumbnail a photo as soon as a store answers with one.
+   *
+   * Runs on every `state` change rather than once at `done`, because the whole
+   * point of the NDJSON stream is that stores answer at wildly different speeds
+   * — waiting for the slowest to paint the picture would undo that. Amazon is
+   * first in `PHOTO_STORE_ORDER` and usually first back, so in practice the
+   * photo lands with the first price.
+   *
+   * `results` is re-scanned rather than diffed: `pickStorePhoto` is a pure scan
+   * of at most five entries, and the effect only calls up when the chosen URL
+   * actually changes, so a later store answering cannot swap the picture the
+   * shopper is already looking at for an equivalent one.
+   */
+  const lastPhoto = useRef<string | null>(null);
+  const results = state.status === "loading" || state.status === "ready" ? state.results : null;
+  useEffect(() => {
+    if (!onPhoto || !results) return;
+    const photo = pickStorePhoto(
+      results.map((result) => ({ storeId: result.storeId, imageUrl: result.offer?.imageUrl })),
+    );
+    if (!photo || photo === lastPhoto.current) return;
+    lastPhoto.current = photo;
+    onPhoto(photo);
+  }, [results, onPhoto]);
 
   useEffect(() => {
     const mine = generation.current;
