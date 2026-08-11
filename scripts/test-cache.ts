@@ -24,10 +24,14 @@ import {
 import {
   circuitState,
   claimProbe,
+  claimSharedSlot,
   recordFailure,
   recordSuccess,
   resetRateLimiter,
+  shareBackoff,
 } from "../src/lib/scrape/rateLimiter.ts";
+import { MemoryAdapter, setAdapter } from "../src/lib/scrape/cacheAdapter.ts";
+import type { CacheAdapter } from "../src/lib/scrape/cacheAdapter.ts";
 import type { ScrapedOffer } from "../src/lib/scrape/types.ts";
 
 let pass = 0;
@@ -227,6 +231,59 @@ check("recovery closes it for good", circuitState("amazon"), "closed");
 
 resetRateLimiter();
 delete process.env.SCRAPE_BACKOFF_MS;
+
+/**
+ * The cross-instance gate — the one that was missing in production.
+ *
+ * `MemoryAdapter.lock()` returns `true` unconditionally (in-process
+ * single-flight already does that job better), so the gate is a deliberate
+ * no-op on the memory backend and cannot be tested through it. This fake is the
+ * smallest thing with real `SET NX PX` semantics, which is all the gate uses.
+ *
+ * What it pins is the production failure: pacing and back-off that live in a
+ * `globalSingleton` brake exactly one lambda, while a throttled store makes the
+ * platform start more of them.
+ */
+class FakeRedis extends MemoryAdapter {
+  private readonly locks = new Map<string, number>();
+
+  async lock(key: string, ttlMs: number): Promise<boolean> {
+    const held = this.locks.get(key);
+    if (held !== undefined && held > Date.now()) return false;
+    this.locks.set(key, Date.now() + ttlMs);
+    return true;
+  }
+
+  async unlock(key: string): Promise<void> {
+    this.locks.delete(key);
+  }
+}
+
+const fake = new FakeRedis();
+setAdapter(fake as CacheAdapter);
+process.env.SCRAPE_INTERVAL_NOON_MS = "300";
+
+check("a free store lets the first instance through", await claimSharedSlot("noon"), true);
+check("a second instance inside the window is turned away", await claimSharedSlot("noon"), false);
+await sleep(340);
+check("and let through once the window elapses", await claimSharedSlot("noon"), true);
+
+// A refusal has to reach the instances that did not see it, or the breaker
+// brakes one lambda while the platform starts more.
+await sleep(340);
+await shareBackoff("noon", "blocked");
+check("a blocked store shuts every instance out", await claimSharedSlot("noon"), false);
+await sleep(340);
+check("for far longer than the pacing interval", await claimSharedSlot("noon"), false);
+
+// A timeout is usually one instance's network, so it stays local.
+await fake.unlock("lock:scrape:gate:noon");
+await shareBackoff("noon", "timeout");
+check("a timeout is not shared", await claimSharedSlot("noon"), true);
+
+delete process.env.SCRAPE_INTERVAL_NOON_MS;
+setAdapter(new MemoryAdapter());
+check("the memory backend never gates", await claimSharedSlot("noon"), true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail > 0 ? 1 : 0);

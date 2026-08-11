@@ -98,11 +98,11 @@ export class MemoryAdapter implements CacheAdapter {
    * it does it better — a joined promise beats a poll loop. This exists so the
    * interface is uniform; the memory backend never reaches the poll path.
    */
-  async lock(): Promise<boolean> {
+  async lock(_key: string, _ttlMs: number): Promise<boolean> {
     return true;
   }
 
-  async unlock(): Promise<void> {}
+  async unlock(_key: string): Promise<void> {}
 
   localEntries(): CachedPrice[] {
     return [...this.entries.values()];

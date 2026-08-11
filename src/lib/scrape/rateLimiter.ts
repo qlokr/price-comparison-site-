@@ -1,5 +1,6 @@
 import "server-only";
 
+import { adapter } from "./cacheAdapter";
 import { globalSingleton } from "./globalStore";
 import { STORE_SCRAPE_CONFIG } from "./storeSelectors";
 import type { StoreId } from "../types";
@@ -320,6 +321,82 @@ export function recordFailure(storeId: StoreId, reason?: string): void {
  */
 export function releaseProbe(storeId: StoreId): void {
   stateFor(storeId).probing = false;
+}
+
+/**
+ * The same pacing and the same back-off, but shared by every instance.
+ *
+ * Everything above this line is in-process, and on Vercel that means
+ * **per-lambda**. Both halves therefore stopped working in production exactly
+ * when they were needed most:
+ *
+ *  - `schedule()`'s 5s noon interval is 5s *per instance*. Ten concurrent
+ *    instances is ten times the promised rate against one host, from one IP
+ *    range.
+ *  - `recordFailure()` opens the circuit *on the instance that saw the
+ *    failure*. Every other instance — and every instance the platform spins up
+ *    next, which is what a traffic spike does — starts with `blockedUntil = 0`
+ *    and walks straight into the store that just refused us. A throttle
+ *    therefore **raised** our request rate instead of lowering it, which is the
+ *    mechanism that turns a soft block into a ban.
+ *
+ * One Redis key per store does both jobs, because they are the same job: a
+ * token whose TTL is "how long nobody may fetch this store". Normally that TTL
+ * is the pacing interval; after a refusal it is the back-off. `lock()` is
+ * `SET NX PX` and already exists for single-flight, so this adds no new
+ * primitive and no new failure mode — on `CACHE_BACKEND=memory` it returns
+ * `true` unconditionally and behaviour is byte for byte what it was.
+ *
+ * Failure is open, like every other Redis call here: a cache outage must cost
+ * accuracy of pacing, never availability of the site.
+ */
+const gateKey = (storeId: StoreId) => `lock:scrape:gate:${storeId}`;
+
+/**
+ * True when this instance may go to the store now.
+ *
+ * False means another instance holds the window, or the store is in a shared
+ * back-off — the caller serves cache, exactly as it does for an open circuit.
+ */
+export async function claimSharedSlot(storeId: StoreId): Promise<boolean> {
+  try {
+    return await adapter().lock(gateKey(storeId), minIntervalMs(storeId));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Widens the shared window to the back-off this failure earned, so the *other*
+ * instances stand down too.
+ *
+ * Only the refusals are shared — a bot-check page or an HTTP status — because
+ * those are facts about the *store*, true from every instance. A timeout or a
+ * connection reset is usually one instance's network, and shutting the whole
+ * fleet out of a working store over it is the "flat one-hour penalty" mistake
+ * this file already made once.
+ *
+ * The allowlist is enforced here rather than at the call site, so there is one
+ * place to get it right. It is exactly the distinction `BACKOFF_BY_REASON`
+ * encodes — that table is about *how long*, this is about *how far*.
+ */
+const SHAREABLE_REASONS = new Set(["blocked", "http-error", "parse-error"]);
+
+export async function shareBackoff(storeId: StoreId, reason: string): Promise<void> {
+  if (!SHAREABLE_REASONS.has(reason)) return;
+  const ms = BACKOFF_BY_REASON[reason];
+  if (!ms) return;
+  try {
+    const store = adapter();
+    // ponytail: delete-then-set, because `CacheAdapter` has no "extend TTL".
+    // The gap can let one instance through to spend one extra request; it then
+    // fails the same way and re-extends. Add a Lua SET-with-longer-TTL if that
+    // one request ever matters.
+    await store.unlock(gateKey(storeId));
+    await store.lock(gateKey(storeId), ms);
+  } catch {
+    // Local back-off still applies; a shared one is best-effort.
+  }
 }
 
 /** Test seam. */

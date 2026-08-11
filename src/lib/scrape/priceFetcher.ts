@@ -52,11 +52,13 @@ import {
   backoffRemainingMs,
   circuitState,
   claimProbe,
+  claimSharedSlot,
   consecutiveFailures,
   recordFailure,
   recordSuccess,
   releaseProbe,
   schedule,
+  shareBackoff,
 } from "./rateLimiter";
 import { browserHeaders, canFetch } from "./robots";
 import { STORE_SCRAPE_CONFIG, isStoreScrapingEnabled, sarPerUsd } from "./storeSelectors";
@@ -3106,6 +3108,37 @@ async function routeStorePrice(
   }
 
   /**
+   * The same two questions, asked of every instance rather than this one.
+   *
+   * The circuit above and `schedule()`'s interval are both in-process, so on
+   * serverless they promise a rate we never actually kept: each new lambda
+   * starts with a clean clock and a closed breaker. `claimSharedSlot` is one
+   * Redis `SET NX PX` that makes the window global — and because a refusal
+   * widens that same key (see `shareBackoff`), it is also the cross-instance
+   * half of the breaker. A lost slot is not a failure and must not touch the
+   * local one; it means somebody else is talking to this store right now.
+   *
+   * Placed after the fresh-cache read, so a cached price never pays for it, and
+   * before the stale-while-revalidate branch, so a revalidation is paced too —
+   * `fallbackToCache` still serves the stale entry, which is the same answer
+   * SWR would have given.
+   *
+   * A lane fetch is exempt for the reason it is exempt from everything else: it
+   * runs on its own far slower clock and must never be gated by a shopper's.
+   */
+  if (!options.laneFetch && !(await claimSharedSlot(storeId))) {
+    // The probe slot was claimed a few lines up; releasing it lets the next
+    // caller probe instead of latching the circuit half-open forever.
+    if (circuit === "half-open") releaseProbe(storeId);
+    return fallbackToCache(
+      storeId,
+      query,
+      "backoff",
+      "another instance holds this store's request window",
+    );
+  }
+
+  /**
    * Stale-while-revalidate. Past the TTL but inside the SWR window, the shopper
    * gets this morning's price *now* and the refresh happens behind them. Only
    * reached when the store is not backing off — there is no point queueing a
@@ -3484,6 +3517,17 @@ async function fetchFromStore(
 
     // Classify first: how long to stand down depends on *why* this failed.
     recordFailure(storeId, reason);
+    /**
+     * A refusal is a fact about the store, so every instance stands down.
+     *
+     * Without this the local breaker was the only brake, and it brakes exactly
+     * one lambda — while the platform answers the resulting latency by starting
+     * *more* of them, each with a clean breaker. Which reasons travel is
+     * `shareBackoff`'s decision, not this call site's: one place to get it
+     * right. Fire-and-forget, since the shopper's answer is already decided and
+     * is on the next line.
+     */
+    void shareBackoff(storeId, reason);
     console.warn(`[scrape] ${storeId} "${query}" failed: ${message}`);
     return fallbackToCache(storeId, query, reason, message);
   }

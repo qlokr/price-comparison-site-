@@ -1,5 +1,6 @@
 import "server-only";
 
+import { globalSingleton } from "./globalStore";
 import { STORE_SCRAPE_CONFIG } from "./storeSelectors";
 import type { StoreId } from "../types";
 
@@ -45,9 +46,20 @@ const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000;
  * runs on `ac.cnstrc.com` (Constructor.io). Checking jarir.com's robots.txt
  * before calling cnstrc.com would be asking the wrong site for permission, so
  * the policy is always fetched from the host actually being contacted.
+ *
+ * Through `globalStore` for the reason that file exists: Next gives route
+ * handlers and RSC rendering separate module registries, so a plain module
+ * `Map` becomes *several*, and each one re-fetches `robots.txt` from the exact
+ * host we are trying not to annoy. With a 24h TTL that looked free; it is not.
+ * A store that has started throttling us answers robots.txt slowly or not at
+ * all, and `loadPolicy` then spends **three** attempts per registry per cold
+ * start before giving up.
  */
-const policies = new Map<string, RobotsPolicy>();
-const inFlight = new Map<string, Promise<RobotsPolicy>>();
+const policies = globalSingleton("robotsPolicies", () => new Map<string, RobotsPolicy>());
+const inFlight = globalSingleton(
+  "robotsInFlight",
+  () => new Map<string, Promise<RobotsPolicy>>(),
+);
 
 /**
  * Headers that make the request look like a normal browser navigation.
@@ -106,11 +118,24 @@ const UA_POOL = [
  * `SCRAPER_USER_AGENT` means identifying honestly and accepting that some
  * stores will refuse; leaving it unset means blending in. That is a policy
  * choice, so it belongs in configuration rather than buried in code.
+ *
+ * **Chosen once per process, not once per request.** It used to re-roll on
+ * every call, so a single IP announced Chrome/126-on-Windows, then
+ * Chrome/124-on-Linux, then Chrome/125-on-Mac, request after request. No
+ * browser does that, and it is the loudest bot signal a fixed IP can emit — the
+ * opposite of the stated intent above, which is only that a default install not
+ * look like a *malformed* client. Pinning it is strictly less evasive than
+ * rotating: one deployment now presents one consistent identity, which is what
+ * a store's rate limiter needs in order to throttle us fairly instead of
+ * treating us as a swarm.
  */
 export function outboundUserAgent(): string {
   const configured = process.env.SCRAPER_USER_AGENT?.trim();
   if (configured) return configured;
-  return UA_POOL[Math.floor(Math.random() * UA_POOL.length)];
+  return globalSingleton(
+    "outboundUserAgent",
+    () => UA_POOL[Math.floor(Math.random() * UA_POOL.length)],
+  );
 }
 
 /**
