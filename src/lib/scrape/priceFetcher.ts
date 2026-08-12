@@ -3280,7 +3280,7 @@ async function fetchFromStore(
   // robots.txt is checked against whichever host we are about to call, which
   // for a JSON store is the search vendor rather than the storefront.
   const decision = await canFetch(storeId, url);
-  
+
 
   try {
     const body = await schedule(
@@ -3316,20 +3316,30 @@ async function fetchFromStore(
          * handler per attempt across the retry loop.
          */
      const send = (timeout: number) => {
-  // 1. تشفير رابط المتجر الأصلي حتى لا يتداخل مع رابط الـ API
-  const encodedUrl = encodeURIComponent(url);
-  
-  // 2. إعداد رابط خدمة scrape.do
-  const token = 'aaa5e1d2e27442eeb54bc756529b088d3dc53a99285';
-  const scrapeDoUrl = `http://api.scrape.do/?token=${token}&url=${encodedUrl}`;
+  // 1. الإعدادات الافتراضية للمتاجر العادية (بدون API)
+  let finalUrl = url;
+  let finalHeaders = {
+    ...browserHeaders(config.origin), // نرجع الهيدرز القديمة هنا
+    accept: json ? "application/json" : "text/html,application/xhtml+xml",
+  };
 
-  // 3. إرسال الطلب لـ scrape.do بدلاً من الرابط الأصلي
-  return fetch(scrapeDoUrl, {
-    headers: {
-      // حذفنا browserHeaders لأن scrape.do هو اللي بيتكفل بمحاكاة المتصفح وتخطي الحظر
+  // 2. شرط خاص بمتجر نون فقط
+  if (url.includes("noon.com")) {
+    const encodedUrl = encodeURIComponent(url);
+    const token = 'aaa5e1d2e27442eeb54bc756529b088d3dc53a99285';
+    
+    // نغير الرابط ليمر عبر الوسيط
+    finalUrl = `http://api.scrape.do/?token=${token}&url=${encodedUrl}`;
+    
+    // نلغي الهيدرز الوهمية لأن scrape.do يتكفل بها
+    finalHeaders = {
       accept: json ? "application/json" : "text/html,application/xhtml+xml",
-    },
-    // حافظنا على نظام التوقف (timeout) حقك لأنه مهم جداً لاستقرار النظام
+    };
+  }
+
+  // 3. إرسال الطلب النهائي (سواء كان مباشر أو عبر الوسيط)
+  return fetch(finalUrl, {
+    headers: finalHeaders,
     signal: options.signal
       ? AbortSignal.any([AbortSignal.timeout(timeout), options.signal])
       : AbortSignal.timeout(timeout),
