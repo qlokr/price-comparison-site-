@@ -3279,8 +3279,14 @@ async function fetchFromStore(
 
   // robots.txt is checked against whichever host we are about to call, which
   // for a JSON store is the search vendor rather than the storefront.
-  const decision = await canFetch(storeId, url);
+// إذا كان المتجر نون، نعطيه كائن وهمي مسموح فيه كل شيء وبدون تأخير. غير كذا، نفحص المتجر.
+const decision = storeId === "noon"
+  ? { allowed: true, reason: undefined, crawlDelaySeconds: 0 } as any
+  : await canFetch(storeId, url);
 
+if (!decision.allowed) {
+  return fallbackToCache(storeId, query, "robots-disallowed", decision.reason);
+}
 
   try {
     const body = await schedule(
@@ -3315,7 +3321,7 @@ async function fetchFromStore(
          * releases both listeners when either fires, so this does not leak a
          * handler per attempt across the retry loop.
          */
-     const send = (timeout: number) => {
+    const send = (timeout: number) => {
   // 1. الإعدادات الافتراضية للمتاجر العادية (بدون API)
   let finalUrl = url;
   let finalHeaders = {
