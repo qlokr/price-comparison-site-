@@ -27,7 +27,7 @@ const readex = Readex_Pro({
   display: "swap",
 });
 
-const TITLE = "قارِن — مقارنة أسعار المنتجات في السعودية";
+const TITLE = "مقارِن — مقارنة أسعار المنتجات في السعودية";
 const DESCRIPTION =
   "قارن سعر أي منتج في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس بالريال السعودي، في صفحة واحدة.";
 
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
    */
   metadataBase: new URL(SITE_URL),
 
-  title: { default: TITLE, template: "%s · قارن" },
+  title: { default: TITLE, template: "%s · مقارِن " },
   description: DESCRIPTION,
 
   /**
@@ -161,7 +161,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 ﷼
               </span>
               <span className="text-lg font-bold tracking-tight">
-                قـارِن<span className="text-brand-500">.</span>
+                مقارِن<span className="text-brand-500"></span>
               </span>
             </Link>
 
@@ -217,7 +217,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               and current offers side by side.
             </p>
             <p className="pt-2">
-              © {new Date().getFullYear()} قارِن. غير تابع لأي من المتاجر المذكورة.
+              © {new Date().getFullYear()} مقارِن. غير تابع لأي من المتاجر المذكورة.
             </p>
           </div>
         </footer>
