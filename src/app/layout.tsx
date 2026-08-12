@@ -27,7 +27,14 @@ const readex = Readex_Pro({
   display: "swap",
 });
 
-const TITLE = "مقارِن — مقارنة أسعار المنتجات في السعودية";
+/**
+ * The English brand sits in the title because a Latin brand query has nothing
+ * else to match. The page carried no Latin characters at all, so "mqarin" and
+ * "MQARIN" could only ever reach it through `alternateName` — a weaker signal
+ * than the title, and the title is the one field a brand query is ranked on.
+ * The Arabic name stays first: the interface is Arabic and stays Arabic.
+ */
+const TITLE = "مقارِن MQARIN — مقارنة أسعار المنتجات في السعودية";
 const DESCRIPTION =
   "قارن سعر أي منتج في أمازون السعودية وجرير ونون وإكسترا وعلي إكسبريس بالريال السعودي، في صفحة واحدة.";
 

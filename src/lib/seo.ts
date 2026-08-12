@@ -65,6 +65,42 @@ export const SITE_NAME_ALIASES = [
   "قارن",
   "قارِن",
 
+  /**
+   * Latin transliterations of «مقارن», because a keyboard is not always Arabic.
+   *
+   * Nobody agrees how to romanise قـ or the short vowels, so the same brand is
+   * typed `mqarin`, `mqaren`, `moqaren`, `mokaren`. A crawler folds none of
+   * these into each other — they are unrelated strings — so each one that a
+   * shopper plausibly types has to be stated. They belong in `alternateName`
+   * rather than in the keyword tag: a name is a signal Google still reads.
+   */
+  "mqarin",
+  "mqaren",
+  "mqaran",
+  "moqarin",
+  "moqaren",
+  "muqarin",
+  "muqaren",
+  "mokaren",
+  "mokarin",
+  "mqarin.com",
+  "mqarin ksa",
+  "mqarin saudi",
+  "mqarin price comparison",
+  "MQARIN مقارن",
+
+  /**
+   * The ة/ه and أ/ا slips, which are how the words are actually typed.
+   *
+   * Arabic search folds neither reliably, and «مقارنه» outnumbers «مقارنة» in
+   * real query logs because the taa marbuta needs a shift.
+   */
+  "مقارنه اسعار",
+  "مقارنه الاسعار",
+  "مقارن اسعار",
+  "مقارن الاسعار",
+  "موقع مقارنه اسعار",
+  "مقارنة اسعار",
 ];
 
 /**
