@@ -30,8 +30,8 @@ export const SITE_URL = (
   "http://localhost:3000"
 ).replace(/\/$/, "");
 
-export const SITE_NAME_AR = "قارِن";
-export const SITE_NAME_EN = "Qarin";
+export const SITE_NAME_AR = "مقارن";
+export const SITE_NAME_EN = "MQARIN";
 
 /**
  * The names a shopper types when looking for *this site* rather than for the
@@ -50,15 +50,21 @@ export const SITE_NAME_EN = "Qarin";
  */
 export const SITE_NAME_ALIASES = [
   SITE_NAME_EN,
-  "قارن",
-  "موقع قارن",
-  "قارن الأسعار",
+  "مقارن",
+  "موقع مقارن",
+  "مقارن الأسعار",
   "موقع مقارنة الأسعار",
   "مقارنة الأسعار السعودية",
   "Qarin price comparison",
   "Qarin KSA",
   "Saudi price comparison site",
   "مقارنة اسعار المتاجر",
+  "مقارنة اسعار السعودية",
+  "مقارنة اسعار السعودية اون لاين",
+  "مقارنة اسعار السعودية اونلاين",
+  "قارن",
+  "قارِن",
+
 ];
 
 /**
@@ -90,6 +96,9 @@ export const KEYWORDS_AR = [
   "أسعار علي إكسبريس بالريال",
   "مقارنة اسعار المتاجر",
   "اسعار امازون و نون",
+  "مقارنة اسعار السعودية اون لاين",
+  "مقارنة اسعار السعودية اونلاين",
+  "مقارن",
 ];
 
 export const KEYWORDS_EN = [

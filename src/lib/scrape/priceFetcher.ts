@@ -3317,17 +3317,27 @@ async function fetchFromStore(
          * releases both listeners when either fires, so this does not leak a
          * handler per attempt across the retry loop.
          */
-        const send = (timeout: number) =>
-          fetch(url, {
-            headers: {
-              ...browserHeaders(config.origin),
-              accept: json ? "application/json" : "text/html,application/xhtml+xml",
-            },
-            signal: options.signal
-              ? AbortSignal.any([AbortSignal.timeout(timeout), options.signal])
-              : AbortSignal.timeout(timeout),
-            cache: "no-store",
-          });
+     const send = (timeout: number) => {
+  // 1. تشفير رابط المتجر الأصلي حتى لا يتداخل مع رابط الـ API
+  const encodedUrl = encodeURIComponent(url);
+  
+  // 2. إعداد رابط خدمة scrape.do
+  const token = 'aaa5e1d2e27442eeb54bc756529b088d3dc53a99285';
+  const scrapeDoUrl = `http://api.scrape.do/?token=${token}&url=${encodedUrl}`;
+
+  // 3. إرسال الطلب لـ scrape.do بدلاً من الرابط الأصلي
+  return fetch(scrapeDoUrl, {
+    headers: {
+      // حذفنا browserHeaders لأن scrape.do هو اللي بيتكفل بمحاكاة المتصفح وتخطي الحظر
+      accept: json ? "application/json" : "text/html,application/xhtml+xml",
+    },
+    // حافظنا على نظام التوقف (timeout) حقك لأنه مهم جداً لاستقرار النظام
+    signal: options.signal
+      ? AbortSignal.any([AbortSignal.timeout(timeout), options.signal])
+      : AbortSignal.timeout(timeout),
+    cache: "no-store",
+  });
+};
 
         const host = new URL(url).host;
         let lastStatus = 0;
