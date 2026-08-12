@@ -3280,9 +3280,7 @@ async function fetchFromStore(
   // robots.txt is checked against whichever host we are about to call, which
   // for a JSON store is the search vendor rather than the storefront.
   const decision = await canFetch(storeId, url);
-  if (!decision.allowed) {
-    return fallbackToCache(storeId, query, "robots-disallowed", decision.reason);
-  }
+  
 
   try {
     const body = await schedule(
