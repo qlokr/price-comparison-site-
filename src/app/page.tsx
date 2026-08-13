@@ -73,72 +73,42 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------ categories
-          Twelve cards became **one panel**, and that is the whole idea rather
-          than a restyle. The section used to be a 4×3 grid of `rounded-2xl
-          border surface` boxes — byte for byte the product card's own
-          container — so the page read as one repeated block from the hero to
-          the footer and nothing announced that these are *filters* while those
-          are *products*. One bordered surface holding hairline-separated cells
-          is a different kind of object: a list of ways in, not a shelf.
+          One uniform grid of twelve tiles.
 
-          The layout is not uniform, because the categories are not. The first
-          four in `FEATURED_CATEGORIES` — phones, laptops, tablets, audio — are
-          the array's own stated priority order and between them cover most of
-          what this catalogue is for, so they get a tile each with the icon set
-          above the label. The remaining eight are the long tail and get a
-          compact row apiece under a rule. A uniform grid states that all twelve
-          matter equally, which is the one thing we know is untrue.
+          What this replaces is the four-big/eight-small split, which claimed a
+          priority the data does not support — `FEATURED_CATEGORIES` is an
+          editing order, not a measured one — and cost a second `<ul>`, a second
+          icon size and a second label weight to say it. Every tile is now the
+          same object, so the only thing a shopper reads is the label.
 
-          Everything stays a real `<Link>` in a real `<ul>`; the hierarchy is
-          presentation only. */}
+          It is still not a product card: no border, no raised surface, an inset
+          fill instead. The icon sits in its own chip that fills with brand on
+          hover, which is the one moment the row needs to acknowledge a pointer —
+          the old version could only tint an entire cell.
+
+          Icon beside the label, not above it: the labels are Arabic noun
+          phrases of very different lengths («سماعات وصوتيات» against «فأرة»),
+          and stacked centred they wrap into a ragged two-line block. */}
       <section className="mt-12">
         <h2 className="text-lg font-bold">الفئات</h2>
 
-        {/* The seams are `gap-px` over a border-coloured panel, not borders on
-            the cells. Cell borders need to know which cell starts a row, and
-            that answer changes with the breakpoint — every `nth-child` rule
-            that gets it right at four columns doubles a line at two. A 1px grid
-            gap is correct at every width without being told anything, and it
-            cannot draw a seam against the panel's own edge. */}
-        <div className="mt-4 overflow-hidden rounded-2xl border bg-[var(--border)]">
-          <ul className="grid grid-cols-2 gap-px sm:grid-cols-4">
-            {FEATURED_CATEGORIES.slice(0, 4).map((category) => (
-              <li key={category} className="grid">
-                <Link
-                  href={categoryHref(category)}
-                  className="group flex flex-col items-center gap-2 bg-[var(--surface-raised)] p-4 text-center transition-colors hover:bg-brand-50 focus-visible:bg-brand-50 dark:hover:bg-ink-800 dark:focus-visible:bg-ink-800"
-                >
-                  <CategoryIcon
-                    category={category}
-                    className="h-7 w-7 text-muted transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-300"
-                  />
-                  <span className="text-[13px] font-bold leading-tight">
-                    {CATEGORY_LABELS[category].ar}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <ul className="mt-px grid grid-cols-2 gap-px sm:grid-cols-4">
-            {FEATURED_CATEGORIES.slice(4).map((category) => (
-              <li key={category} className="grid">
-                <Link
-                  href={categoryHref(category)}
-                  className="group flex items-center gap-2.5 bg-[var(--surface-raised)] p-3 transition-colors hover:bg-brand-50 focus-visible:bg-brand-50 dark:hover:bg-ink-800 dark:focus-visible:bg-ink-800"
-                >
-                  <CategoryIcon
-                    category={category}
-                    className="h-5 w-5 shrink-0 text-muted transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-300"
-                  />
-                  <span className="truncate text-[13px] font-semibold">
-                    {CATEGORY_LABELS[category].ar}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {FEATURED_CATEGORIES.map((category) => (
+            <li key={category} className="grid">
+              <Link
+                href={categoryHref(category)}
+                className="group flex items-center gap-3 rounded-xl bg-[var(--surface-muted)] p-2.5 transition-colors hover:bg-brand-50 dark:hover:bg-ink-800"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[var(--surface-raised)] text-brand-600 transition-colors group-hover:bg-brand-600 group-hover:text-white dark:text-brand-300 dark:group-hover:bg-brand-600 dark:group-hover:text-white">
+                  <CategoryIcon category={category} className="h-5 w-5" />
+                </span>
+                <span className="truncate text-[13px] font-bold">
+                  {CATEGORY_LABELS[category].ar}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* -------------------------------------------------------- trending */}

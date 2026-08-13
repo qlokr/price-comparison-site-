@@ -65,15 +65,7 @@ export const SITE_NAME_ALIASES = [
   "قارن",
   "قارِن",
 
-  /**
-   * Latin transliterations of «مقارن», because a keyboard is not always Arabic.
-   *
-   * Nobody agrees how to romanise قـ or the short vowels, so the same brand is
-   * typed `mqarin`, `mqaren`, `moqaren`, `mokaren`. A crawler folds none of
-   * these into each other — they are unrelated strings — so each one that a
-   * shopper plausibly types has to be stated. They belong in `alternateName`
-   * rather than in the keyword tag: a name is a signal Google still reads.
-   */
+  
   "mqarin",
   "mqaren",
   "mqaran",
@@ -89,12 +81,7 @@ export const SITE_NAME_ALIASES = [
   "mqarin price comparison",
   "MQARIN مقارن",
 
-  /**
-   * The ة/ه and أ/ا slips, which are how the words are actually typed.
-   *
-   * Arabic search folds neither reliably, and «مقارنه» outnumbers «مقارنة» in
-   * real query logs because the taa marbuta needs a shift.
-   */
+ 
   "مقارنه اسعار",
   "مقارنه الاسعار",
   "مقارن اسعار",
@@ -103,16 +90,7 @@ export const SITE_NAME_ALIASES = [
   "مقارنة اسعار",
 ];
 
-/**
- * Bilingual keywords, and why both languages sit on an Arabic-first site.
- *
- * The interface is Arabic (see CLAUDE.md) and that does not change. But the
- * *query* a shopper types into Google for this category is split: «مقارنة
- * أسعار» and "price comparison Saudi Arabia" reach the same page and neither
- * one implies the other to a crawler. Keywords are a weak signal on their own —
- * the load is carried by the titles, descriptions and the JSON-LD below — so
- * these are kept to terms the site genuinely answers rather than padded.
- */
+
 export const KEYWORDS_AR = [
   "مقارنة أسعار",
   "أفضل سعر",
@@ -156,39 +134,7 @@ export const KEYWORDS_EN = [
 
 export const KEYWORDS = [...KEYWORDS_AR, ...KEYWORDS_EN, ...SITE_NAME_ALIASES];
 
-/**
- * This module holds **no JSX**, and that is a constraint rather than a
- * coincidence. The suites in `scripts/` run under plain node, which strips
- * types but cannot parse JSX, so a single component here would make
- * `categoryLanding` — the one branch on this site with a crawl-budget
- * consequence — untestable. `JsonLd` lives in `components/JsonLd.tsx`.
- */
-/**
- * Whether a result URL may be indexed, and the category it lands on.
- *
- * Lives here rather than in `results/[query]/page.tsx` for one reason: a page
- * file cannot be imported by a test without dragging the App Router in with
- * it, and this is the single branch on the site with a crawl-budget
- * consequence — it has already been wrong once. `scripts/test-seo.ts` pins it.
- *
- * The standing constraint is that result pages are `noindex`, because this
- * route mints a URL for every string a shopper types. The exception is the
- * fifteen category landings the home page's own tiles link to: a fixed,
- * enumerable set. So every condition below is an equality against that set,
- * never a shape the URL happens to have —
- *
- *  • a known `category`, and
- *  • the path segment being **that category's own Arabic label** (without this,
- *    `/results/<anything>?category=smartphones` is indexable and the unbounded
- *    set is back), and
- *  • no brand or price filter, and
- *  • page 1.
- *
- * Returns the `Category` rather than a boolean so the caller builds the
- * canonical from `categoryUrl` too. A canonical re-derived from the incoming
- * request can only ever point at itself, which is what made the bad URLs
- * self-canonicalising.
- */
+
 export function categoryLanding(
   query: string,
   params: Record<string, string | string[] | undefined>,
