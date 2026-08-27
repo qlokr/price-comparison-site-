@@ -3332,12 +3332,11 @@ if (!decision.allowed) {
   // 2. شرط خاص بمتجر نون فقط
   if (url.includes("noon.com")) {
     const encodedUrl = encodeURIComponent(url);
-    const token = 'aaa5e1d2e27442eeb54bc756529b088d3dc53a99285';
+    const token = '372ad674d29e473c83f752f967abfd316cc8a2617b6';
     
     // نغير الرابط ليمر عبر الوسيط
-    finalUrl = `http://api.scrape.do/?token=${token}&url=${encodedUrl}`;
-    
-    // نلغي الهيدرز الوهمية لأن scrape.do يتكفل بها
+finalUrl = `http://api.scrape.do/?token=${token}&url=${encodedUrl}&super=true&geoCode=sa&render=true`;    
+   
     finalHeaders = {
       accept: json ? "application/json" : "text/html,application/xhtml+xml",
     };
