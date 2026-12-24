@@ -94,3 +94,8 @@ Live price fetching is disabled by default because the stores restrict automated
 ## Author
 
 **Anas Alhassan**, Software Engineering student at Jouf University
+
+
+## Copyright
+
+© 2026 Anas Alhassan. All rights reserved. This code is public for portfolio review only. Please contact me before reusing or deploying it.
